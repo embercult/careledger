@@ -1,0 +1,64 @@
+from types import SimpleNamespace
+
+import pytest
+from google.genai import errors
+
+from spike.read_a import read_page
+from spike.run_read_a import run_pages
+from spike.words import Word
+
+IMG = "spike/out/pages/synth_basic_p1.png"
+WORDS = [Word("w0", "Haemoglobin", 0, 100, 90, 110), Word("w1", "13.5g/dL", 120, 100, 170, 110)]
+
+
+def _response(text: str, finish: str):
+    return SimpleNamespace(
+        text=text,
+        candidates=[SimpleNamespace(finish_reason=SimpleNamespace(name=finish))],
+        usage_metadata=SimpleNamespace(prompt_token_count=1000, candidates_token_count=200),
+    )
+
+
+class FakeClient:
+    def __init__(self, response=None, error=None):
+        self.calls = 0
+        self.models = self
+        self._response, self._error = response, error
+
+    def generate_content(self, **kwargs):
+        self.calls += 1
+        if self._error:
+            raise self._error
+        return self._response
+
+
+@pytest.fixture
+def fake_client_max_tokens():
+    return FakeClient(_response('{"rows": [{"label_raw": "Haem', "MAX_TOKENS"))
+
+
+@pytest.fixture
+def fake_client_429():
+    err = errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+    return FakeClient(error=err)
+
+
+def test_unapproved_source_raises():
+    with pytest.raises(ValueError):
+        read_page(IMG, WORDS, source_ok=False, client=FakeClient(), model="m")
+
+
+def test_truncated_response_marked_failed(fake_client_max_tokens):
+    result = read_page(IMG, WORDS, True, client=fake_client_max_tokens, model="m")
+    assert result.ok is False and result.finish_reason == "MAX_TOKENS" and result.data is None
+
+
+def test_complete_response_parsed():
+    client = FakeClient(_response('{"doc_type": "lab_report", "rows": []}', "STOP"))
+    result = read_page(IMG, WORDS, True, client=client, model="m")
+    assert result.ok and result.data["doc_type"] == "lab_report" and result.input_tokens == 1000
+
+
+def test_rate_limit_stops_run(fake_client_429):
+    summary = run_pages([(IMG, WORDS), (IMG, WORDS)], fake_client_429, model="m")
+    assert summary.stopped_on_429 is True and summary.calls_made == 1

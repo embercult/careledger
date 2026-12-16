@@ -1,0 +1,103 @@
+"""Spike: run read A on the synthetic pages and up to 3 PII-checked EkaCare images, measure grounding.
+
+Stops at the first 429 (that call count is itself a quota finding). Every call is appended to
+spike/out/gemini_calls.jsonl; the summary goes to spike/out/read_a_results.md.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from google.genai import errors
+
+from spike.grounding import check_row, normalise_token, summarise
+from spike.read_a import read_page
+from spike.words import Word, load_pages
+
+OUT = Path("spike/out")
+MAX_EKA = 3
+
+
+@dataclass
+class RunSummary:
+    stopped_on_429: bool = False
+    calls_made: int = 0
+    results: list[dict] = field(default_factory=list)
+
+
+def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | None = None,
+              log_path: Path | None = None) -> RunSummary:
+    summary = RunSummary()
+    for image_path, words in pages:
+        summary.calls_made += 1
+        try:
+            result = read_page(image_path, words, source_ok=True, client=client, model=model)
+        except errors.ClientError as exc:
+            entry = {"image": image_path, "error": f"{exc.code}: {exc}"}
+            if log_path:
+                with log_path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            if exc.code == 429:
+                summary.stopped_on_429 = True
+                break
+            summary.results.append({"image": image_path, "result": None, "error": str(exc)})
+            continue
+        entry = {"image": image_path, **{k: v for k, v in asdict(result).items() if k != "data"},
+                 "rows": len((result.data or {}).get("rows", []))}
+        if log_path:
+            with log_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        summary.results.append({"image": image_path, "result": result, "words": words})
+    return summary
+
+
+def _recall(rows: list[dict], truth: list[dict]) -> str:
+    got = {normalise_token(r.get("value_raw", "")) for r in rows}
+    hit = sum(1 for t in truth if normalise_token(t["value"]) in got)
+    return f"{hit}/{len(truth)}"
+
+
+def main() -> None:
+    gt = json.loads(Path("spike/synth/ground_truth.json").read_text(encoding="utf-8"))
+    pages: list[tuple[str, list[Word]]] = []
+    truths: dict[str, list[dict]] = {}
+    for name in ("synth_basic", "synth_dense"):
+        page = load_pages(OUT / f"{name}_words.json")[0]
+        pages.append((page.image_path, page.words))
+        truths[page.image_path] = gt[f"{name}.pdf"]
+    manifest_path = OUT / "eka_manifest.json"
+    if manifest_path.exists():
+        checked = [m for m in json.loads(manifest_path.read_text(encoding="utf-8")) if m.get("pii_checked")]
+        for m in checked[:MAX_EKA]:
+            stem = Path(m["file"]).stem
+            page = load_pages(OUT / "eka_ocr" / f"{stem}_rapidocr.json")[0]
+            pages.append((page.image_path, page.words))
+
+    summary = run_pages(pages, log_path=OUT / "gemini_calls.jsonl")
+    lines = ["# Read A results (spike)\n",
+             "| Page | Complete JSON | finish_reason | Rows | Recall vs truth | Grounded | Value exact | Same row | "
+             "Latency s | In tokens | Out tokens |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for item in summary.results:
+        r = item["result"]
+        if r is None:
+            lines.append(f"| {Path(item['image']).name} | error | — | — | — | — | — | — | — | — | — |")
+            continue
+        rows = (r.data or {}).get("rows", [])
+        words_by_id = {w.id: w for w in item["words"]}
+        s = summarise([check_row(row, words_by_id) for row in rows])
+        truth = truths.get(item["image"])
+        lines.append(
+            f"| {Path(item['image']).name} | {r.ok} | {r.finish_reason} | {len(rows)} | "
+            f"{_recall(rows, truth) if truth else 'n/a (hand-label)'} | {s['grounded_rate']} | {s['value_ok_rate']} | "
+            f"{s['same_row_rate']} | {r.latency_s} | {r.input_tokens} | {r.output_tokens} |")
+        (OUT / f"read_a_{Path(item['image']).stem}.json").write_text(
+            json.dumps(r.data, ensure_ascii=False, indent=1), encoding="utf-8")
+    lines.append(f"\nCalls made: {summary.calls_made}. Stopped on 429: {summary.stopped_on_429}.")
+    (OUT / "read_a_results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
