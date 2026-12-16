@@ -1,0 +1,260 @@
+{
+ "doc_type": "lab_report",
+ "patient": {
+  "name": "Sushila Devi",
+  "age": "63 Y",
+  "sex": "F"
+ },
+ "lab_name": "CareLedger Test Laboratory — SYNTHETIC",
+ "collection_date": "04/11/2026",
+ "report_date": "05/11/2026",
+ "rows": [
+  {
+   "label_raw": "Haemoglobin",
+   "value_raw": "13.5g/dL",
+   "unit_raw": "",
+   "range_raw": "12.0 - 15.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w35"
+   ],
+   "value_ids": [
+    "w36"
+   ],
+   "unit_ids": [],
+   "range_ids": [
+    "w37",
+    "w38",
+    "w39"
+   ]
+  },
+  {
+   "label_raw": "Total Leucocyte Count",
+   "value_raw": "7,800",
+   "unit_raw": "cells/cumm",
+   "range_raw": "4,000 - 11,000",
+   "flag_raw": "",
+   "label_ids": [
+    "w40",
+    "w41",
+    "w42"
+   ],
+   "value_ids": [
+    "w43"
+   ],
+   "unit_ids": [
+    "w44"
+   ],
+   "range_ids": [
+    "w45",
+    "w46",
+    "w47"
+   ]
+  },
+  {
+   "label_raw": "Platelet Count",
+   "value_raw": "1,50,000",
+   "unit_raw": "/cumm",
+   "range_raw": "1,50,000 - 4,10,000",
+   "flag_raw": "",
+   "label_ids": [
+    "w48",
+    "w49"
+   ],
+   "value_ids": [
+    "w50"
+   ],
+   "unit_ids": [
+    "w51"
+   ],
+   "range_ids": [
+    "w52",
+    "w53",
+    "w54"
+   ]
+  },
+  {
+   "label_raw": "RBC Count",
+   "value_raw": "4.62",
+   "unit_raw": "mill/cumm",
+   "range_raw": "3.8 - 4.8",
+   "flag_raw": "",
+   "label_ids": [
+    "w55",
+    "w56"
+   ],
+   "value_ids": [
+    "w57"
+   ],
+   "unit_ids": [
+    "w58"
+   ],
+   "range_ids": [
+    "w59",
+    "w60",
+    "w61"
+   ]
+  },
+  {
+   "label_raw": "PCV",
+   "value_raw": "41.2",
+   "unit_raw": "%",
+   "range_raw": "36 - 46",
+   "flag_raw": "",
+   "label_ids": [
+    "w62"
+   ],
+   "value_ids": [
+    "w63"
+   ],
+   "unit_ids": [
+    "w64"
+   ],
+   "range_ids": [
+    "w65",
+    "w66",
+    "w67"
+   ]
+  },
+  {
+   "label_raw": "MCV",
+   "value_raw": "89.2",
+   "unit_raw": "fL",
+   "range_raw": "83 - 101",
+   "flag_raw": "",
+   "label_ids": [
+    "w68"
+   ],
+   "value_ids": [
+    "w69"
+   ],
+   "unit_ids": [
+    "w70"
+   ],
+   "range_ids": [
+    "w71",
+    "w72",
+    "w73"
+   ]
+  },
+  {
+   "label_raw": "HbA1c",
+   "value_raw": "7.2%",
+   "unit_raw": "",
+   "range_raw": "< 5.7",
+   "flag_raw": "H",
+   "label_ids": [
+    "w75"
+   ],
+   "value_ids": [
+    "w76"
+   ],
+   "unit_ids": [],
+   "range_ids": [
+    "w78",
+    "w79"
+   ]
+  },
+  {
+   "label_raw": "Mean Blood Glucose",
+   "value_raw": "159.9",
+   "unit_raw": "mg/dL",
+   "range_raw": "",
+   "flag_raw": "",
+   "label_ids": [
+    "w81",
+    "w82",
+    "w83"
+   ],
+   "value_ids": [
+    "w84"
+   ],
+   "unit_ids": [
+    "w85"
+   ],
+   "range_ids": []
+  },
+  {
+   "label_raw": "Glucose Fasting",
+   "value_raw": "126",
+   "unit_raw": "mg/dL",
+   "range_raw": "70 - 100",
+   "flag_raw": "H",
+   "label_ids": [
+    "w87",
+    "w88"
+   ],
+   "value_ids": [
+    "w89"
+   ],
+   "unit_ids": [
+    "w91"
+   ],
+   "range_ids": [
+    "w92",
+    "w93",
+    "w94"
+   ]
+  },
+  {
+   "label_raw": "TSH",
+   "value_raw": "3.45",
+   "unit_raw": "µIU/mL",
+   "range_raw": "0.27 - 4.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w97"
+   ],
+   "value_ids": [
+    "w98"
+   ],
+   "unit_ids": [
+    "w99"
+   ],
+   "range_ids": [
+    "w100",
+    "w101",
+    "w102"
+   ]
+  },
+  {
+   "label_raw": "Troponin I",
+   "value_raw": "<0.01",
+   "unit_raw": "ng/mL",
+   "range_raw": "< 0.04",
+   "flag_raw": "",
+   "label_ids": [
+    "w105",
+    "w106"
+   ],
+   "value_ids": [
+    "w107"
+   ],
+   "unit_ids": [
+    "w108"
+   ],
+   "range_ids": [
+    "w109",
+    "w110"
+   ]
+  },
+  {
+   "label_raw": "Urine Glucose",
+   "value_raw": "Negative",
+   "unit_raw": "",
+   "range_raw": "Negative",
+   "flag_raw": "",
+   "label_ids": [
+    "w113",
+    "w114"
+   ],
+   "value_ids": [
+    "w115"
+   ],
+   "unit_ids": [],
+   "range_ids": [
+    "w116"
+   ]
+  }
+ ]
+}

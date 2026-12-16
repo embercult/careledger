@@ -1,0 +1,2 @@
+{"image": "spike\\out\\pages\\synth_basic_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 19.84, "input_tokens": 2306, "output_tokens": 1063, "error": null, "rows": 12}
+{"image": "spike\\out\\pages\\synth_dense_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 61.45, "input_tokens": 5051, "output_tokens": 4137, "error": null, "rows": 45}
