@@ -6,6 +6,7 @@ spike/out/gemini_calls.jsonl; the summary goes to spike/out/read_a_results.md.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from spike.words import Word, load_pages
 
 OUT = Path("spike/out")
 MAX_EKA = 3
+RETRY_WAITS = (30, 90, 180)  # seconds between attempts after a 503 'high demand'
 
 
 @dataclass
@@ -26,28 +28,40 @@ class RunSummary:
     results: list[dict] = field(default_factory=list)
 
 
+def _log(log_path: Path | None, entry: dict) -> None:
+    if log_path:
+        with log_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | None = None,
-              log_path: Path | None = None) -> RunSummary:
+              log_path: Path | None = None, sleep=time.sleep) -> RunSummary:
+    """429 stops the whole run (quota is gone); 503 is retried with backoff, then recorded and skipped."""
     summary = RunSummary()
     for image_path, words in pages:
-        summary.calls_made += 1
-        try:
-            result = read_page(image_path, words, source_ok=True, client=client, model=model)
-        except errors.ClientError as exc:
-            entry = {"image": image_path, "error": f"{exc.code}: {exc}"}
-            if log_path:
-                with log_path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            if exc.code == 429:
-                summary.stopped_on_429 = True
+        result, error = None, None
+        for attempt in range(len(RETRY_WAITS) + 1):
+            summary.calls_made += 1
+            try:
+                result = read_page(image_path, words, source_ok=True, client=client, model=model)
                 break
-            summary.results.append({"image": image_path, "result": None, "error": str(exc)})
+            except errors.ClientError as exc:
+                _log(log_path, {"image": image_path, "error": f"{exc.code}: {exc}"})
+                if exc.code == 429:
+                    summary.stopped_on_429 = True
+                    return summary
+                error = str(exc)
+                break
+            except errors.ServerError as exc:
+                _log(log_path, {"image": image_path, "attempt": attempt + 1, "error": f"{exc.code}: {exc}"})
+                error = str(exc)
+                if attempt < len(RETRY_WAITS):
+                    sleep(RETRY_WAITS[attempt])
+        if result is None:
+            summary.results.append({"image": image_path, "result": None, "error": error})
             continue
-        entry = {"image": image_path, **{k: v for k, v in asdict(result).items() if k != "data"},
-                 "rows": len((result.data or {}).get("rows", []))}
-        if log_path:
-            with log_path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        _log(log_path, {"image": image_path, **{k: v for k, v in asdict(result).items() if k != "data"},
+                        "rows": len((result.data or {}).get("rows", []))})
         summary.results.append({"image": image_path, "result": result, "words": words})
     return summary
 

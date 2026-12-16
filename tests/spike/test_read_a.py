@@ -62,3 +62,30 @@ def test_complete_response_parsed():
 def test_rate_limit_stops_run(fake_client_429):
     summary = run_pages([(IMG, WORDS), (IMG, WORDS)], fake_client_429, model="m")
     assert summary.stopped_on_429 is True and summary.calls_made == 1
+
+
+class FlakyClient(FakeClient):
+    """Raises 503 for the first `failures` calls, then returns a good response."""
+
+    def __init__(self, failures: int):
+        super().__init__(_response('{"doc_type": "lab_report", "rows": []}', "STOP"))
+        self.failures = failures
+
+    def generate_content(self, **kwargs):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+        return self._response
+
+
+def test_503_retried_then_succeeds():
+    client = FlakyClient(failures=2)
+    summary = run_pages([(IMG, WORDS)], client, model="m", sleep=lambda s: None)
+    assert client.calls == 3 and summary.results[0]["result"].ok
+
+
+def test_503_exhausted_records_error_and_continues():
+    client = FlakyClient(failures=99)
+    summary = run_pages([(IMG, WORDS), (IMG, WORDS)], client, model="m", sleep=lambda s: None)
+    assert len(summary.results) == 2 and all(r["result"] is None for r in summary.results)
+    assert summary.stopped_on_429 is False
