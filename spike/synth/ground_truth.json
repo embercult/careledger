@@ -1,0 +1,462 @@
+{
+  "synth_basic.pdf": [
+    {
+      "label": "Haemoglobin",
+      "printed": "13.5g/dL",
+      "value": "13.5",
+      "unit": "g/dL",
+      "range": "12.0 - 15.0",
+      "flag": null
+    },
+    {
+      "label": "Total Leucocyte Count",
+      "printed": "7,800",
+      "value": "7800",
+      "unit": "cells/cumm",
+      "range": "4,000 - 11,000",
+      "flag": null
+    },
+    {
+      "label": "Platelet Count",
+      "printed": "1,50,000",
+      "value": "150000",
+      "unit": "/cumm",
+      "range": "1,50,000 - 4,10,000",
+      "flag": null
+    },
+    {
+      "label": "RBC Count",
+      "printed": "4.62",
+      "value": "4.62",
+      "unit": "mill/cumm",
+      "range": "3.8 - 4.8",
+      "flag": null
+    },
+    {
+      "label": "PCV",
+      "printed": "41.2",
+      "value": "41.2",
+      "unit": "%",
+      "range": "36 - 46",
+      "flag": null
+    },
+    {
+      "label": "MCV",
+      "printed": "89.2",
+      "value": "89.2",
+      "unit": "fL",
+      "range": "83 - 101",
+      "flag": null
+    },
+    {
+      "label": "HbA1c",
+      "printed": "7.2%",
+      "value": "7.2",
+      "unit": "%",
+      "range": "< 5.7",
+      "flag": "H"
+    },
+    {
+      "label": "Mean Blood Glucose",
+      "printed": "159.9",
+      "value": "159.9",
+      "unit": "mg/dL",
+      "range": "",
+      "flag": null
+    },
+    {
+      "label": "Glucose Fasting",
+      "printed": "126",
+      "value": "126",
+      "unit": "mg/dL",
+      "range": "70 - 100",
+      "flag": "H"
+    },
+    {
+      "label": "TSH",
+      "printed": "3.45",
+      "value": "3.45",
+      "unit": "µIU/mL",
+      "range": "0.27 - 4.2",
+      "flag": null
+    },
+    {
+      "label": "Troponin I",
+      "printed": "<0.01",
+      "value": "<0.01",
+      "unit": "ng/mL",
+      "range": "< 0.04",
+      "flag": null
+    },
+    {
+      "label": "Urine Glucose",
+      "printed": "Negative",
+      "value": "Negative",
+      "unit": "",
+      "range": "Negative",
+      "flag": null
+    }
+  ],
+  "synth_dense.pdf": [
+    {
+      "label": "Total Cholesterol",
+      "printed": "212",
+      "value": "212",
+      "unit": "mg/dL",
+      "range": "< 200",
+      "flag": "H"
+    },
+    {
+      "label": "Triglycerides",
+      "printed": "168",
+      "value": "168",
+      "unit": "mg/dL",
+      "range": "< 150",
+      "flag": "H"
+    },
+    {
+      "label": "HDL Cholesterol",
+      "printed": "44",
+      "value": "44",
+      "unit": "mg/dL",
+      "range": "> 40",
+      "flag": null
+    },
+    {
+      "label": "LDL Cholesterol",
+      "printed": "134.4",
+      "value": "134.4",
+      "unit": "mg/dL",
+      "range": "< 100",
+      "flag": "H"
+    },
+    {
+      "label": "VLDL Cholesterol",
+      "printed": "33.6",
+      "value": "33.6",
+      "unit": "mg/dL",
+      "range": "< 30",
+      "flag": "H"
+    },
+    {
+      "label": "Non HDL Cholesterol",
+      "printed": "168",
+      "value": "168",
+      "unit": "mg/dL",
+      "range": "< 130",
+      "flag": "H"
+    },
+    {
+      "label": "Cholesterol / HDL Ratio",
+      "printed": "4.82",
+      "value": "4.82",
+      "unit": "Ratio",
+      "range": "3.0 - 5.0",
+      "flag": null
+    },
+    {
+      "label": "Blood Urea",
+      "printed": "32",
+      "value": "32",
+      "unit": "mg/dL",
+      "range": "17 - 43",
+      "flag": null
+    },
+    {
+      "label": "Blood Urea Nitrogen",
+      "printed": "14.95",
+      "value": "14.95",
+      "unit": "mg/dL",
+      "range": "7 - 20",
+      "flag": null
+    },
+    {
+      "label": "Serum Creatinine",
+      "printed": "1.12",
+      "value": "1.12",
+      "unit": "mg/dL",
+      "range": "0.55 - 1.02",
+      "flag": "H"
+    },
+    {
+      "label": "eGFR",
+      "printed": "54",
+      "value": "54",
+      "unit": "mL/min/1.73m²",
+      "range": "> 60",
+      "flag": "L"
+    },
+    {
+      "label": "Uric Acid",
+      "printed": "6.1",
+      "value": "6.1",
+      "unit": "mg/dL",
+      "range": "2.6 - 6.0",
+      "flag": "H"
+    },
+    {
+      "label": "Calcium",
+      "printed": "9.4",
+      "value": "9.4",
+      "unit": "mg/dL",
+      "range": "8.8 - 10.6",
+      "flag": null
+    },
+    {
+      "label": "Phosphorus",
+      "printed": "3.6",
+      "value": "3.6",
+      "unit": "mg/dL",
+      "range": "2.5 - 4.5",
+      "flag": null
+    },
+    {
+      "label": "Sodium",
+      "printed": "138",
+      "value": "138",
+      "unit": "mmol/L",
+      "range": "136 - 146",
+      "flag": null
+    },
+    {
+      "label": "Potassium",
+      "printed": "4.4",
+      "value": "4.4",
+      "unit": "mmol/L",
+      "range": "3.5 - 5.1",
+      "flag": null
+    },
+    {
+      "label": "Chloride",
+      "printed": "101",
+      "value": "101",
+      "unit": "mmol/L",
+      "range": "101 - 109",
+      "flag": null
+    },
+    {
+      "label": "Bilirubin Total",
+      "printed": "0.82",
+      "value": "0.82",
+      "unit": "mg/dL",
+      "range": "0.3 - 1.2",
+      "flag": null
+    },
+    {
+      "label": "Bilirubin Direct",
+      "printed": "0.21",
+      "value": "0.21",
+      "unit": "mg/dL",
+      "range": "< 0.2",
+      "flag": "H"
+    },
+    {
+      "label": "Bilirubin Indirect",
+      "printed": "0.61",
+      "value": "0.61",
+      "unit": "mg/dL",
+      "range": "0.1 - 1.0",
+      "flag": null
+    },
+    {
+      "label": "SGOT / AST",
+      "printed": "28",
+      "value": "28",
+      "unit": "U/L",
+      "range": "< 35",
+      "flag": null
+    },
+    {
+      "label": "SGPT / ALT",
+      "printed": "31",
+      "value": "31",
+      "unit": "U/L",
+      "range": "< 35",
+      "flag": null
+    },
+    {
+      "label": "Alkaline Phosphatase",
+      "printed": "96",
+      "value": "96",
+      "unit": "U/L",
+      "range": "30 - 120",
+      "flag": null
+    },
+    {
+      "label": "GGT",
+      "printed": "22",
+      "value": "22",
+      "unit": "U/L",
+      "range": "< 38",
+      "flag": null
+    },
+    {
+      "label": "Total Protein",
+      "printed": "7.1",
+      "value": "7.1",
+      "unit": "g/dL",
+      "range": "6.6 - 8.3",
+      "flag": null
+    },
+    {
+      "label": "Albumin",
+      "printed": "4.2",
+      "value": "4.2",
+      "unit": "g/dL",
+      "range": "3.5 - 5.2",
+      "flag": null
+    },
+    {
+      "label": "Globulin",
+      "printed": "2.9",
+      "value": "2.9",
+      "unit": "g/dL",
+      "range": "2.0 - 3.5",
+      "flag": null
+    },
+    {
+      "label": "A : G Ratio",
+      "printed": "1.45",
+      "value": "1.45",
+      "unit": "Ratio",
+      "range": "0.9 - 2.0",
+      "flag": null
+    },
+    {
+      "label": "T3, Total",
+      "printed": "1.08",
+      "value": "1.08",
+      "unit": "ng/mL",
+      "range": "0.8 - 2.0",
+      "flag": null
+    },
+    {
+      "label": "T4, Total",
+      "printed": "8.4",
+      "value": "8.4",
+      "unit": "µg/dL",
+      "range": "5.1 - 14.1",
+      "flag": null
+    },
+    {
+      "label": "TSH, Ultrasensitive",
+      "printed": "5.62",
+      "value": "5.62",
+      "unit": "µIU/mL",
+      "range": "0.27 - 4.2",
+      "flag": "H"
+    },
+    {
+      "label": "Serum Iron",
+      "printed": "62",
+      "value": "62",
+      "unit": "µg/dL",
+      "range": "50 - 170",
+      "flag": null
+    },
+    {
+      "label": "TIBC",
+      "printed": "348",
+      "value": "348",
+      "unit": "µg/dL",
+      "range": "250 - 450",
+      "flag": null
+    },
+    {
+      "label": "Transferrin Saturation",
+      "printed": "17.8",
+      "value": "17.8",
+      "unit": "%",
+      "range": "20 - 50",
+      "flag": "L"
+    },
+    {
+      "label": "Ferritin",
+      "printed": "38.2",
+      "value": "38.2",
+      "unit": "ng/mL",
+      "range": "13 - 150",
+      "flag": null
+    },
+    {
+      "label": "Vitamin B12",
+      "printed": "182",
+      "value": "182",
+      "unit": "pg/mL",
+      "range": "211 - 911",
+      "flag": "L"
+    },
+    {
+      "label": "25-OH Vitamin D (Total)",
+      "printed": "14.6",
+      "value": "14.6",
+      "unit": "ng/mL",
+      "range": "30 - 100",
+      "flag": "L"
+    },
+    {
+      "label": "Neutrophils",
+      "printed": "62",
+      "value": "62",
+      "unit": "%",
+      "range": "40 - 80",
+      "flag": null
+    },
+    {
+      "label": "Lymphocytes",
+      "printed": "29",
+      "value": "29",
+      "unit": "%",
+      "range": "20 - 40",
+      "flag": null
+    },
+    {
+      "label": "Monocytes",
+      "printed": "6",
+      "value": "6",
+      "unit": "%",
+      "range": "2 - 10",
+      "flag": null
+    },
+    {
+      "label": "Eosinophils",
+      "printed": "2.5",
+      "value": "2.5",
+      "unit": "%",
+      "range": "1 - 6",
+      "flag": null
+    },
+    {
+      "label": "Basophils",
+      "printed": "0.5",
+      "value": "0.5",
+      "unit": "%",
+      "range": "0 - 2",
+      "flag": null
+    },
+    {
+      "label": "Absolute Neutrophil Count",
+      "printed": "4,836",
+      "value": "4836",
+      "unit": "cells/cumm",
+      "range": "2,000 - 7,000",
+      "flag": null
+    },
+    {
+      "label": "Absolute Lymphocyte Count",
+      "printed": "2,262",
+      "value": "2262",
+      "unit": "cells/cumm",
+      "range": "1,000 - 3,000",
+      "flag": null
+    },
+    {
+      "label": "Erythrocyte Sedimentation Rate",
+      "printed": "24",
+      "value": "24",
+      "unit": "mm/hr",
+      "range": "0 - 20",
+      "flag": "H"
+    }
+  ]
+}
