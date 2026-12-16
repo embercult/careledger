@@ -1,0 +1,16 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# data that must never be committed (real report images, downloads)
+data/raw/
+spike/out/eka_*/
+spike/out/pages/
+
+# local tooling
+.superpowers/

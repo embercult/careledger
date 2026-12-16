@@ -1,0 +1,259 @@
+# Decision log
+
+Why CareLedger is built the way it is. Each entry: **context → options → decision → why → trade-off accepted → what would change my mind**. The last field maps directly to the video's *Tradeoffs* section ("what would change your mind").
+
+New decisions get appended; superseded ones are marked, never deleted (same rule as the app's own audit log).
+
+| # | Decision | Status | Date |
+|---|---|---|---|
+| [001](#001-problem-choice) | Problem: parents' scattered medical reports | Accepted | 2026-12-17 |
+| [002](#002-positioning-governed-caregiver-agent-not-a-locker) | Positioning: governed agent, not a record locker | Accepted | 2026-12-17 |
+| [003](#003-stack-python-pipeline--nextjs-ui) | Stack: Python pipeline + Next.js UI | Backend holds; UI **superseded by 034** | 2026-12-17 |
+| [004](#004-provenance-via-ocr-word-ids-not-llm-coordinates) | Provenance via OCR word ids, not LLM coordinates | Accepted | 2026-12-17 |
+| [005](#005-ai-provider-gemini-free-tier-only) | AI provider: Gemini free tier only | Accepted (supersedes Claude, then local models) | 2026-12-17 |
+| [006](#006-synthetic-data-only) | Synthetic data only | **Superseded by 021** | 2026-12-17 |
+| [007](#007-second-read-deterministic-parser-first) | Second read: deterministic parser first | Accepted (images: no read B, 027) | 2026-12-17 |
+| [008](#008-durable-workflows-with-dbos-on-postgres) | Durable workflows with DBOS on Postgres | **Superseded by 015** | 2026-12-17 |
+| [009](#009-audit-log-hash-chained-no-values-inside) | Audit log: hash-chained, no values inside | Amended by 018 | 2026-12-17 |
+| [010](#010-doctor-brief-uses-human-verified-facts-only) | Doctor brief uses human-verified facts only | Accepted (bulk confirm removed) | 2026-12-17 |
+| [011](#011-medications-change-only-through-confirmed-diffs) | Medications change only through confirmed diffs | Accepted, moved to stretch (019) | 2026-12-17 |
+| [012](#012-questions-answered-in-the-web-ui-whatsapp-is-intake-only) | Questions in web UI; WhatsApp is intake only | Accepted | 2026-12-17 |
+| [013](#013-qa-is-retrieval--one-call-not-an-agent) | Q&A is retrieval + one call, not an agent | Accepted, moved to stretch (019) | 2026-12-17 |
+| [014](#014-synthetic-reports-use-fictional-labs) | Synthetic reports use fictional labs | Accepted | 2026-12-17 |
+| [015](#015-hand-built-postgres-job-runner-instead-of-dbos) | Hand-built Postgres job runner instead of DBOS | Accepted, amended by 029 (fencing) | 2026-12-17 |
+| [016](#016-honest-eval-held-out-layouts--fault-injection) | Honest eval: held-out layouts + fault injection | **Superseded by 023** | 2026-12-17 |
+| [017](#017-stricter-grounding-and-independent-second-read) | Stricter grounding; image-only second read; photos never auto-accept | Amended by 027, 030 | 2026-12-17 |
+| [018](#018-signed-synthetic-token-and-hmacd-audit-values) | Signed synthetic token; HMAC'd audit values | Amended by 025 (per-document key), 033 (accident guard) | 2026-12-17 |
+| [019](#019-scope-cut) | Scope cut | Accepted | 2026-12-17 |
+| [020](#020-bounded-agency-framing) | "Bounded agency" framing | Accepted | 2026-12-17 |
+| [021](#021-data-indian-synthetic--public-indian-datasets) | Data: Indian synthetic + public Indian datasets | Amended by 026 | 2026-12-17 |
+| [022](#022-real-slice-scored-by-hand-labels-not-only-rubrics) | Real slice scored by hand labels, not only rubrics | Amended by 023 (judge dropped) | 2026-12-17 |
+| [023](#023-headline-metric-critical-errors-among-shown-facts-with-cis) | Headline metric: critical errors among shown facts, with CIs | Accepted | 2026-12-17 |
+| [024](#024-reports-can-span-documents-report_pages) | Reports can span documents (`report_pages`) | Accepted | 2026-12-17 |
+| [025](#025-per-document-hmac-key-for-the-audit-log) | Per-document HMAC key for the audit log | Accepted | 2026-12-17 |
+| [026](#026-only-hand-labelled-pii-checked-ekacare-images-go-to-gemini) | Only hand-labelled, PII-checked EkaCare images go to Gemini | Accepted | 2026-12-17 |
+| [027](#027-ocr-on-cpu-paddleocr-vs-rapidocr-decided-by-spike-no-read-b-for-images) | OCR on CPU, engine decided by spike; no read B for images | Accepted | 2026-12-17 |
+| [028](#028-ui-and-pdf-library-reopened) | UI framework and PDF library reopened | Resolved by 034 | 2026-12-17 |
+| [029](#029-spike-first-fenced-leases-revised-build-order) | Spike first; fenced leases; revised build order | Accepted | 2026-12-17 |
+| [030](#030-grounding-details-token-normalisation-independent-rows-one-bounded-retry) | Token normalisation, independent rows, one bounded retry | Accepted | 2026-12-17 |
+| [031](#031-layout-trust-k3-revocable) | Layout trust: k=3, revocable | Accepted | 2026-12-17 |
+| [032](#032-scope-boundaries-made-explicit) | Scope boundaries made explicit | Accepted | 2026-12-17 |
+| [033](#033-approved-source-guard-is-an-accident-guard) | Approved-source guard is an accident guard | Accepted | 2026-12-17 |
+| [034](#034-ui-vite--react--typescript-spa-pdf-pypdfium2--pdfplumber-mit-repo) | UI: Vite + React + TS SPA; PDF: pypdfium2 + pdfplumber; MIT repo | Accepted | 2026-12-17 |
+| [035](#035-one-plan-per-build-step-spike-plan-first) | One plan per build step; spike plan first | Accepted | 2026-12-17 |
+
+---
+
+## 001 Problem choice
+**Context.** The challenge asks for a real problem I've personally had that "needs a system, not just a script".
+**Options.** Researched and scored: (a) forgetting where household items are stored; (b) skincare/supplement clashes; (c) finding nearby people for casual hobbies; (d) parents' medical reports scattered across WhatsApp, labs, hospitals and email. Also screened ~16 Indian-metro pain points (deposits, insurance deductions, AIS mismatches…).
+**Decision.** (d).
+**Why.** Lived pain with real stakes; needs a genuine system (multi-source intake, extraction, reconciliation, human review, audit); the closest match to Damco's own business (governed document intake for insurance); rich, honest failure modes. (b) is largely solved by SkinSort and borders on medical advice; (c) can't be demoed solo (two-sided marketplace); (a) was the runner-up — great demo, but a crowded field of photo-inventory apps and a weaker link to Damco.
+**Trade-off accepted.** Health data brings privacy and liability weight → handled by synthetic data (006) and no-advice rules.
+**What would change my mind.** If the build were judged mainly on consumer delight rather than system design, (a) would win.
+
+## 002 Positioning: governed caregiver agent, not a record locker
+**Context.** Eka Care already parses reports into trends; DRiefcase, Kept, MedNode already accept WhatsApp forwards.
+**Decision.** Differentiate on *trust*: every value has provenance to the source pixels, uncertain values go to a human, every action is audited.
+**Why.** That gap is unclaimed by competitors and is exactly what Damco sells.
+**Trade-off accepted.** Fewer consumer features (no reminders, no diagnosis).
+**What would change my mind.** A competitor already shipping per-value provenance + review queues.
+
+## 003 Stack: Python pipeline + Next.js UI
+**Options.** A: Python (FastAPI, DBOS, PyMuPDF, PaddleOCR) + Next.js. B: all TypeScript with cloud OCR. C: an autonomous LLM agent driving the pipeline.
+**Decision.** A.
+**Why.** OCR, unit-conversion and eval tooling are strongest in Python; OCR runs locally and free. B adds a second cloud provider and per-page cost. C lets a model decide what happens to health data, contradicting the governance promise.
+**Trade-off accepted.** Two languages in one repo.
+**What would change my mind.** A team that only knows TypeScript, or a good local OCR library for Node.
+
+## 004 Provenance via OCR word ids, not LLM coordinates
+**Context.** The review screen must show the exact spot on the report a value came from.
+**Decision.** Get word boxes from the PDF text layer or PaddleOCR; the LLM returns *which word ids* it used; code checks the ids exist and their text matches the value.
+**Why.** Research (17-engine OCR benchmark; developer reports on Gemini `box_2d`) shows vision-LLM coordinates are unreliable; classical OCR is accurate. Asking for ids turns grounding into a checkable classification task (Ironclad's grounding write-up). A value with no matching words is a likely hallucination.
+**Trade-off accepted.** An extra OCR stage; OCR errors propagate.
+**What would change my mind.** An LLM with measured word-level box accuracy close to OCR.
+
+## 005 AI provider: Gemini free tier only
+**History.** Claude Opus 5.5 (best quality, ~$0.05/page) → local models via Ollama on my RTX 4080 SUPER (free, private) → **Gemini API free tier**.
+**Decision.** Gemini free tier is the only AI provider.
+**Why.** Zero cost, one hosted provider, strong multimodal + JSON-schema output, no GPU setup for anyone cloning the repo.
+**Trade-off accepted.** Free-tier terms allow Google to use prompts for product improvement and human review → forces synthetic-only data (006). Daily quotas and model churn → rate limiter, 429 back-off, response cache, model id as config.
+**What would change my mind.** Needing real patient data → a paid provider with no-training terms, or local models behind the same `Extractor` interface.
+
+## 006 Synthetic data only
+**Decision.** The app processes only documents marked `is_synthetic`; intake rejects others and the Gemini client asserts again.
+**Why.** Follows from 005's data terms, and keeps the public repo free of anyone's health data.
+**Trade-off accepted.** Eval numbers measure synthetic difficulty, not real-world difficulty — stated openly in the video's "what's broken".
+**What would change my mind.** A retention-safe provider (see 005).
+
+## 007 Second read: deterministic parser first
+**Context.** Auto-accept needs an independent check of the LLM's reading.
+**Options.** Second LLM (local or Gemini Lite) vs a rule-based table parser over word geometry.
+**Decision.** Deterministic table parser for text-layer PDFs; a second, different Gemini model only for photos/scans or where the parser finds no table.
+**Why.** A parser shares none of the LLM's failure modes and costs no quota; two LLMs fail in correlated ways.
+**Trade-off accepted.** Parser needs per-layout robustness work.
+**What would change my mind.** Eval showing the parser disagrees so often that everything lands in review.
+
+## 008 Durable workflows with DBOS on Postgres
+**Options.** Temporal, Inngest/Hatchet, Celery/RQ, Postgres queues (procrastinate), LangGraph interrupts, DBOS.
+**Decision.** DBOS.
+**Why.** Durable steps, retries and crash recovery with state in the Postgres we already run — no extra server. Lets the video show "kill the worker, it resumes".
+**Trade-off accepted.** Younger ecosystem than Temporal; comparisons found were mostly vendor-written (noted).
+**What would change my mind.** Multi-service scale or long human waits inside workflows → Temporal.
+
+## 009 Audit log: hash-chained, no values inside
+**Decision.** Append-only `audit_events` (DB trigger + revoked UPDATE/DELETE), each row hash-chained to the previous; rows hold ids, statuses and hashes of values — never the values.
+**Why.** Tamper-evidence that can be demoed (`verify_chain`), and erasure stays complete because the permanent log holds no health data.
+**Trade-off accepted.** Detects tampering, can't prevent a DB superuser; history readers need the facts table for actual values.
+**What would change my mind.** A regulatory need to keep values in the audit trail.
+
+## 010 Doctor brief uses human-verified facts only
+**Context.** Auto-accepted values had no human approval, which would make the core promise false.
+**Decision.** Brief uses `verified` facts only; a one-screen "confirm these" step before printing. Trends may show auto-checked values, visibly marked.
+**Why.** Keeps "every number shown to a doctor has a human approval" literally true.
+**Trade-off accepted.** One more click before printing.
+
+## 011 Medications change only through confirmed diffs
+**Decision.** New prescriptions propose adds/changes; an omitted drug triggers "stopped?" rather than an assumption; discharge summaries propose line-by-line replacements. No third-party drug database.
+**Why.** Inferring "stopped" from absence is unsafe; no licence-clean Indian brand→generic dataset exists.
+**Trade-off accepted.** More reviewer effort; no interaction checks.
+
+## 012 Questions answered in the web UI; WhatsApp is intake only
+**Decision.** WhatsApp receives files and sends a one-line acknowledgement inside the free 24-hour window; all questions are answered in the web UI. Multiple family phones allowed via `allowed_senders`.
+**Why.** Avoids a WhatsApp conversation state machine and Meta template approvals; keeps all decisions on a screen that can show source crops.
+**Trade-off accepted.** Caregiver must open the web app to act.
+
+## 013 Q&A is retrieval + one call, not an agent
+**Decision.** Code retrieves verified facts; one Gemini call answers with citations; citations checked against the retrieved set; no data → "no verified data" without calling the model.
+**Why.** An agent choosing its own tools over health data is harder to govern and test; the question set is narrow.
+**What would change my mind.** Questions that genuinely need multi-step exploration.
+
+## 014 Synthetic reports use fictional labs
+**Decision.** Synthetic reports reproduce *layout variations* of real Indian lab reports under fictional lab names, with no real names, logos or branding, and a "SYNTHETIC" watermark.
+**Why.** A public repo must not contain documents that could pass as a real lab's records.
+**Trade-off accepted.** Layouts are approximations of real ones.
+
+---
+
+*Entries 015–020 came out of the independent architecture review ([docs/reviews/2026-12-17-architecture-review.md](../reviews/2026-12-17-architecture-review.md)).*
+
+## 015 Hand-built Postgres job runner instead of DBOS
+**Supersedes 008.**
+**Context.** Review: DBOS was scheduled late but shapes every step; retrofitting is a rewrite, and changing workflow code with runs in flight breaks recovery.
+**Decision.** A small `steps` table worked with `SELECT … FOR UPDATE SKIP LOCKED`, leases, attempts, `run_after` for scheduled retries/quota waits, idempotent steps that pass references not payloads. Built from step 1.
+**Why.** ~200 lines I can explain line by line on camera, no framework lock-in, and it shows I understand durability rather than that I can install it.
+**Trade-off accepted.** I own the bugs (leases, retries); no built-in workflow UI → the document trace view fills that gap.
+**What would change my mind.** Many step types, long-lived human waits inside workflows, or multiple services → DBOS or Temporal.
+
+## 016 Honest eval: held-out layouts + fault injection
+**Context.** Review: I write both the synthetic templates and the parser, so a plain accuracy number would grade itself.
+**Decision.** 3 of ~8 layouts locked away and reported separately; thresholds tuned on a small dev set only; headline metric = **fault-injection catch rate** (how many deliberately corrupted values still reach auto-accept); limitation said aloud.
+**Why.** Measures the governance gates — the thing the product promises — without needing real data or quota.
+**What would change my mind.** Access to a real, consented, labelled dataset.
+
+## 017 Stricter grounding and independent second read
+**Decision.** Numeric values must match a page token exactly; label/value/unit/range must sit on the same row. On scans and photos, read B sees the image only (no OCR words). Photos and scans never auto-accept. Fuzzy analyte matches never auto-accept.
+**Why.** The common real error is a value from the neighbouring row; and two reads over the same OCR output share OCR's mistakes.
+**Trade-off accepted.** Higher review rate, especially for photos — reported honestly as auto-accept rate vs critical error rate.
+
+## 018 Signed synthetic token and HMAC'd audit values
+**Amends 006 and 009.**
+**Decision.** Every generated page carries a QR with an HMAC-signed token; intake and the Gemini client verify it. Audit rows store `HMAC(per-patient key, value)`; erasure destroys the key. Appends serialised by advisory lock; head hash anchored to a file.
+**Why.** A self-asserted `is_synthetic` flag is honour-system; plain SHA-256 of a lab value like 7.2 is brute-forceable; concurrent appends fork a chain.
+
+## 019 Scope cut
+**Decision.** 15–20 analytes (not 40); medications, Q&A and email intake become stretch; envelope encryption and consent management are described in a "real data" section rather than built; perceptual-hash dedupe dropped; generator and eval built first.
+**Why.** Judged on understanding, not feature count; time goes to the parts that prove the core promise.
+
+## 020 "Bounded agency" framing
+**Decision.** Describe the system as bounded agency: the model only proposes; code decides trustworthiness; a human decides truth. Name where a freer agent would fit later (chasing missing reports, with approval on every outbound action).
+**Why.** The design deliberately rejects a free-roaming agent, and Damco sells *governed* agents — saying exactly how much authority the model has is the point.
+
+## 021 Data: Indian synthetic + public Indian datasets
+**Supersedes 006; amends 018.**
+**Context.** I clarified there is no hard synthetic-only rule: the requirement is *Indian* data, and publicly available datasets are fine. Private/family data stays out because of Gemini's free-tier terms.
+**Options found** (researched Dec 2026): EkaCare validation set (288 real, PII-redacted Indian report images, MIT, click-through gated); EkaCare NidaanKosha-100k (100k anonymised Indian lab reports as readings, no images, CC BY-SA 4.0); Mendeley lab reports (Egyptian — rejected, not Indian); prescription datasets (cropped snippets, unreleased, or containing PII — rejected); lab websites' sample PDFs (copyrighted, branded — rejected).
+**Decision.** Two approved sources: (1) synthetic reports whose test names, units, ranges and LOINC codes come from NidaanKosha; (2) the EkaCare image set, fetched by script, never committed. Guard: signed QR for synthetic, SHA-256 manifest for the public set.
+**Why.** Real Indian vocabulary makes synthetic reports realistic; a real image slice breaks the "it only works on your own fake data" critique.
+**Trade-off accepted.** The real slice is small and has no field-level labels; EkaCare images are real (redacted) documents, so they stay out of git and the video; derived tables from NidaanKosha are share-alike (CC BY-SA), kept in a separately licensed folder.
+**What would change my mind.** A larger licensed Indian dataset with field-level ground truth.
+
+## 022 Real slice scored by hand labels, not only rubrics
+**Context.** EkaCare released true/false rubrics for an LLM judge, not the underlying field values.
+**Decision.** Hand-label 30–50 lab reports from the image, before looking at model output, for exact field metrics; rubric pass-rate with a judge as a secondary, explicitly weaker signal (Gemini judging Gemini).
+**Why.** Field-level numbers are comparable across all three eval slices; labelling blind avoids anchoring on the model's answer.
+**Trade-off accepted.** A few hours of labelling; small sample → wide error bars, reported as such.
+
+
+---
+
+*Entries 023–033 came out of the second review, which challenged every earlier decision ([docs/reviews/2026-12-17-decision-challenge-review.md](../reviews/2026-12-17-decision-challenge-review.md)). Decisions it confirmed are listed there under "What held".*
+
+## 023 Headline metric: critical errors among shown facts, with CIs
+**Supersedes 016's headline.**
+**Context.** Reviewer: injecting faults into read A only, on clean text PDFs, is caught ~100% by construction — a unit test dressed as an eval. And the path it measures is one real (image) intake never takes.
+**Decision.** Headline per slice = critical-error rate among facts shown to the user, with 95% CIs bootstrapped by document, beside the review rate and the share eligible for auto-accept. Zero errors reported as "≤ 3/N". Fault injection becomes secondary, injected at the word layer and into both reads, with escapes published. Held-out layouts are a temporal holdout (tag repo, then author them). LLM-judge rubric scoring dropped.
+**Why.** Measures what a doctor would actually see, with honest uncertainty, on every slice including real images.
+**What would change my mind.** A large labelled real dataset, where plain field accuracy would be meaningful on its own.
+
+## 024 Reports can span documents (`report_pages`)
+**Context.** A two-page report often arrives as two WhatsApp photos; one PDF can hold several panels with different dates.
+**Decision.** `report_pages` links a report to pages across documents; grouping by header with a "same report?" review question.
+**Trade-off accepted.** One more pipeline step and review question type.
+**What would change my mind.** Eval showing almost all inputs are single-document reports → simplify.
+
+## 025 Per-document HMAC key for the audit log
+**Supersedes the per-patient key in 018.**
+**Why.** Audit events start before the patient is known (and patients can be reassigned), so a per-patient key often doesn't exist yet. A random key per document gives the same crypto-erasure with no ordering problem. Stated: the key lives in the same database, so it guards against leaks of the log, not against a database reader.
+
+## 026 Only hand-labelled, PII-checked EkaCare images go to Gemini
+**Amends 021.**
+**Context.** Google's terms for unpaid Gemini say not to submit sensitive or personal information; the panel will ask why strangers' reports are acceptable when my parents' aren't.
+**Decision.** Only the 30–50 images I hand-label are ever sent, each checked for residual personal details during labelling (recorded in the manifest). The rest of the 288 are never sent.
+**Why.** They are publicly released, licensed (MIT) and redacted by the publisher; checking each one myself removes the remaining risk of leftover personal details. My parents' reports are unredacted and unpublished.
+**What would change my mind.** Finding residual PII in the set → drop the real slice or switch to a no-training provider for it.
+
+## 027 OCR on CPU, engine decided by spike; no read B for images
+**Decision.** OCR runs on CPU inside Docker (GPU passthrough on Windows Docker is a time sink; the RTX 4080 goes unused — stated). PaddleOCR PP-OCRv5 vs RapidOCR decided by a spike on 10 EkaCare images. Images get no second read: they can never auto-accept, so a second Gemini call would spend quota without changing routing.
+**What would change my mind.** OCR too slow on CPU for the eval → GPU on the host, outside Docker.
+
+## 028 UI framework and PDF library reopened
+**Context.** Reviewer: Next.js adds a container, API contract and auth plumbing for five screens; PyMuPDF is AGPL-3.0, which would make the public repo AGPL.
+**Options.** UI: FastAPI + Jinja + HTMX (one language) vs a plain TypeScript SPA (no Next server features). PDF: pypdfium2 + pdfplumber (permissive; to verify) vs PyMuPDF (AGPL repo).
+**Status.** Pending the author's choice.
+
+## 029 Spike first; fenced leases; revised build order
+**Decision.** Step 0 is a 1–2 day throwaway spike (one synthetic PDF and one EkaCare image end to end) to test three load-bearing assumptions: OCR on real photos, Gemini returning word ids reliably on dense pages, and quota per page (→ quota budget table). Job-runner writes are fenced by `lease_token` so a zombie worker can't commit. A stub patient picker and minimal doctor brief move into step 2.
+**Why.** Five design revisions and zero code; the cheapest way to find out what's wrong is to run it.
+
+## 030 Grounding details: token normalisation, independent rows, one bounded retry
+**Decision.** A unit-tested token-normalisation table ("1,50,000", "13.5g/dL", "7.2%", "12.5 H", "<0.01"); the grounding gate and the table parser each cluster rows themselves (no shared `row_id`); on grounding failure, one retry with the failure reasons fed back to the model, logged in the trace.
+**Why.** Undefined tokenisation either fails constantly or gets quietly loosened; a shared row clustering would let one bug pass both checks; the retry is the one place the model gets to act on feedback — bounded agency shown, not just claimed.
+
+## 031 Layout trust: k=3, revocable
+**Decision.** A layout is trusted after 3 reports fully verified with zero corrections; any later human correction revokes trust.
+**Why.** One report is too little evidence, and trust that can't be lost hides drift.
+
+## 032 Scope boundaries made explicit
+**Decision.** Lab reports only (EkaCare prescriptions filtered out); English-only; single reviewer per item, reviewer error not measured; two seeded local users so audit actors are real; blobs on the local filesystem; generated fixtures and `analytes.csv` under CC BY-SA 4.0 in `data/`; 15–20 analytes hand-verified against LOINC because NidaanKosha's codes are themselves LLM-extracted; temperature 0 and schema version in the cache key.
+
+## 033 Approved-source guard is an accident guard
+**Decision.** Describe the signed QR + manifest as a guard against *accidentally* sending private data, not as security: the signing secret is in `.env`, and anyone who clones the repo can sign pages.
+**Why.** Over-claiming security in a governance pitch is worse than an honest, narrower claim.
+
+## 034 UI: Vite + React + TS SPA; PDF: pypdfium2 + pdfplumber; MIT repo
+**Resolves 028; supersedes the Next.js part of 003.**
+**Context.** I want to keep TypeScript for the UI. The UI is a local, logged-in, single-family tool: review screens with crop overlays and keyboard shortcuts, a timeline chart, a printable brief — all talking to the FastAPI backend.
+**Options (UI).** Next.js; Vite + React SPA; SvelteKit (static); Vue/Nuxt; React Router v7 / Remix in SPA mode.
+**Decision (UI).** Vite + React + TypeScript SPA, TanStack Router + Query, API types generated from FastAPI's OpenAPI schema.
+**Why.** No SEO or server rendering needed, so Next.js's server features would only duplicate FastAPI and add a server process. A static SPA is one build artefact. Generating types from OpenAPI makes the Python–TypeScript boundary a typed, checked contract — the main risk of a two-language stack, turned into a talking point. React has the widest ecosystem for the pieces needed (overlays, charts, hotkeys). SvelteKit would be lighter but adds little here and is less familiar to most reviewers.
+**Decision (PDF).** pypdfium2 + pdfplumber instead of PyMuPDF; code licensed MIT; fixtures CC BY-SA (032).
+**Why.** PyMuPDF is AGPL-3.0, which would make the whole public repo AGPL; the permissive pair covers rendering and word boxes. (Licences re-verified in the spike.)
+**Trade-off accepted.** Two PDF libraries instead of one; pdfplumber is slower than PyMuPDF (irrelevant at this volume).
+**What would change my mind.** Needing server-rendered pages or public SEO → Next.js; pdfplumber failing on real lab PDFs in the spike → reconsider PyMuPDF and accept AGPL.
+
+## 035 One plan per build step; spike plan first
+**Context.** The approved design (rev 6) says the step 0 spike decides the OCR engine and the quota budget and may change the design.
+**Decision.** Write an implementation plan for the spike only (`docs/superpowers/plans/2026-12-17-careledger-step0-spike.md`); each later build step gets its own plan after the spike findings.
+**Why.** A detailed plan for steps 1–8 written now would encode guesses the spike exists to test.
+**Trade-off accepted.** More planning rounds; no single end-to-end task list yet.
