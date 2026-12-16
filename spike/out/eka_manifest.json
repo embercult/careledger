@@ -1,0 +1,82 @@
+[
+  {
+    "file": "eka_001.png",
+    "dataset_index": 1,
+    "sha256": "9605adc704fe4c7fb042c6bb7abc8d60ef11dcf2bd41691ba40c8ab7eb715dd4",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_002.png",
+    "dataset_index": 2,
+    "sha256": "5467d0c9ecdf46e11cff84513e8732eb2a1deb4c272b917526c3e108deb42b52",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_003.png",
+    "dataset_index": 3,
+    "sha256": "b1203cf0366dc64cd87779515a156bfc6d0afa83ed84467d382dbdef51a31697",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_004.png",
+    "dataset_index": 4,
+    "sha256": "3d965f7c96a82a65aec1eb15b37cc7945837e766b945f40824f480b947ee10e3",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_005.png",
+    "dataset_index": 5,
+    "sha256": "a597d7a480e13e0cc296876503e9f352d896292e87584b0850d6a9f194a9975f",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_006.png",
+    "dataset_index": 6,
+    "sha256": "a84dd63dcd51c96a7404d5eaca00615f8b2fb78b25bf429cae0abc5d84695a3b",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_007.png",
+    "dataset_index": 7,
+    "sha256": "e74c8ef71b7b7d9cd49a0205a1abd69bb529059c6bca7388d528f07a428fdb8a",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_008.png",
+    "dataset_index": 8,
+    "sha256": "f4ae748fbe9bd5d93994c59b7cc40323fcdc21c32873e43be7afec432b9b31b5",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_009.png",
+    "dataset_index": 9,
+    "sha256": "0c97affaa5f919949f7a05e5d0b26cf816fece5d90dbf287a8e97f582c58f275",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  },
+  {
+    "file": "eka_012.png",
+    "dataset_index": 12,
+    "sha256": "838e5a0e9aaead63ebf2c7c8081cc61abcec5814be47804703210d429a5bbbde",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": ""
+  }
+]

@@ -81,6 +81,7 @@ def main() -> None:
     if os.environ.get("RUN_PADDLE") == "1":
         engines["paddleocr"] = ocr_paddle
     images = sorted(Path("data/raw/eka").glob("*.png"))
+    paddle_max = int(os.environ.get("PADDLE_MAX", "3"))  # ~5 min/page on CPU: compare on a few images only
     if not images:
         sys.exit("No images in data/raw/eka — run spike/fetch_eka.py first.")
     out_dir = Path("spike/out/eka_ocr")
@@ -89,6 +90,8 @@ def main() -> None:
             "|---|---|---|---|---|---|"]
     for image in images:
         for name, fn in engines.items():
+            if name == "paddleocr" and images.index(image) >= paddle_max:
+                continue
             start = time.perf_counter()
             page = fn(str(image))
             secs = time.perf_counter() - start
@@ -98,7 +101,8 @@ def main() -> None:
             mean = sum(confs) / len(confs) if confs else 0
             rows.append(f"| {image.name} | {name} | {len(page.words)} | {secs:.1f} | {mean:.3f} | _ |")
             print(rows[-1], flush=True)
-    Path("spike/out/ocr_bakeoff.md").write_text(
+    report = Path(os.environ.get("BAKEOFF_OUT", "spike/out/ocr_bakeoff.md"))
+    report.write_text(
         "# OCR bake-off on EkaCare lab-report images (spike)\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
 
 
