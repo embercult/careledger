@@ -12,8 +12,8 @@
     "dataset_index": 2,
     "sha256": "5467d0c9ecdf46e11cff84513e8732eb2a1deb4c272b917526c3e108deb42b52",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "Phone photo of a printed CBC report. Patient name, IDs, lab header and signatures redacted (grey/red boxes). Visible: specimen date only. No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_003.png",
@@ -28,16 +28,16 @@
     "dataset_index": 4,
     "sha256": "3d965f7c96a82a65aec1eb15b37cc7945837e766b945f40824f480b947ee10e3",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "Digital HbA1c report. Name, UHID, age, gender and staff names redacted. Visible: dates only. No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_005.png",
     "dataset_index": 5,
     "sha256": "a597d7a480e13e0cc296876503e9f352d896292e87584b0850d6a9f194a9975f",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "Digital cumulative LFT table (5 dates). Name, age, IDs, doctor, centre redacted. Visible: hospital chain name and 'Chemo DayCare Screening Profile' (not personal data). No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_006.png",
