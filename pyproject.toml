@@ -1,0 +1,31 @@
+[project]
+name = "careledger"
+version = "0.0.1"
+description = "Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves."
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pdfplumber",
+    "pypdfium2",
+    "playwright",
+    "rapidocr",
+    "onnxruntime",
+    "datasets",
+    "google-genai",
+    "pillow",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+# Kept optional: PaddlePaddle wheels are version-sensitive; a failed install is a spike finding, not a blocker.
+paddle = ["paddleocr>=3", "paddlepaddle>=3"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false
