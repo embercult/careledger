@@ -39,6 +39,13 @@ def _fresh_db(base_url: str, name: str) -> str:
     return url
 
 
+def results_name(wanted: list[str], reported: list[str]) -> str:
+    """A run missing any slice that needs Gemini (quota, outage) never overwrites the published results: it goes to
+    RESULTS.partial.md instead. The 3.8 Flash sample is optional and does not count."""
+    needed = [x for x in wanted if x in ("A", "B", "C")]
+    return "RESULTS.md" if all(x in reported for x in needed) else "RESULTS.partial.md"
+
+
 def _gemini(model: str):
     key = os.environ["GEMINI_API_KEY"]
     return lambda engine, truths: GeminiClient(engine, model=model, api_key=key)
@@ -87,6 +94,8 @@ def main(argv: list[str] | None = None) -> None:
         half = args.flash_sample // 2
         sample = synthetic_cases(list(DEV_LAYOUTS), half, 101, secret, Path("var/eval/cases/A"))[:half] + eka_cases()[:half]
         results["Sample on gemini-3.8-flash"] = slice_run("flash sample", sample, "gemini-3.8-flash")
+    stem = results_name(wanted, [k for k, v in results.items() if v])
+    partial = stem != "RESULTS.md"
     grouping_md = ""
     if "G" in wanted:  # step 5 grouping check: ground-truth read A, no quota
         url = _fresh_db(base.database_url, "careledger_eval_grouping")
@@ -114,7 +123,7 @@ def main(argv: list[str] | None = None) -> None:
         lines += [f"- {f.kind}: {f.analyte_key} printed {f.printed} → injected {f.injected}; gates "
                   f"{', '.join(k + '=' + str(v) for k, v in f.gates.items())}" for f in esc] or ["None."]
         faults_md = "\n".join(lines) + "\n"
-        with (OUT / "faults.csv").open("w", newline="", encoding="utf-8") as fh:
+        with (OUT / ("faults.partial.csv" if partial else "faults.csv")).open("w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=["kind", "report", "analyte_key", "printed", "injected", "outcome"])
             w.writeheader()
             for f in faults:
@@ -135,8 +144,10 @@ def main(argv: list[str] | None = None) -> None:
               "- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.",
               "- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062)."]
     md = render(reported, meta, extra=grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
-    (OUT / "RESULTS.md").write_text(md, encoding="utf-8")
-    with (OUT / "facts.csv").open("w", newline="", encoding="utf-8") as fh:
+    (OUT / stem).write_text(md, encoding="utf-8")
+    if partial:
+        print(f"incomplete run: wrote {OUT / stem}; the published RESULTS.md is unchanged")
+    with (OUT / ("facts.partial.csv" if partial else "facts.csv")).open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["slice", "document", "capture", "routed", "final", "matched", "value_ok", "shown", "critical", "read_b", "image", "detail"])
         for name, docs in reported.items():

@@ -148,3 +148,12 @@ def test_a_value_shown_under_the_wrong_parent_is_critical():
                            word_source="text_layer")
     [out] = score_facts([fact], truth, routed={}, doc_id="d", wrong_parent={"r"})
     assert out.critical and out.detail == "shown under the wrong parent"
+
+
+def test_an_incomplete_run_does_not_overwrite_the_published_results():
+    from careledger.eval.__main__ import results_name
+
+    assert results_name(wanted=["A", "B", "C", "G"], reported=["A", "B", "C"]) == "RESULTS.md"
+    assert results_name(wanted=["A", "B", "C", "G"], reported=[]) == "RESULTS.partial.md"
+    assert results_name(wanted=["A", "C"], reported=["A"]) == "RESULTS.partial.md"
+    assert results_name(wanted=["G"], reported=[]) == "RESULTS.md"  # nothing needing Gemini was asked for

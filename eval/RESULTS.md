@@ -42,6 +42,20 @@ The simulated reviewer knows the truth and never errs, so a zero here shows that
 
 None.
 
+## Grouping (step 5; ground-truth read A, no quota)
+
+_Added from a later run (2026-12-17 22:17 UTC, commit 7e66aaf, step 5 code) whose Gemini slices hit the free tier's daily quota and were not reported. Slices A–C above are from the step 4 run (commit 6da5c4a) and will be regenerated on step 5 code after the quota resets._
+
+| Case | Handled | Of |
+|---|---|---|
+| Two reports in one PDF split correctly | 5 | 5 |
+| Same report sent again: suppressed and linked | 5 | 5 |
+| One value changed: linked as an amendment | 5 | 5 |
+| One report in two files: 'same report?' asked | 5 | 5 |
+| Name that is no parent: the parent question stays | 5 | 5 |
+
+Parents chosen from the header: 40 right, **0 wrong**, 5 left to a person.
+
 ## Fault injection (ground-truth read A, no quota)
 
 | Fault | Injected | Caught | Escaped | Harmless | Not tested |

@@ -17,3 +17,6 @@ spike/out/pages/
 var/
 node_modules/
 ui/dist/
+
+# incomplete eval runs (quota, outage) never replace the published results
+eval/*.partial.*
