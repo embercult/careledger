@@ -74,6 +74,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [066](#066-same-report-is-a-question-never-a-guess) | "Same report?" is a question, never a guess | Accepted | 2026-12-18 |
 | [067](#067-demo-mode-replays-a-pack-keyed-by-page-content) | Demo mode replays a pack keyed by page content | Accepted | 2026-12-18 |
 | [068](#068-docker-compose-written-not-yet-run) | Docker Compose: written, not yet run | Accepted | 2026-12-18 |
+| [069](#069-whatsapp-a-real-signed-webhook-a-simulated-meta) | WhatsApp: a real signed webhook, a simulated Meta | Accepted | 2026-12-18 |
 | [047](#047-one-report-per-document-until-step-5) | (047 superseded by 064) | Superseded | 2026-12-18 |
 
 ---
@@ -504,3 +505,13 @@ A test printed more than once on a report (glucose fasting and PP both "Glucose"
 **Decision.** `compose.yaml` runs `postgres:16`, a one-shot `migrate`, `api` and `worker` from one multi-stage image. The first stage builds the UI; the second is Python with uv, with the OCR models baked in. Secrets come from `.env` and never enter the image, which `.dockerignore` and a test pin.
 **Honest status.** The Docker engine would not start on the development machine without the author (decision 011), so the image has never been built and the stack never run. The compose file passes `docker compose config`, and static tests check the services, the variables `settings.py` requires and the ignore list. Until it is run, the README says "not yet run".
 **What would change it.** Running `docker compose up --build` once. Any fix it needs is a small follow-up.
+
+## 069 WhatsApp: a real signed webhook, a simulated Meta
+**Context.** Families share reports on WhatsApp; the design asks for "a signed webhook, ack 200, enqueue; a simulator for tests", with live Meta wiring as a stretch goal. Decision 012 keeps WhatsApp intake-only: a one-line acknowledgement, and several family phones.
+**Decision.** The webhook is built as Meta specifies:
+- GET answers the verification challenge.
+- POST accepts only bodies whose `X-Hub-Signature-256` is the HMAC-SHA256 of the raw body under the app secret. It records each image or document from an allowed family phone in `whatsapp_inbox`, unique on Meta's message id, so Meta's retries are no-ops, and returns 200 at once.
+
+A stranger's message is recorded as ignored, with no content kept and no reply. The worker drains the inbox when idle. It claims a file before the slow part, so two workers never take it, and a claim older than 10 minutes is taken over. It runs the file through the same intake as a web upload (same source guard, same duplicate check) and records a one-line reply. A crash after intake cannot make a second document. A failed download is retried three times, then reported to the sender. The Inbox shows "WhatsApp · Mum", the allowed sender's label, never the number.
+**Not built.** Media download from the Graph API, sending replies through it, and a real Meta app. These are the `MediaSource` and `Messenger` interfaces, and both have simulator implementations only. The simulator stores media and signs webhooks exactly as Meta does, so the adapter's own code is what the tests exercise.
+**What would change it.** A Meta developer account and a public URL (a tunnel) are the only things missing for live use.

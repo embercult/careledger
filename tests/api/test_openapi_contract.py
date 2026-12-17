@@ -22,7 +22,8 @@ def test_every_route_has_a_response_schema(settings):
                 continue
             ok = [c for c in ("200", "201") if c in op["responses"]]
             content = op["responses"][ok[0]].get("content", {}) if ok else {}
-            schema = (content.get("application/json") or content.get("image/png") or {}).get("schema", {})
+            schema = (content.get("application/json") or content.get("image/png") or content.get("text/plain")
+                      or {}).get("schema", {})
             if not ok or schema in ({}, None):
                 missing.append(f"{method.upper()} {path}")
     assert missing == []

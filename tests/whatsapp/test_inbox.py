@@ -96,3 +96,14 @@ def test_the_worker_drains_the_inbox_when_it_has_no_steps(db):
 
     w.run_forever(db, "w", poll_seconds=0.01, stop=stop, idle_hook=hook)
     assert calls == [1]
+
+
+def test_the_documents_list_shows_the_channel_and_the_family_member(client, db, settings, tmp_path, synthetic_pdf):
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "m1").write_bytes(synthetic_pdf)
+    post(client, message())
+    _run(db, settings, media)
+    assert client.post("/api/login", json={"name": "Viplav", "password": "pw"}).status_code == 200
+    [doc] = client.get("/api/documents").json()
+    assert doc["channel"] == "whatsapp" and doc["sender"] == "Mum"  # the allowed sender's label, not the number

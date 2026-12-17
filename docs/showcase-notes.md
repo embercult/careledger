@@ -88,6 +88,11 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [ ] Record the pack (`python -m careledger.demo record`) after the quota resets.
 - [ ] Docker: written and statically checked, **not run** (engine not started). Run `docker compose up --build` once before claiming it on camera.
 
+### Captured in step 7
+- [x] **The one-value story can start on WhatsApp:** `whatsapp.simulator send` → signed webhook → inbox → the same pipeline → "Report received…" reply → review → brief. The Inbox shows "WhatsApp · Mum".
+- [x] **Security choices to say on camera:** signature over the raw body, retries are no-ops (unique message id), strangers are dropped with nothing kept, and the same approved-source guard as uploads.
+- [ ] Live Meta (Graph API media and replies, a tunnel): stretch goal, not built. Say so.
+
 ## Open items
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.

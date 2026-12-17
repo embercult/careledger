@@ -39,6 +39,8 @@ class DocumentRow(BaseModel):
     received_at: str
     uploaded_by: str | None
     reports_note: str | None = None
+    channel: str = "upload"
+    sender: str | None = None
 
 
 class RowWord(BaseModel):

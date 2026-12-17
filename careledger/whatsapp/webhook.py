@@ -14,6 +14,7 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -43,10 +44,15 @@ def messages(payload: dict) -> list[dict]:
     return out
 
 
+class WebhookAck(BaseModel):
+    ok: bool
+
+
 def make_router(engine, settings) -> APIRouter:
     router = APIRouter(prefix="/api/whatsapp")
 
-    @router.get("/webhook", response_class=PlainTextResponse)
+    @router.get("/webhook", response_class=PlainTextResponse,
+                responses={200: {"content": {"text/plain": {"schema": {"type": "string"}}}}})
     def verify(request: Request):
         q = request.query_params
         token = settings.whatsapp_verify_token
@@ -54,7 +60,7 @@ def make_router(engine, settings) -> APIRouter:
             return q.get("hub.challenge", "")
         raise HTTPException(403, "verification failed")
 
-    @router.post("/webhook")
+    @router.post("/webhook", response_model=WebhookAck)
     async def receive(request: Request):
         raw = await request.body()
         if not signature_ok(settings.whatsapp_app_secret, raw, request.headers.get("X-Hub-Signature-256")):

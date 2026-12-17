@@ -207,6 +207,11 @@
    },
    "DocumentRow": {
     "properties": {
+     "channel": {
+      "default": "upload",
+      "title": "Channel",
+      "type": "string"
+     },
      "duplicate_of": {
       "anyOf": [
        {
@@ -247,6 +252,17 @@
        }
       ],
       "title": "Reports Note"
+     },
+     "sender": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sender"
      },
      "source": {
       "title": "Source",
@@ -1329,6 +1345,19 @@
     ],
     "title": "VerifyResult",
     "type": "object"
+   },
+   "WebhookAck": {
+    "properties": {
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok"
+    ],
+    "title": "WebhookAck",
+    "type": "object"
    }
   }
  },
@@ -1986,6 +2015,40 @@
      }
     },
     "summary": "Answer Grouping"
+   }
+  },
+  "/api/whatsapp/webhook": {
+   "get": {
+    "operationId": "verify_api_whatsapp_webhook_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Verify"
+   },
+   "post": {
+    "operationId": "receive_api_whatsapp_webhook_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WebhookAck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Receive"
    }
   }
  }

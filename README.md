@@ -3,7 +3,7 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
-**Status:** steps 0–6 are built (step 6: resilience demos, demo mode, Docker Compose — the Compose files are written but not yet run, see below) (step 4: the evaluation, below; step 5: reports formed from pages by header, the parent chosen from the header when unique and printed, resent reports suppressed, amendments reviewed, "same report?" asked for reports sent as two files) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
+**Status:** steps 0–7 are built (step 7: WhatsApp intake through a signed webhook, tested with a local simulator; live Meta wiring is not built) (step 6: resilience demos, demo mode, Docker Compose — the Compose files are written but not yet run, see below) (step 4: the evaluation, below; step 5: reports formed from pages by header, the parent chosen from the header when unique and printed, resent reports suppressed, amendments reviewed, "same report?" asked for reports sent as two files) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
 (one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
 Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
 printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
@@ -87,6 +87,20 @@ ways a misread name could reach the wrong parent and ways suppression could hide
 values. Now a disputed unit must be chosen by the reviewer ([decision 061](docs/decisions/README.md)). The
 independent review then found the first fault run tested only 1 of 20 faults. Both are in the decision log.
 Limitations are listed at the end of RESULTS.md.
+
+## WhatsApp (simulated)
+
+```powershell
+uv run python -m careledger.whatsapp senders add +919800000001 Mum      # allowed family phones
+uv run python -m careledger.whatsapp.simulator send report.pdf --from 919800000001
+```
+
+The adapter is real: a webhook that accepts only bodies signed with the app secret (`X-Hub-Signature-256`),
+answers Meta's verification challenge, drops messages from unknown phones, and is idempotent on Meta's message
+id. The worker then runs each file through the same intake as a web upload and replies in one line. The
+simulator stands in for Meta (it stores the media and signs the webhook the same way). Connecting a real Meta
+app, downloading media from the Graph API and sending replies through it are the stretch goal and are **not
+built** ([decision 069](docs/decisions/README.md)).
 
 ## Demo mode and resilience demos
 

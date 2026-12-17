@@ -98,9 +98,12 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
     def list_documents(user: dict = Depends(current_user)):
         d, u = schema.documents, schema.users
         with engine.connect() as c:
+            s = schema.allowed_senders
             rows = c.execute(select(d.c.id, d.c.status, d.c.source, d.c.reject_reason, d.c.duplicate_of,
-                                    d.c.received_at, u.c.name.label("uploaded_by"))
-                             .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id))
+                                    d.c.received_at, u.c.name.label("uploaded_by"), d.c.channel,
+                                    s.c.label.label("sender_label"))
+                             .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id)
+                                          .outerjoin(s, (d.c.channel == "whatsapp") & (s.c.phone == d.c.sender)))
                              .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
             reps = c.execute(select(schema.reports.c.document_id, schema.reports.c.duplicate_of, schema.reports.c.amends)
                              .where(schema.reports.c.document_id.in_([r.id for r in rows]))).all() if rows else []
@@ -110,7 +113,10 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         return [{"id": str(r.id), "status": r.status, "source": r.source, "reject_reason": r.reject_reason,
                  "duplicate_of": str(r.duplicate_of) if r.duplicate_of else None,
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
-                 "reports_note": _reports_note(by_doc.get(r.id, []))} for r in rows]
+                 "reports_note": _reports_note(by_doc.get(r.id, [])), "channel": r.channel,
+                 # a family member's label (never the phone number) for WhatsApp; the uploader for the web
+                 "sender": (r.sender_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
+                for r in rows]
 
     _mount_ui(app)
     return app
