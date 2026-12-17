@@ -1,0 +1,92 @@
+"""Scoring: what a user would be shown (auto-accepted or verified facts) against the ground truth."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from careledger.grounding import normalise_token
+
+SHOWN = ("auto_accepted", "verified")
+
+
+@dataclass
+class FactOutcome:
+    doc_id: str
+    routed_status: str  # after routing, before the simulated reviewer
+    final_status: str  # after the simulated reviewer
+    matched: bool  # extracted fact corresponds to a ground-truth row
+    value_ok: bool  # read A's value (before review) equals the truth
+    shown: bool  # final status is auto_accepted or verified
+    critical: bool  # shown, and its value/unit/analyte is wrong or it is not a real row
+    read_b: str  # pass | fail | n/a
+    image_page: bool
+    detail: str = ""
+
+
+@dataclass
+class DocOutcome:
+    doc_id: str
+    slice: str
+    capture: str
+    truth_rows: int
+    facts: list[FactOutcome] = field(default_factory=list)
+    llm_calls: int = 0
+    latency_s: float = 0.0
+
+
+def norm_label(s: str | None) -> str:
+    return " ".join(re.sub(r"[^\w%/.]+", " ", (s or "").casefold()).split())
+
+
+def same_value(a: str | None, b: str | None) -> bool:
+    x, y = normalise_token(a or ""), normalise_token(b or "")
+    if x == y:
+        return True
+    try:
+        return abs(float(x) - float(y)) <= 1e-9 + 1e-6 * abs(float(y))
+    except ValueError:
+        return False
+
+
+def summarise(docs: list[DocOutcome]) -> dict:
+    facts = [f for d in docs for f in d.facts]
+    shown = [f for f in facts if f.shown]
+    extracted = len(facts)
+    tp = sum(1 for f in facts if f.matched and f.value_ok)
+    truth = sum(d.truth_rows for d in docs)
+    text_facts = [f for f in facts if not f.image_page]
+    return {
+        "documents": len(docs), "extracted": extracted, "truth_rows": truth, "shown": len(shown),
+        "critical_errors": sum(1 for f in shown if f.critical),
+        "review_rate": (sum(1 for f in facts if f.routed_status == "needs_review") / extracted) if extracted else 0.0,
+        "auto_share": (sum(1 for f in facts if f.routed_status == "auto_accepted") / extracted) if extracted else 0.0,
+        "auto_accepted": sum(1 for f in facts if f.routed_status == "auto_accepted"),
+        "auto_critical": sum(1 for f in shown if f.critical and f.routed_status == "auto_accepted"),
+        "precision": (tp / extracted) if extracted else 0.0,
+        "recall": (tp / truth) if truth else 0.0,
+        "ab_agreement": (sum(1 for f in text_facts if f.read_b == "pass") / len(text_facts)) if text_facts else None,
+        "llm_calls": sum(d.llm_calls for d in docs),
+        "latency_s": sum(d.latency_s for d in docs),
+    }
+
+
+def f1(p: float, r: float) -> float:
+    return 2 * p * r / (p + r) if p + r else 0.0
+
+
+def bootstrap_ci(docs: list[DocOutcome], n: int = 2000, seed: int = 0) -> tuple[float, float]:
+    """95 % interval for the critical-error rate among shown facts, resampling whole documents (facts of one
+    report are correlated)."""
+    per_doc = np.array([[sum(1 for f in d.facts if f.shown and f.critical), sum(1 for f in d.facts if f.shown)]
+                        for d in docs], dtype=float)
+    if len(per_doc) == 0 or per_doc[:, 1].sum() == 0:
+        return 0.0, 0.0
+    rng = np.random.default_rng(seed)
+    rates = []
+    for _ in range(n):
+        sample = per_doc[rng.integers(0, len(per_doc), len(per_doc))]
+        shown = sample[:, 1].sum()
+        rates.append(sample[:, 0].sum() / shown if shown else 0.0)
+    return float(np.percentile(rates, 2.5)), float(np.percentile(rates, 97.5))
