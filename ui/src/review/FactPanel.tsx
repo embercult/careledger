@@ -28,6 +28,8 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
   const unitGate = (fact.gates["unit_matches_evidence"] ?? {}) as Gate;
   const label = fact.label_text || fact.label_raw;
   const unit = fact.unit_text ?? fact.unit_raw ?? "";
+  // On a photo where OCR and the model read the unit differently, neither is the default: the person picks one.
+  const disputedUnit = unitGate.result === "fail" && unitGate.page_text ? unitGate.page_text : null;
 
   useEffect(() => {
     if (mode === "reject") firstReason.current?.focus();
@@ -36,11 +38,11 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
   }, [mode]);
 
   const keys = useMemo(() => ({
-    Enter: () => { if (Date.now() - shownAt.current >= SETTLE_MS) onVerify(); },
+    Enter: () => { if (!disputedUnit && Date.now() - shownAt.current >= SETTLE_MS) onVerify(); },
     e: () => setMode("edit"),
     r: () => setMode("reject"),
     s: () => onSkip(),
-  }), [onVerify, onSkip]);
+  }), [onVerify, onSkip, disputedUnit]);
   useShortcuts(keys, mode === "view" && !busy);
   useShortcuts(useMemo(() => ({ Escape: () => setMode("view") }), []), mode !== "view", ESC);
 
@@ -90,7 +92,14 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
 
       {mode === "view" && (
         <div className="actions">
-          <button className="primary" disabled={busy} onClick={() => onVerify()}>Matches the page <kbd>Enter</kbd></button>
+          {disputedUnit ? (
+            <>
+              <button disabled={busy} onClick={() => onVerify({ unit: fact.unit_raw ?? "" })}>Unit is “{fact.unit_raw}” (model)</button>
+              <button disabled={busy} onClick={() => onVerify({ unit: disputedUnit })}>Unit is “{disputedUnit}” (page text)</button>
+            </>
+          ) : (
+            <button className="primary" disabled={busy} onClick={() => onVerify()}>Matches the page <kbd>Enter</kbd></button>
+          )}
           <button disabled={busy} onClick={() => setMode("edit")}>Edit <kbd>E</kbd></button>
           <button disabled={busy} onClick={() => setMode("reject")}>Reject <kbd>R</kbd></button>
           <button disabled={busy} onClick={onSkip}>Skip <kbd>S</kbd></button>

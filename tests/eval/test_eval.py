@@ -81,7 +81,7 @@ def test_end_to_end_small_eval(db, settings):
     cases = synthetic_cases(["basic", "dense"], n=3, seed=4, secret=settings.qr_secret)
     outcomes = run_slice(db, settings, cases, client_factory=lambda e, truths: GroundTruthClient(e, truths), slice_name="A")
     md = render({"A": outcomes}, meta={"model": "ground-truth stand-in", "labels": "synthetic ground truth"})
-    assert "| A |" in md and "Critical errors among shown facts" in md and "Review rate" in md
+    assert "| A |" in md and "Critical errors among auto-accepted values" in md and "Review rate" in md
     s = summarise(outcomes)
     assert s["critical_errors"] == 0 and s["recall"] == 1.0
 
@@ -107,3 +107,31 @@ def test_transient_dead_steps_are_revived_within_budget(db):
     with db.begin() as c:
         c.execute(text("UPDATE steps SET status = 'dead', attempts = 5 WHERE step = 'extract'"))
     assert revive_transient(db, budget, limit=2, pause_s=0) == 0  # budget spent
+
+
+def test_auto_accepted_value_is_judged_as_routed_even_if_review_later_fixes_it():
+    # A correction elsewhere revokes trust and sends auto-accepted values back to review, where the simulated
+    # reviewer would fix them; the error a user saw while it was auto-accepted must still count.
+    from types import SimpleNamespace
+
+    from careledger.eval.run import score_facts
+
+    truth = [{"analyte_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
+    wrong = SimpleNamespace(id=1, supersedes=None, status="superseded", analyte_key="ldl", label_text="LDL",
+                            label_raw="LDL", value_raw="256", unit_text="mg/dL", unit_raw="mg/dL", gates={},
+                            word_source="text_layer")
+    fixed = SimpleNamespace(**{**vars(wrong), "id": 2, "supersedes": 1, "status": "verified", "value_raw": "156"})
+    [out] = score_facts([wrong, fixed], truth, routed={1: wrong.__class__(**{**vars(wrong), "status": "auto_accepted"})},
+                        doc_id="d")
+    assert out.routed_status == "auto_accepted" and out.shown and out.critical
+
+
+def test_headline_bounds_auto_accepts_by_document_and_gives_reviewed_values_no_bound():
+    docs = [DocOutcome(doc_id=f"d{i}", slice="A", capture="digital", truth_rows=2,
+                       facts=[_fact(f"d{i}", routed="auto_accepted", final="auto_accepted"), _fact(f"d{i}")])
+            for i in range(30)]
+    docs.append(DocOutcome(doc_id="x", slice="A", capture="digital", truth_rows=1,
+                           facts=[_fact("x", final="rejected", shown=False)]))  # a duplicate rejected in review
+    md = render({"A": docs}, meta={"model": "m", "labels": "l"})
+    assert "0 of 30 auto-accepted values wrong; 0 of 30 documents (≤ 10.0 %, rule of three over documents)" in md
+    assert "| A | 31 | 30 | 0 | 1 |" in md  # reviewed: shown, wrong after review, duplicates rejected — no bound

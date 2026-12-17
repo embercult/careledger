@@ -40,3 +40,16 @@ def test_reviewer_verifies_when_value_and_shown_unit_match():
 def test_reviewer_corrects_value_and_rejects_non_rows():
     assert decide(_fact("13.8", "g/dL"), {"value": "13.5", "unit": "g/dL"}) == ("correct", "13.5", None)
     assert decide(_fact("13.8", "g/dL"), None) == ("reject", None, None)
+
+
+def test_a_second_fact_for_an_already_claimed_row_is_rejected_as_duplicate():
+    # Real images print each test in conventional and S.I. units; labels keep one line, so the second is a duplicate.
+    truth = {"value": "1.60", "unit": "mg/dl"}
+    assert decide(_fact("141.44", "umol/l", label="Creatinine"), truth, claimed=True) == ("duplicate", None, None)
+
+
+def test_value_fallback_needs_a_similar_label():
+    truth = [{"label": "Sodium", "value": "4.0", "unit": "mEq/l"}]
+    assert match_truth(_fact("4.0", "mEq/l", label="Potassium", analyte=None), truth) is None
+    truth = [{"label": "Hemoglobin (Hb)", "value": "12.4", "unit": "g/dl"}]
+    assert match_truth(_fact("12.4", "g/dl", label="Haemoglobin", analyte=None), truth) is not None

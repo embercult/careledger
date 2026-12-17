@@ -28,6 +28,22 @@ from careledger.settings import Settings
 from careledger.sources.guard import SourceGuard
 
 
+def value_word(words, label: str, value_text: str, used: set):
+    """The word that prints `value_text` on the row labelled `label`: the label's line is found first, so a range
+    bound or another row with the same number is never taken. Falls back to the first unused match in page order."""
+    def cy(w):
+        return (w.y0 + w.y1) / 2
+    first = label.split()[0] if label.split() else ""
+    for w in sorted((w for w in words if w.text == first), key=lambda w: (w.y0, w.x0)):
+        line = sorted((x for x in words if abs(cy(x) - cy(w)) < 8 and x.x0 >= w.x0), key=lambda x: x.x0)
+        if " ".join(x.text for x in line).startswith(label):
+            end = line[len(label.split()) - 1].x1
+            hit = next((x for x in line if x.text == value_text and x.x0 > end and x.word_id not in used), None)
+            if hit is not None:
+                return hit
+    return next(w for w in sorted(words, key=lambda w: (w.y0, w.x0)) if w.text == value_text and w.word_id not in used)
+
+
 class GroundTruthClient:
     """Answers read A from the generator's ground truth, citing the page's real word ids."""
 
@@ -41,10 +57,8 @@ class GroundTruthClient:
                                                                 schema_pages.c.page_no == page_no)).scalar_one()
             words = c.execute(select(schema_words).where(schema_words.c.page_id == page_id)).all()
         rows, used = [], set()
-        words = sorted(words, key=lambda w: (w.y0, w.x0))
         for r in (r for r in truth["rows"] if r["page_no"] == page_no):
-            # Rows are in page order; two rows can print the same value, so never cite a value word twice.
-            value = next(w for w in words if w.text == r["value_text"] and w.word_id not in used)
+            value = value_word(words, r["label"], r["value_text"], used)  # never cite a value word twice
             used.add(value.word_id)
             band = [w for w in words if abs((w.y0 + w.y1) / 2 - (value.y0 + value.y1) / 2) < 8]
             label = sorted((w for w in band if w.x1 < value.x0 - 20 and w.x0 < 700), key=lambda w: w.x0)

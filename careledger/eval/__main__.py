@@ -93,12 +93,13 @@ def main(argv: list[str] | None = None) -> None:
         settings = replace(base, database_url=url, data_dir=Path("var/eval/faults"))
         faults = run_faults(engine, settings, n_per_kind=args.faults, seed=7)
         engine.dispose()
-        lines = ["", "## Fault injection (ground-truth read A, no quota)", "", "| Fault | Injected | Caught | Escaped | Harmless |",
-                 "|---|---|---|---|---|"]
+        lines = ["", "## Fault injection (ground-truth read A, no quota)", "", "| Fault | Injected | Caught | Escaped | Harmless | Not tested |",
+                 "|---|---|---|---|---|---|"]
         for kind in sorted({f.kind for f in faults}):
             ks = [f for f in faults if f.kind == kind]
             lines.append(f"| {kind} | {len(ks)} | {sum(f.outcome == 'caught' for f in ks)} | "
-                         f"{sum(f.outcome == 'escaped' for f in ks)} | {sum(f.outcome == 'harmless' for f in ks)} |")
+                         f"{sum(f.outcome == 'escaped' for f in ks)} | {sum(f.outcome == 'harmless' for f in ks)} | "
+                         f"{sum(f.outcome == 'not_tested' for f in ks)} |")
         lines += ["", "Every escaped fault:", ""]
         esc = [f for f in faults if f.outcome == "escaped"]
         lines += [f"- {f.kind}: {f.analyte_key} printed {f.printed} → injected {f.injected}; gates "
@@ -120,7 +121,10 @@ def main(argv: list[str] | None = None) -> None:
               "- Photos never auto-accept by design, so slice C measures extraction and review load, not auto-accept.",
               "- Where nothing auto-accepts (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.",
               "- Gemini calls count failed attempts too; a run during a 503 outage shows more calls.",
-              "- One run per slice: run-to-run variance of the model is not measured."]
+              "- One run per slice: run-to-run variance of the model is not measured.",
+              "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Read B was not changed.",
+              "- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.",
+              "- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062)."]
     md = render(reported, meta, extra=faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / "RESULTS.md").write_text(md, encoding="utf-8")
     with (OUT / "facts.csv").open("w", newline="", encoding="utf-8") as fh:

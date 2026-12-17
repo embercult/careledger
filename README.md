@@ -60,16 +60,26 @@ For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API o
 Full tables, every critical error and every escaped fault: [`eval/RESULTS.md`](eval/RESULTS.md) (regenerate with
 `uv run python -m careledger.eval`; needs a Gemini key). Model: gemini-3.5-flash-lite, free tier.
 
-| Slice | What | Shown values | Critical errors among them | Auto-accepted |
-|---|---|---|---|---|
-| A | 24 synthetic reports, the two layouts built against | 282 | 0 (≤ 1.1 %) | 43 %, 0 errors |
-| B | 12 reports in 3 layouts written after the parser was frozen | 154 | 0 (≤ 1.9 %) | none — read B never agreed, so all went to review |
-| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | 199 | 0 (≤ 1.5 %) | none — images never auto-accept |
+The safety number that matters is values nobody looked at (auto-accepted):
 
-Read A on its own: 100 % / 86 % / 93 % F1 on A / B / C. Fault injection: 20 of 20 corrupted values caught.
-Where nothing auto-accepts, zero means nothing slipped past review. The first run found one way something did:
-on photos the app showed OCR's garbled unit ("7p/6" for g/dL) on values people verified, now fixed
-([decision 061](docs/decisions/README.md)). Limitations are listed at the end of RESULTS.md.
+| Slice | What | Auto-accepted | Wrong among them |
+|---|---|---|---|
+| A | 24 synthetic reports, the two layouts built against | 124 values (44 %) on 20 reports | 0 (≤ 15 % of reports, rule of three) |
+| B | 12 reports in 3 layouts written after the parser was frozen | none: read B never agreed, so all went to review | — |
+| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | none: images never auto-accept | — |
+
+Read A on its own: F1 100 % / 86 % / 92 % on A / B / C. After simulated review nothing wrong was shown. The
+simulated reviewer knows the truth, so that zero shows nothing slipped past review, not how well a person reviews.
+
+**Fault injection (what the gates cannot catch).** Every fault in Gemini's answer alone was caught (5 of 5). Of 15
+faults planted in the page's stored words, which both reads then see, 4 escaped: e.g. uric acid 5.6 → 5.7. The
+gates catch such a fault only if it breaks plausibility, a flag or the printed range. A pixel-level third read is the
+planned answer ([decision 062](docs/decisions/README.md)).
+
+**The first run caught a real bug.** On photos, the app showed OCR's garbled unit ("7p/6" for g/dL) on verified
+values. Now a disputed unit must be chosen by the reviewer ([decision 061](docs/decisions/README.md)). The
+independent review then found the first fault run tested only 1 of 20 faults. Both are in the decision log.
+Limitations are listed at the end of RESULTS.md.
 
 ## Tests
 

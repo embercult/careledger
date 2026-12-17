@@ -4,25 +4,39 @@ Model: gemini-3.5-flash-lite (read A); simulated reviewer; 2026-12-17 · Labels:
 
 ## Headline
 
-Critical errors among shown facts = a value a user would see as auto-checked or human-verified whose value, unit or analyte is wrong, or that is not on the page. Intervals resample whole documents.
+A critical error is a value a user would see (auto-checked or human-verified) whose value, unit or analyte is wrong, or that is not on the page.
 
-| Slice | Documents | Shown facts | Critical errors among shown facts | Of which auto-accepted | Review rate | Auto-accept share |
-|---|---|---|---|---|---|---|
-| A | 24 | 282 | 0 of 282 (≤ 1.1 %, 95 % upper bound 3/N) | 0 of 121 | 57 % | 43 % |
-| B | 12 | 154 | 0 of 154 (≤ 1.9 %, 95 % upper bound 3/N) | 0 of 0 | 100 % | 0 % |
-| C | 31 | 199 | 0 of 199 (≤ 1.5 %, 95 % upper bound 3/N) | 0 of 0 | 100 % | 0 % |
-| C (digital) | 29 | 184 | 0 of 184 (≤ 1.6 %, 95 % upper bound 3/N) | 0 of 0 | 100 % | 0 % |
-| C (photo) | 2 | 15 | 0 of 15 (≤ 20.0 %, 95 % upper bound 3/N) | 0 of 0 | 100 % | 0 % |
+### Auto-accepted values (no person looked at them)
+
+| Slice | Documents | Auto-accept share | Critical errors among auto-accepted values |
+|---|---|---|---|
+| A | 24 | 44 % | 0 of 124 auto-accepted values wrong; 0 of 20 documents (≤ 15.0 %, rule of three over documents) |
+| B | 12 | 0 % | none auto-accepted |
+| C | 31 | 0 % | none auto-accepted |
+| C (digital) | 29 | 0 % | none auto-accepted |
+| C (photo) | 2 | 0 % | none auto-accepted |
+
+### Values after simulated review
+
+The simulated reviewer knows the truth and never errs, so a zero here shows that nothing slipped past review (decision 061 is one way something did), not how well a person reviews. No bound is given.
+
+| Slice | Documents | Shown after review | Wrong after review | Duplicates rejected | Review rate |
+|---|---|---|---|---|---|
+| A | 24 | 158 | 0 | 0 | 56 % |
+| B | 12 | 154 | 0 | 0 | 100 % |
+| C | 31 | 180 | 0 | 15 | 100 % |
+| C (digital) | 29 | 164 | 0 | 15 | 100 % |
+| C (photo) | 2 | 16 | 0 | 0 | 100 % |
 
 ## Extraction quality (read A before review)
 
 | Slice | Extracted | Truth rows | Precision | Recall | F1 | Read A/B agreement (text pages) | Gemini calls | Mean latency / call |
 |---|---|---|---|---|---|---|---|---|
-| A | 282 | 282 | 100 % | 100 % | 100 % | 91 % | 35 | 4.4 s |
-| B | 154 | 154 | 86 % | 86 % | 86 % | 0 % | 21 | 5.1 s |
-| C | 205 | 183 | 88 % | 99 % | 93 % | — | 46 | 4.9 s |
-| C (digital) | 189 | 167 | 88 % | 99 % | 93 % | — | 43 | 4.7 s |
-| C (photo) | 16 | 16 | 94 % | 94 % | 94 % | — | 3 | 7.5 s |
+| A | 282 | 282 | 100 % | 100 % | 100 % | 93 % | 30 | 6.4 s |
+| B | 154 | 154 | 86 % | 86 % | 86 % | 0 % | 18 | 6.6 s |
+| C | 206 | 183 | 87 % | 98 % | 92 % | — | 51 | 4.7 s |
+| C (digital) | 190 | 167 | 86 % | 98 % | 92 % | — | 48 | 4.7 s |
+| C (photo) | 16 | 16 | 94 % | 94 % | 94 % | — | 3 | 4.4 s |
 
 ## Every critical error
 
@@ -30,16 +44,19 @@ None.
 
 ## Fault injection (ground-truth read A, no quota)
 
-| Fault | Injected | Caught | Escaped | Harmless |
-|---|---|---|---|---|
-| both_reads_shift | 5 | 5 | 0 | 0 |
-| read_a_only | 5 | 5 | 0 | 0 |
-| word_decimal | 5 | 5 | 0 | 0 |
-| word_digit | 5 | 5 | 0 | 0 |
+| Fault | Injected | Caught | Escaped | Harmless | Not tested |
+|---|---|---|---|---|---|
+| both_reads_shift | 5 | 4 | 1 | 0 | 0 |
+| read_a_only | 5 | 5 | 0 | 0 | 0 |
+| word_decimal | 5 | 4 | 1 | 0 | 0 |
+| word_digit | 5 | 3 | 2 | 0 | 0 |
 
 Every escaped fault:
 
-None.
+- word_decimal: triglycerides printed 141 → injected 14.1; gates grounded=pass, unit_valid=pass, dates_valid=pass, read_b_agrees=pass, layout_trusted=pass, approved_source=pass, flag_consistent=pass, text_layer_page=pass, value_plausible=pass, grouping_certain=pass, patient_resolved=pass, exact_alias_loinc=pass, unit_matches_evidence=pass
+- word_digit: uric_acid printed 5.6 → injected 5.7; gates grounded=pass, unit_valid=pass, dates_valid=pass, read_b_agrees=pass, layout_trusted=pass, approved_source=pass, flag_consistent=pass, text_layer_page=pass, value_plausible=pass, grouping_certain=pass, patient_resolved=pass, exact_alias_loinc=pass, unit_matches_evidence=pass
+- word_digit: haemoglobin printed 12.0 → injected 12.2; gates grounded=pass, unit_valid=pass, dates_valid=pass, read_b_agrees=pass, layout_trusted=pass, approved_source=pass, flag_consistent=pass, text_layer_page=pass, value_plausible=pass, grouping_certain=pass, patient_resolved=pass, exact_alias_loinc=pass, unit_matches_evidence=pass
+- both_reads_shift: cholesterol_total printed 143 → injected 52; gates grounded=pass, unit_valid=pass, dates_valid=pass, read_b_agrees=pass, layout_trusted=pass, approved_source=pass, flag_consistent=pass, text_layer_page=pass, value_plausible=pass, grouping_certain=pass, patient_resolved=pass, exact_alias_loinc=pass, unit_matches_evidence=pass
 
 ## Stated limitations
 
@@ -51,5 +68,8 @@ None.
 - Where nothing auto-accepts (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.
 - Gemini calls count failed attempts too; a run during a 503 outage shows more calls.
 - One run per slice: run-to-run variance of the model is not measured.
+- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Read B was not changed.
+- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.
+- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062).
 
-- Slice flash sample not reported: still waiting: next attempt at 2026-12-18 08:05 UTC after deferred: rate limited (per day)
+- Slice flash sample not reported: still waiting: next attempt at 2026-12-18 08:05 UTC after Unavailable("503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}")

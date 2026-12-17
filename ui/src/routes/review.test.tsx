@@ -91,6 +91,21 @@ test("on a photo, a garbled OCR unit is evidence and the model's unit is shown",
   expect(await screen.findByText(/model read the unit as “g\/dL”; the page text \(OCR\) reads “7p\/6”/i)).toBeInTheDocument();
 });
 
+test("a disputed photo unit needs an explicit choice: Enter does not verify", async () => {
+  const server = setup(factItem({ gates: { grounded: { result: "pass" }, image_page: true,
+                                           unit_matches_evidence: { result: "fail", page_text: "mmol/L" } },
+                                  unit_raw: "mg/dL", unit_text: null }));
+  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await settle();
+  await userEvent.keyboard("{Enter}");
+  expect(posted(server, "/verify")).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: /matches the page/i })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /unit is “mmol\/L”/i }));
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, unit: "mmol/L" }));
+});
+
 test("patient item assigns with key 1", async () => {
   const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null, page: null });
   server.on("POST /api/reports/r1/patient", () => {

@@ -8,6 +8,7 @@ those are exactly what the evaluation measures.
 from __future__ import annotations
 
 import datetime as _dt
+import difflib
 
 from sqlalchemy import select
 
@@ -26,14 +27,31 @@ def match_truth(fact, truth_rows: list[dict]) -> dict | None:
         same = [t for t in same if same_value(t["value"], fact.value_raw)] or same
     if same:
         return same[0]
+    # Last resort: the only row with this value, and only if its name is close to what was read. A right number
+    # under the wrong test name is an error a careful person would reject, not verify.
     by_value = [t for t in truth_rows if same_value(t["value"], fact.value_raw)]
-    return by_value[0] if len(by_value) == 1 else None
+    if len(by_value) == 1 and label_similarity(fact, by_value[0]["label"]) >= LABEL_SIMILAR:
+        return by_value[0]
+    return None
 
 
-def decide(fact, truth: dict | None) -> tuple[str, str | None, str | None]:
-    """What the reviewer does with one shown fact: ('verify'|'correct'|'reject', new value, new unit)."""
+LABEL_SIMILAR = 0.6
+
+
+def label_similarity(fact, truth_label: str) -> float:
+    t = norm_label(truth_label)
+    return max(difflib.SequenceMatcher(None, norm_label(x), t).ratio() for x in (fact.label_text, fact.label_raw) if x) \
+        if (fact.label_text or fact.label_raw) else 0.0
+
+
+def decide(fact, truth: dict | None, claimed: bool = False) -> tuple[str, str | None, str | None]:
+    """What the reviewer does with one shown fact: ('verify'|'correct'|'reject'|'duplicate', new value, new unit).
+    `claimed`: another fact of this report already stands for that row (e.g. the S.I.-unit line of a test the labels
+    record once, or an older column of a cumulative table): a careful person rejects it as a duplicate."""
     if truth is None:
         return "reject", None, None
+    if claimed:
+        return "duplicate", None, None
     value = None if same_value(truth["value"], fact.value_raw) else truth["value"]
     shown_unit = fact.unit_text if fact.unit_text is not None else fact.unit_raw
     unit = truth["unit"] if truth.get("unit") and not same_unit(shown_unit, truth["unit"]) else None
@@ -46,6 +64,10 @@ def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
 
 
 def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int) -> None:
+    with engine.connect() as c:  # rows already stood for by auto-accepted facts count as claimed
+        claimed = {id(t) for f in c.execute(select(schema.facts).where(schema.facts.c.report_id == report_id,
+                                                                       schema.facts.c.status == "auto_accepted"))
+                   if (t := match_truth(f, truth_rows)) is not None}
     for _ in range(500):
         with engine.connect() as c:
             item = c.execute(select(schema.review_items).where(schema.review_items.c.report_id == report_id,
@@ -65,9 +87,13 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
                 c.execute(schema.review_items.update().where(schema.review_items.c.id == item.id)
                           .values(resolved_by=user_id, resolved_at=_dt.datetime.now(_dt.timezone.utc)))
             continue
-        action, value, unit = decide(fact, match_truth(fact, truth_rows))
+        truth = match_truth(fact, truth_rows)
+        action, value, unit = decide(fact, truth, claimed=truth is not None and id(truth) in claimed)
         if action == "reject":
             review.reject(engine, fact.id, user_id, version=fact.version, reason="Not a test result")
+        elif action == "duplicate":
+            review.reject(engine, fact.id, user_id, version=fact.version, reason="Duplicate row")
         else:
+            claimed.add(id(truth))
             review.verify(engine, fact.id, user_id, version=fact.version, value=value, unit=unit)
     raise RuntimeError(f"review of report {report_id} did not converge")

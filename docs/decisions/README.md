@@ -64,6 +64,10 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [056](#056-loinc-verified-via-nlm-units-by-hand-written-table) | LOINC verified via NLM; units by a hand-written table | Accepted | 2026-12-17 |
 | [057](#057-routing-re-runs-and-a-rejection-revokes-trust) | Routing re-runs; a rejection revokes trust | Accepted | 2026-12-17 |
 | [058](#058-the-real-slice-is-labelled-by-an-ai-stated) | The real slice is labelled by an AI (stated) | Accepted | 2026-12-17 |
+| [059](#059-the-simulated-reviewer) | The simulated reviewer | Accepted | 2026-12-18 |
+| [060](#060-what-counts-as-a-critical-error) | What counts as a critical error | Accepted | 2026-12-18 |
+| [061](#061-on-photos-the-models-unit-is-shown-and-the-ocrs-is-evidence) | On photos, a disputed unit is the person's choice | Accepted | 2026-12-18 |
+| [062](#062-fault-injection-what-two-reads-of-the-same-words-cannot-catch) | Fault injection: what two reads of the same words cannot catch | Accepted | 2026-12-18 |
 
 ---
 
@@ -422,6 +426,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 
 ## 059 The simulated reviewer
 **Decision.** The eval's reviewer acts only on what the review queue shows. It chooses the true parent first. For each shown value it finds the ground-truth row: by analyte (preferring the row with the same value, since a page can print glucose in mg/dl and mmol/l), else by label, else by a unique value. It then verifies the value, corrects the value and/or unit to what the page prints, or rejects it as "not a test result", and closes page items. It never touches auto-accepted values: those are what the eval measures.
+**Duplicates.** A second value that stands for a row another value already claimed is rejected as "Duplicate row". Examples: a test printed again in S.I. units, or an older column of a cumulative table; the slice C labels record one line per test. The fallback "the only row with this value" requires a similar test name (difflib ratio ≥ 0.6), so a right number under the wrong name is rejected, not verified. Values auto-accepted are judged as routed, even if a later revocation sends them back to the reviewer.
 **Units compare** ignoring case, spacing and glyph variants (μ/µ, ³). "mmol/l" vs a printed "mEq/l" counts as different, as does "IU/I" vs "IU/l" (a misread letter).
 **Trade-off accepted.** A real reviewer makes mistakes and gets tired; this one never does. So shown-error rates for reviewed values are a floor, stated in RESULTS.md. The auto-accept numbers do not depend on it.
 **Finding.** The first full run's reviewer only checked values, never units. It "verified" 40 values whose shown unit was OCR noise (decision 061). The eval caught it as 48 critical errors on slice C; the harness was fixed and rerun.
@@ -433,4 +438,14 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 ## 061 On photos, the model's unit is shown and the OCR's is evidence
 **Context.** On real lab images, RapidOCR read units badly ("g/dL" → "7p/6", "mg/dL" → "m9/dlL") while Gemini read them right (40 of 40 disagreements on slice C). The app preferred the page's text for the shown unit. On text PDFs that is right, but on images it meant a verified value could reach a doctor as "14.2 7p/6".
 **Decision.** On OCR pages, when the model's unit disagrees with the OCR text, the shown unit is the model's. The OCR text is kept in the gate's evidence ("the page text (OCR) reads '7p/6'"). The value still always goes to review (image page, unit gate failed), and the reviewer confirms it against the highlighted crop. On text-layer pages the page's own text still wins. Text glued after a number counts as a unit only if the model also read one, so '11.3*' and 'POSITIVE' no longer show '*' or 'POSITIVE' as their unit.
-**Trade-off accepted.** On photos the shown unit is a model reading until a human confirms it. That was already true of every photo value, which never auto-accepts.
+**Amended after the independent review.** If OCR is right and the model wrong, Enter would have verified the model's unit. So when the two disagree on a photo, Enter does nothing: the reviewer must press "Unit is 'g/dL' (model)" or "Unit is '…' (page text)", or edit.
+**Trade-off accepted.** One extra click on disputed photo units. The evidence for "the model reads units better" is 40 of 40 disagreements on one dataset, so neither reading is made the default.
+
+## 062 Fault injection: what two reads of the same words cannot catch
+**Context.** The first fault run reported 20 of 20 caught. The independent review found the harness had corrected the first caught fault, which (rightly) revoked the layout's trust. So faults 2–20 ran on an untrusted layout, where everything goes to review anyway. Only 1 of 20 was a real test.
+**Decision.** Each fault now runs on a trusted layout (fault reports are not reviewed inside the harness). A fault that arrives while the layout is untrusted is reported as "not tested". Value words are located on their label's row, so a range bound that prints the same number is never edited by mistake.
+**Finding.** Rerun with trust held:
+- Every read-A-only fault is caught (grounding and read B both fail).
+- 4 of 15 faults in the stored words escape, e.g. uric acid 5.6 → 5.7, haemoglobin 12.0 → 12.2. Both reads see the same corrupted text, and the corrupted value stays plausible and inside the printed range.
+- This is the designed limit: read B checks read A, not the page's pixels.
+**What would change it.** A third read from the pixels for text-layer values that are about to be auto-accepted (render the page and OCR the value's box). A text layer that disagrees with its own rendering then goes to review. Noted for a later step. Until then RESULTS.md publishes every escape.

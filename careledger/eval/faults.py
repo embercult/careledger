@@ -6,7 +6,9 @@ Kinds:
 - word_decimal: the decimal point of a value word moves one place.
 - both_reads_shift: the value words of two adjacent rows are swapped, so both reads take the neighbour's value.
 'caught' = the faulted value went to review (or never became a fact); 'escaped' = auto-accepted with the wrong
-value; 'harmless' = auto-accepted and still correct (the fault did not change the value). Every escape is published.
+value; 'harmless' = auto-accepted and still correct (the fault did not change the value); 'not_tested' = the layout was not
+trusted when the fault arrived. Every escape is published. Fault reports are not reviewed here: a person correcting a
+caught fault would (rightly) revoke the layout's trust, and then the next fault would test nothing.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 from sqlalchemy import select, text
 
 from careledger import schema
-from careledger.devseed import GroundTruthClient
+from careledger.devseed import GroundTruthClient, value_word
 from careledger.eval.cases import synthetic_cases
 from careledger.eval.metrics import same_value
 from careledger.eval.review_sim import choose_patient, review_report
@@ -47,7 +49,9 @@ class FaultResult:
     gates: dict
 
 
-def classify(*, routed: str | None, value_ok: bool) -> str:
+def classify(*, routed: str | None, value_ok: bool, trusted: bool = True) -> str:
+    if not trusted:
+        return "not_tested"  # the layout was not trusted, so review was certain whatever the gates saw
     if routed == "auto_accepted":
         return "harmless" if value_ok else "escaped"
     return "caught"
@@ -126,11 +130,11 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
             if kind == "both_reads_shift":
                 other = rows[rows.index(target) + 1]
                 injected = other["value_text"]
-                _swap_words(engine, doc, printed, injected)
+                _swap_words(engine, doc, target["label"], printed, other["label"], injected)
                 target["value_text"], other["value_text"] = injected, printed
             else:
                 injected = _corrupt_digit(printed, rng) if kind == "word_digit" else _move_decimal(printed)
-                _set_word(engine, doc, printed, injected)
+                _set_word(engine, doc, target["label"], printed, injected)
                 target["value_text"] = injected
         fault_client = _OverrideClient(client, client_override)
         c = claim(engine, "faults")
@@ -145,10 +149,11 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
             fact = conn.execute(select(schema.facts).where(schema.facts.c.report_id == rid,
                                                            schema.facts.c.analyte_key == target["analyte_key"])).first()
         value_ok = fact is not None and same_value(fact.value_raw, printed)
+        gates = {k: v.get("result") for k, v in (fact.gates or {}).items()
+                 if isinstance(v, dict) and "result" in v} if fact else {}
         results.append(FaultResult(kind, case.name, target["analyte_key"], printed, injected,
-                                   classify(routed=fact.status if fact else None, value_ok=value_ok),
-                                   {k: v.get("result") for k, v in (fact.gates or {}).items() if isinstance(v, dict)} if fact else {}))
-        review_report(engine, rid, case.truth_rows, 1, user_id)  # a person then reviews what was routed to them
+                                   classify(routed=fact.status if fact else None, value_ok=value_ok,
+                                            trusted=_layout_trusted(engine, rid)), gates))
     return results
 
 
@@ -175,6 +180,12 @@ def _key_of(label: str) -> str | None:
     return None
 
 
+def _layout_trusted(engine, report_id) -> bool:
+    with engine.connect() as c:
+        gates = c.execute(select(schema.facts.c.gates).where(schema.facts.c.report_id == report_id)).scalars().all()
+    return any((g or {}).get("layout_trusted", {}).get("result") == "pass" for g in gates)
+
+
 def _report(engine, document_id) -> uuid.UUID:
     with engine.connect() as c:
         return c.execute(select(schema.reports.c.id).where(schema.reports.c.document_id == document_id)).scalar_one()
@@ -187,17 +198,17 @@ def _page_words(engine, document_id):
         return pid, c.execute(select(schema.words).where(schema.words.c.page_id == pid)).all()
 
 
-def _set_word(engine, document_id, old: str, new: str) -> None:
+def _set_word(engine, document_id, label: str, old: str, new: str) -> None:
     pid, words = _page_words(engine, document_id)
-    w = next(w for w in words if w.text == old)
+    w = value_word(words, label, old, set())
     with engine.begin() as c:
         c.execute(text("UPDATE words SET text = :t, norm_text = :t WHERE id = :id"), {"t": new, "id": w.id})
 
 
-def _swap_words(engine, document_id, a: str, b: str) -> None:
+def _swap_words(engine, document_id, label_a: str, a: str, label_b: str, b: str) -> None:
     pid, words = _page_words(engine, document_id)
-    wa = next(w for w in words if w.text == a)
-    wb = next(w for w in words if w.text == b and w.id != wa.id)
+    wa = value_word(words, label_a, a, set())
+    wb = value_word(words, label_b, b, {wa.word_id})
     with engine.begin() as c:
         c.execute(text("UPDATE words SET text = :t, norm_text = :t WHERE id = :id"), {"t": b, "id": wa.id})
         c.execute(text("UPDATE words SET text = :t, norm_text = :t WHERE id = :id"), {"t": a, "id": wb.id})

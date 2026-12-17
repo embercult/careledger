@@ -67,10 +67,12 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
 ### Captured in step 4 ([results](../eval/RESULTS.md))
-- [x] **Headline:** 0 critical errors among 282 / 154 / 199 shown values (synthetic, held-out layouts, real images); 43 % auto-accepted on known layouts with 0 errors; 20 of 20 injected faults caught.
-- [x] **Held-out honesty:** a separate agent described 3 new layouts after the `parser-frozen` tag. Read B never agreed on them, so trust did not transfer and everything went to review (safe, but no time saved). The model kept "*" in 21 values on one layout; review caught all, and I chose not to tune after the freeze.
-- [x] **The eval caught a real bug (best video moment):** first run, 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app showed OCR text in preference, so a verified value would show "14.2 7p/6" to a doctor. The fix (decision 061) shows the model's unit with the OCR text as evidence. The same run exposed my own harness bugs: a reviewer that never checked units, and recall of 103 %.
-- [x] **AI labels, stated:** slice C was labelled blind by Claude on the author's delegation (decision 058).
+- [x] **Headline:** 0 wrong among 124 auto-accepted values on 20 synthetic reports; held-out layouts and real images auto-accept nothing (safe, but no time saved there).
+- [x] **Fault injection, honestly:** every Gemini-only fault caught. 4 of 15 faults in the page's own words escaped, because both reads see them and they still look normal (uric acid 5.6 → 5.7). This is the designed limit; the answer is a pixel-level third read (decision 062).
+- [x] **Self-awareness gold:** the first fault run said "20 of 20 caught". The independent review found my harness had revoked trust after fault 1, so only 1 of 20 was a real test. Fixed, rerun, escapes published.
+- [x] **The eval caught a real product bug:** the first run showed 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app preferred it. Now a disputed unit on a photo needs an explicit choice (decision 061).
+- [x] **Held-out:** read B never agreed on new layouts, so trust did not transfer. The model kept "*" in 21 values on one layout and review caught all. Only the unit display changed after the freeze, and it is stated.
+- [x] **AI labels, stated** (decision 058). The S.I.-unit lines the labels omitted showed up as "duplicates" until traced to their cause.
 - [ ] 3.8 Flash comparison sample: not reported (per-day quota); rerun after the reset.
 
 ## Open items

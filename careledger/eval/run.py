@@ -70,40 +70,50 @@ def _drain(engine, handlers) -> None:
 
 
 def _score(engine, document_id, case: Case, routed: dict) -> list[FactOutcome]:
-    out = []
     with engine.connect() as c:
         facts = c.execute(select(schema.facts, schema.pages.c.word_source)
                           .join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
                           .join(schema.pages, schema.facts.c.page_id == schema.pages.c.id)
                           .where(schema.reports.c.document_id == document_id)).all()
+    return score_facts(facts, case.truth_rows, routed, doc_id=str(document_id))
+
+
+def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
+    """Is this row, as a user would see it, wrong? (critical, why)"""
+    t = match_truth(row, truth_rows)
+    if t is None:
+        return True, "shown but not a row on the page"
+    if not same_value(t["value"], row.value_raw):
+        return True, f"value {row.value_raw} vs truth {t['value']}"
+    if t.get("analyte_key") and row.analyte_key and row.analyte_key != t["analyte_key"]:
+        return True, f"analyte {row.analyte_key} vs {t['analyte_key']}"
+    shown_unit = row.unit_text or row.unit_raw
+    if t.get("unit") and shown_unit and not same_unit(shown_unit, t["unit"]):
+        return True, f"unit {shown_unit} vs truth {t['unit']}"
+    return False, ""
+
+
+def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str) -> list[FactOutcome]:
+    """`routed`: fact id -> the row as routing left it, before the simulated reviewer acted. An auto-accepted value
+    is judged on that snapshot: a later correction (after a revocation) does not undo what a user saw meanwhile."""
+    out = []
     for f in facts:
         if f.supersedes is not None:
             continue  # scored through the original row below
-        final = f
-        replacement = next((x for x in facts if x.supersedes == f.id), None)
-        if replacement is not None:
-            final = replacement
-        truth = match_truth(f, case.truth_rows)
+        final = next((x for x in facts if x.supersedes == f.id), f)
+        snap = routed.get(f.id)
+        routed_status = snap.status if snap is not None else f.status
+        truth = match_truth(f, truth_rows)
         value_ok = bool(truth) and same_value(truth["value"], f.value_raw)
-        shown = final.status in SHOWN
-        critical = False
-        detail = ""
-        if shown:
-            t2 = match_truth(final, case.truth_rows)
-            if t2 is None:
-                critical, detail = True, "shown but not a row on the page"
-            elif not same_value(t2["value"], final.value_raw):
-                critical, detail = True, f"value {final.value_raw} vs truth {t2['value']}"
-            elif t2.get("analyte_key") and final.analyte_key and final.analyte_key != t2["analyte_key"]:
-                critical, detail = True, f"analyte {final.analyte_key} vs {t2['analyte_key']}"
-            elif t2.get("unit") and (final.unit_text or final.unit_raw) and \
-                    not same_unit(final.unit_text or final.unit_raw, t2["unit"]):
-                critical, detail = True, f"unit {final.unit_text or final.unit_raw} vs truth {t2['unit']}"
+        if routed_status == "auto_accepted":
+            shown, (critical, detail) = True, _judge(snap, truth_rows)
+        else:
+            shown = final.status in SHOWN
+            critical, detail = _judge(final, truth_rows) if shown else (False, "")
         gates = f.gates or {}
-        out.append(FactOutcome(str(document_id), routed.get(f.id, f.status), final.status, truth is not None, value_ok,
-                               shown, critical, (gates.get("read_b_agrees") or {}).get("result", "n/a"),
-                               f.word_source != "text_layer", detail,
-                               next((i for i, t in enumerate(case.truth_rows) if t is truth), None)))
+        out.append(FactOutcome(doc_id, routed_status, final.status, truth is not None, value_ok, shown, critical,
+                               (gates.get("read_b_agrees") or {}).get("result", "n/a"), f.word_source != "text_layer",
+                               detail, next((i for i, t in enumerate(truth_rows) if t is truth), None)))
     return out
 
 
@@ -137,8 +147,8 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
         if report_id is not None:
             choose_patient(engine, report_id, patient_id, user_id)  # first question; re-routes the report
         with engine.connect() as c:
-            routed = {r.id: r.status for r in c.execute(select(schema.facts.c.id, schema.facts.c.status)
-                                                        .where(schema.facts.c.report_id == report_id))} if report_id else {}
+            routed = {r.id: r for r in c.execute(select(schema.facts).where(schema.facts.c.report_id == report_id))} \
+                if report_id else {}
             calls = c.execute(text("SELECT count(*), coalesce(sum(latency_s), 0) FROM llm_calls WHERE document_id = :d "
                                    "AND NOT cache_hit"), {"d": res.document_id}).one()
         if report_id is not None:

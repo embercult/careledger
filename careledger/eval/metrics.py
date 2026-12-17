@@ -77,6 +77,12 @@ def summarise(docs: list[DocOutcome]) -> dict:
         "auto_share": (sum(1 for f in facts if f.routed_status == "auto_accepted") / extracted) if extracted else 0.0,
         "auto_accepted": sum(1 for f in facts if f.routed_status == "auto_accepted"),
         "auto_critical": sum(1 for f in shown if f.critical and f.routed_status == "auto_accepted"),
+        "auto_docs": sum(1 for d in docs if any(f.routed_status == "auto_accepted" for f in d.facts)),
+        "auto_error_docs": sum(1 for d in docs if any(f.critical and f.routed_status == "auto_accepted" for f in d.facts)),
+        "reviewed_shown": sum(1 for f in shown if f.routed_status != "auto_accepted"),
+        "reviewed_critical": sum(1 for f in shown if f.critical and f.routed_status != "auto_accepted"),
+        # matched a real row yet rejected in review: a second copy (S.I. line, older column) of a row already shown
+        "duplicates": sum(1 for f in facts if f.final_status == "rejected" and f.matched),
         "precision": (tp / extracted) if extracted else 0.0,
         "recall": (tp / truth) if truth else 0.0,
         "ab_agreement": (sum(1 for f in text_facts if f.read_b == "pass") / len(text_facts)) if text_facts else None,
