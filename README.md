@@ -95,12 +95,13 @@ uv run python -m careledger.whatsapp senders add +919800000001 Mum      # allowe
 uv run python -m careledger.whatsapp.simulator send report.pdf --from 919800000001
 ```
 
-The adapter is real: a webhook that accepts only bodies signed with the app secret (`X-Hub-Signature-256`),
-answers Meta's verification challenge, drops messages from unknown phones, and is idempotent on Meta's message
-id. The worker then runs each file through the same intake as a web upload and replies in one line. The
-simulator stands in for Meta (it stores the media and signs the webhook the same way). Connecting a real Meta
-app, downloading media from the Graph API and sending replies through it are the stretch goal and are **not
-built** ([decision 069](docs/decisions/README.md)).
+The webhook is built to Meta's documentation: it accepts only bodies signed with the app secret
+(`X-Hub-Signature-256`) and at most 1 MB, answers the verification challenge, drops messages from unknown phones
+(keeping only their number and message id, no content), and is idempotent on Meta's message id. The worker then
+runs each file through the same intake as a web upload, with the same size limit, and replies in one line.
+**Media download and the replies are simulated**: the simulator stores media and signs webhooks as Meta documents
+it. The webhook has never been called by Meta itself. Downloading media from the Graph API and sending replies
+through it are the stretch goal and are **not built** ([decision 069](docs/decisions/README.md)).
 
 ## Demo mode and resilience demos
 

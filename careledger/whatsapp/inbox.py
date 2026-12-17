@@ -13,11 +13,12 @@ from typing import Protocol
 from sqlalchemy import insert, select, text, update
 
 from careledger import schema
-from careledger.intake import ingest
+from careledger.intake import ingest, precheck
 
 MAX_ATTEMPTS = 3
 STALE_MINUTES = 10  # a worker that claimed a file this long ago and never finished has died
-REASONS = {  # plain words for the source guard's codes (same meaning as the web Inbox)
+BACKOFF_S = 30  # wait 30 s, then 60 s, before trying a failed download or intake again
+REASONS = {  # plain words for the source guard's and the size check's codes (same meaning as the web Inbox)
     "qr_missing": "it is not a CareLedger synthetic report or an approved dataset image",
     "qr_bad_signature": "its test code is not valid",
     "pii_not_checked": "its privacy check is not recorded yet",
@@ -25,6 +26,8 @@ REASONS = {  # plain words for the source guard's codes (same meaning as the web
     "unreadable_file": "the file could not be opened",
     "too_many_pages": "it has too many pages",
     "page_too_large": "a page is too large",
+    "too_large": "the file is too large",
+    "empty_file": "the file is empty",
 }
 
 
@@ -43,6 +46,8 @@ class FolderMedia:
         self.folder = Path(folder)
 
     def fetch(self, media_id: str) -> bytes:
+        if not media_id or Path(media_id).name != media_id or media_id in (".", ".."):
+            raise ValueError(f"not a media id: {media_id!r}")  # never a path out of the media folder
         path = self.folder / media_id
         if not path.is_file():
             raise FileNotFoundError(f"media {media_id} not found (expired?)")
@@ -61,51 +66,90 @@ def _reply(c, messenger, row, body: str) -> None:
     messenger.send(row.sender, body, row.message_id)
 
 
+def _failed_attempt(engine, messenger, row_id: int, error: str) -> None:
+    """Count a failed download or intake: try again after a backoff, or give up and tell the sender."""
+    inbox = schema.whatsapp_inbox
+    with engine.begin() as c:
+        row = c.execute(select(inbox).where(inbox.c.id == row_id).with_for_update()).one()
+        attempts = row.attempts + 1
+        if attempts >= MAX_ATTEMPTS:
+            c.execute(update(inbox).where(inbox.c.id == row_id).values(attempts=attempts, error=error[:300],
+                                                                      status="failed"))
+            _reply(c, messenger, row, "Sorry, this file could not be read. Please send it again.")
+        else:
+            c.execute(update(inbox).where(inbox.c.id == row_id).values(
+                attempts=attempts, error=error[:300], status="queued",
+                next_attempt_at=text(f"now() + interval '{BACKOFF_S * 2 ** (attempts - 1)} seconds'")))
+
+
 def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messenger, *, limit: int = 20) -> int:
-    """Handle up to `limit` queued files; returns how many rows were handled (done, failed or retried)."""
+    """Handle up to `limit` files that are due; returns how many were picked up."""
     inbox, docs = schema.whatsapp_inbox, schema.documents
     handled = 0
     for _ in range(limit):
         with engine.begin() as c:
             stale = text(f"now() - interval '{STALE_MINUTES} minutes'")
-            row = c.execute(select(inbox).where((inbox.c.status == "queued") | (
-                (inbox.c.status == "processing") & (inbox.c.claimed_at < stale))).order_by(inbox.c.id)
-                            .with_for_update(skip_locked=True).limit(1)).first()
+            due = (inbox.c.status == "queued") & (inbox.c.next_attempt_at.is_(None) | (inbox.c.next_attempt_at <= text("now()")))
+            row = c.execute(select(inbox).where(due | ((inbox.c.status == "processing") & (inbox.c.claimed_at < stale)))
+                            .order_by(inbox.c.id).with_for_update(skip_locked=True).limit(1)).first()
             if row is None:
                 return handled
+            handled += 1
+            if row.status == "processing":  # its worker died mid-way: that counts as an attempt
+                if row.attempts + 1 >= MAX_ATTEMPTS:
+                    c.execute(update(inbox).where(inbox.c.id == row.id).values(attempts=row.attempts + 1,
+                                                                              status="failed", error="worker died"))
+                    _reply(c, messenger, row, "Sorry, this file could not be read. Please send it again.")
+                    continue
+                c.execute(update(inbox).where(inbox.c.id == row.id).values(attempts=row.attempts + 1))
+            allowed = c.execute(select(schema.allowed_senders.c.phone)
+                                .where(schema.allowed_senders.c.phone == row.sender)).first()
+            if allowed is None:  # removed from the family list after sending: drop it like a stranger's
+                c.execute(update(inbox).where(inbox.c.id == row.id).values(status="ignored", media_id=None, mime=None,
+                                                                          filename=None))
+                continue
+            # Crash recovery: intake already ran for this message (unique on channel + message id).
+            existing = c.execute(select(docs.c.id, docs.c.status, docs.c.reject_reason, docs.c.duplicate_of)
+                                 .where(docs.c.channel == "whatsapp", docs.c.channel_message_id == row.message_id)).first()
+            if existing is not None:
+                c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=existing.id))
+                replied = c.execute(select(schema.whatsapp_outbox.c.id)
+                                    .where(schema.whatsapp_outbox.c.in_reply_to == row.message_id)).first()
+                if replied is None:
+                    _reply(c, messenger, row, _ack(existing.status, existing.reject_reason, existing.duplicate_of))
+                continue
             # Claim it before the slow part, so a second worker leaves it alone (until the claim goes stale).
             c.execute(update(inbox).where(inbox.c.id == row.id).values(status="processing", claimed_at=text("now()")))
-            handled += 1
-            # Crash recovery: intake already ran for this message (unique on channel + message id).
-            existing = c.execute(select(docs.c.id).where(docs.c.channel == "whatsapp",
-                                                         docs.c.channel_message_id == row.message_id)).scalar()
-            if existing is not None:
-                c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=existing))
-                continue
-            try:
-                data = media.fetch(row.media_id)
-            except Exception as exc:  # noqa: BLE001 - any fetch failure is retried, then reported
-                attempts = row.attempts + 1
-                failed = attempts >= MAX_ATTEMPTS
-                c.execute(update(inbox).where(inbox.c.id == row.id).values(
-                    attempts=attempts, error=str(exc)[:300], status="failed" if failed else "queued"))
-                if failed:
-                    _reply(c, messenger, row, "Sorry, this file could not be downloaded. Please send it again.")
-                continue
-        # Intake takes its own locks and transaction (it renders pages first); the row is claimed by status below.
-        result = ingest(engine, settings, guard, data=data, filename=row.filename or row.media_id,
-                        mime=row.mime or "", channel="whatsapp", channel_message_id=row.message_id,
-                        sender=row.sender, user_id=None)
+        try:
+            data = media.fetch(row.media_id)
+        except Exception as exc:  # noqa: BLE001 - any download failure is retried after a wait, then reported
+            _failed_attempt(engine, messenger, row.id, f"download: {exc}")
+            continue
+        refused = precheck(data)  # the same limits as a web upload (empty, too large, not PDF/PNG/JPEG)
+        if refused:
+            with engine.begin() as c:
+                c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", error=refused))
+                _reply(c, messenger, row, f"Could not use this file: {REASONS.get(refused, 'it was not accepted')}.")
+            continue
+        try:
+            result = ingest(engine, settings, guard, data=data, filename=row.filename or row.media_id,
+                            mime=row.mime or "", channel="whatsapp", channel_message_id=row.message_id,
+                            sender=row.sender, user_id=None)
+        except Exception as exc:  # noqa: BLE001 - never a row that retries forever: count it, then report it
+            _failed_attempt(engine, messenger, row.id, f"intake: {type(exc).__name__}: {exc}")
+            continue
         with engine.begin() as c:
             c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=result.document_id))
-            if result.status == "rejected":
-                body = f"Could not use this file: {REASONS.get(result.reason, 'it was not accepted')}."
-            elif result.duplicate_of is not None:
-                body = "Already received this file earlier, so there is nothing new to check."
-            else:
-                body = "Report received. It will be ready to check in CareLedger shortly."
-            _reply(c, messenger, row, body)
+            _reply(c, messenger, row, _ack(result.status, result.reason, result.duplicate_of))
     return handled
+
+
+def _ack(status: str, reason: str | None, duplicate_of) -> str:
+    if status == "rejected":
+        return f"Could not use this file: {REASONS.get(reason, 'it was not accepted')}."
+    if duplicate_of is not None:
+        return "Already received this file earlier, so there is nothing new to check."
+    return "Report received. It will be ready to check in CareLedger shortly."
 
 
 def pending(engine) -> int:

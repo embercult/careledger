@@ -22,6 +22,7 @@ from careledger import schema
 from careledger.audit import append as audit
 
 FILE_KINDS = ("image", "document")
+MAX_BODY = 1024 * 1024  # Meta's notification payloads are a few KB; refuse anything big before reading it
 
 
 def normalise_phone(s: str) -> str:
@@ -31,16 +32,22 @@ def normalise_phone(s: str) -> str:
 def signature_ok(secret: str | None, raw: bytes, header: str | None) -> bool:
     if not secret or not header or not header.startswith("sha256="):
         return False
-    expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header.removeprefix("sha256="))
+    expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest().encode()
+    return hmac.compare_digest(expected, header.removeprefix("sha256=").encode("utf-8", "replace"))
 
 
-def messages(payload: dict) -> list[dict]:
+def messages(payload) -> list[dict]:
+    """The message objects in a notification; anything not shaped as Meta documents it is skipped (still 200,
+    or Meta would retry the whole batch for days)."""
+    def items(x, key):
+        v = x.get(key) if isinstance(x, dict) else None
+        return [i for i in v if isinstance(i, dict)] if isinstance(v, list) else []
+
     out = []
-    for entry in payload.get("entry") or []:
-        for change in entry.get("changes") or []:
+    for entry in items(payload, "entry"):
+        for change in items(entry, "changes"):
             if change.get("field") == "messages":
-                out += (change.get("value") or {}).get("messages") or []
+                out += items(change.get("value"), "messages")
     return out
 
 
@@ -56,13 +63,21 @@ def make_router(engine, settings) -> APIRouter:
     def verify(request: Request):
         q = request.query_params
         token = settings.whatsapp_verify_token
-        if q.get("hub.mode") == "subscribe" and token and hmac.compare_digest(q.get("hub.verify_token", ""), token):
+        given = q.get("hub.verify_token", "").encode("utf-8", "replace")
+        if q.get("hub.mode") == "subscribe" and token and hmac.compare_digest(given, token.encode()):
             return q.get("hub.challenge", "")
         raise HTTPException(403, "verification failed")
 
     @router.post("/webhook", response_model=WebhookAck)
     async def receive(request: Request):
-        raw = await request.body()
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > MAX_BODY:
+            raise HTTPException(413, "too large")
+        raw = b""
+        async for chunk in request.stream():  # a missing or false Content-Length is capped here too
+            raw += chunk
+            if len(raw) > MAX_BODY:
+                raise HTTPException(413, "too large")
         if not signature_ok(settings.whatsapp_app_secret, raw, request.headers.get("X-Hub-Signature-256")):
             raise HTTPException(401, "bad signature")
         try:
@@ -72,14 +87,14 @@ def make_router(engine, settings) -> APIRouter:
         with engine.begin() as c:
             allowed = set(c.execute(select(schema.allowed_senders.c.phone)).scalars())
             for msg in messages(payload):
-                kind, sender, mid = msg.get("type"), normalise_phone(msg.get("from") or ""), msg.get("id")
-                if kind not in FILE_KINDS or not mid:
+                kind, sender, mid = msg.get("type"), normalise_phone(str(msg.get("from") or "")), msg.get("id")
+                if kind not in FILE_KINDS or not isinstance(mid, str) or not mid:
                     continue  # intake only (decision 012): text and reactions are not files
-                media = msg.get(kind) or {}
+                media = msg.get(kind) if isinstance(msg.get(kind), dict) else {}
                 ok = sender in allowed
-                row = dict(message_id=mid, sender=sender, status="queued" if ok else "ignored",
-                           media_id=media.get("id") if ok else None, mime=media.get("mime_type") if ok else None,
-                           filename=media.get("filename") if ok else None)
+                row = {"message_id": mid, "sender": sender, "status": "queued" if ok else "ignored",
+                           "media_id": media.get("id") if ok else None, "mime": media.get("mime_type") if ok else None,
+                           "filename": media.get("filename") if ok else None}
                 new = c.execute(pg_insert(schema.whatsapp_inbox).values(**row)
                                 .on_conflict_do_nothing(index_elements=["message_id"])
                                 .returning(schema.whatsapp_inbox.c.id)).first()

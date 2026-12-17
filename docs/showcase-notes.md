@@ -90,7 +90,7 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 
 ### Captured in step 7
 - [x] **The one-value story can start on WhatsApp:** `whatsapp.simulator send` → signed webhook → inbox → the same pipeline → "Report received…" reply → review → brief. The Inbox shows "WhatsApp · Mum".
-- [x] **Security choices to say on camera:** signature over the raw body, retries are no-ops (unique message id), strangers are dropped with nothing kept, and the same approved-source guard as uploads.
+- [x] **Security choices to say on camera:** signature over the raw body, retries are no-ops (unique message id), strangers are dropped (their number and message id are kept, no content), bodies over 1 MB are refused unread, and the same approved-source guard and size limit as uploads apply.
 - [ ] Live Meta (Graph API media and replies, a tunnel): stretch goal, not built. Say so.
 
 ## Open items

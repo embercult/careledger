@@ -24,7 +24,7 @@ def _heartbeat(engine: Engine, c: Claim, lease_seconds: int, stop: threading.Eve
             if not extend(engine, c, lease_seconds):
                 log.warning("step %s: lease lost; another worker holds it now", c.step_id)
                 return  # our later writes will be fenced out
-        except Exception:  # noqa: BLE001 - a transient DB error must not silently end the heartbeat
+        except Exception:
             log.exception("step %s: heartbeat failed; retrying", c.step_id)
 
 
@@ -71,7 +71,7 @@ def run_forever(engine: Engine, worker: str, poll_seconds: float = 1.0, stop: th
             busy = run_once(engine, worker, handlers, lease_seconds=lease_seconds, document_id=document_id)
             if not busy and idle_hook is not None:
                 busy = bool(idle_hook())
-        except Exception:  # noqa: BLE001 - e.g. Postgres restarting; keep the worker alive
+        except Exception:
             log.exception("worker loop error; retrying in %s s", poll_seconds)
             busy = False
         if not busy:
@@ -102,16 +102,32 @@ def main() -> None:
 
 def _whatsapp_hook(engine):
     """Drain the WhatsApp inbox when there is nothing else to do (step 7). Media come from the simulator's store;
-    live Meta media download is the stretch goal (decision 069)."""
-    from careledger.settings import load_settings
-    from careledger.sources.guard import SourceGuard
-    from careledger.sources.manifest import load_manifest
-    from careledger.whatsapp.inbox import FolderMedia, OutboxMessenger, process_inbox
+    live Meta media download is the stretch goal (decision 069). Built on first use, so a worker without the app
+    settings still starts and processes steps; it then logs once and leaves the inbox alone."""
+    state: dict = {}
 
-    settings = load_settings()
-    guard = SourceGuard(settings.qr_secret, load_manifest())
-    media = FolderMedia(settings.data_dir / "whatsapp-sim" / "media")
-    return lambda: process_inbox(engine, settings, guard, media, OutboxMessenger())
+    def hook() -> int:
+        if "run" not in state:
+            try:
+                from careledger.settings import load_settings
+                from careledger.sources.guard import SourceGuard
+                from careledger.sources.manifest import load_manifest
+                from careledger.whatsapp.inbox import (
+                    FolderMedia,
+                    OutboxMessenger,
+                    process_inbox,
+                )
+
+                settings = load_settings()
+                guard = SourceGuard(settings.qr_secret, load_manifest())
+                media = FolderMedia(settings.data_dir / "whatsapp-sim" / "media")
+                state["run"] = lambda: process_inbox(engine, settings, guard, media, OutboxMessenger())
+            except Exception:
+                log.warning("WhatsApp inbox disabled: settings are incomplete", exc_info=True)
+                state["run"] = lambda: 0
+        return state["run"]()
+
+    return hook
 
 
 if __name__ == "__main__":

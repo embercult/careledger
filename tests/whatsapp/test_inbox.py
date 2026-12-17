@@ -44,6 +44,8 @@ def test_failed_media_fetch_gives_up_after_three_attempts(client, db, settings, 
     post(client, message())
     for _ in range(3):
         _run(db, settings, tmp_path / "media")
+        with db.begin() as c:  # skip the backoff wait between attempts
+            c.execute(text("UPDATE whatsapp_inbox SET next_attempt_at = NULL"))
     with db.connect() as c:
         row = c.execute(text("SELECT status, attempts, error FROM whatsapp_inbox")).one()
         docs = c.execute(text("SELECT count(*) FROM documents")).scalar()

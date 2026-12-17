@@ -259,6 +259,7 @@ whatsapp_inbox = Table(
     Column("status", Text, nullable=False),  # queued | processing | done | failed | ignored
     Column("attempts", Integer, nullable=False, server_default="0"),
     Column("claimed_at", DateTime(timezone=True)),  # a 'processing' row older than STALE is taken over
+    Column("next_attempt_at", DateTime(timezone=True)),  # backoff after a failed download or intake
     Column("document_id", UUID(as_uuid=True), ForeignKey("documents.id")),
     Column("error", Text),
 )
