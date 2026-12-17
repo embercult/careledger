@@ -40,3 +40,16 @@ All runtime dependencies and OCR weights are permissive (MIT / BSD / Apache-2.0)
 | pyarrow | 26.0.1 | Apache-2.0 | NidaanKosha parquet | yes |
 | pgserver (dev only) | 0.1.4 | Apache-2.0 (repository; metadata blank); bundles PostgreSQL 16 (PostgreSQL Licence) | embedded Postgres for dev/tests | yes |
 | httpx (dev) | 0.29.0 | BSD-3-Clause | API tests | yes |
+
+## Step 2b UI dependencies (Node, checked from every installed package.json)
+
+185 packages: MIT 148, ISC 15, Apache-2.0 6, BSD-3-Clause 3, BSD-2-Clause 2, MIT-0 2, MPL-2.0 2, and one each of
+Python-2.0, BlueOak-1.0.0, CC0-1.0, (MIT OR CC0-1.0), Unlicense (isbot, public domain), "MIT AND ISC AND
+BSD-3-Clause" (victory-vendor, used by Recharts).
+
+- **Shipped in the built app** (dependencies): react, react-dom, @tanstack/react-router, @tanstack/react-query,
+  openapi-fetch, recharts and their dependencies: all MIT/ISC/BSD/Apache/Unlicense.
+- **MPL-2.0:** only `lightningcss` (and its Windows binary), a CSS build tool pulled in by Vite at build time; it is
+  not shipped in `ui/dist`, so the repo stays MIT.
+- **TypeScript is pinned to 5.x:** TypeScript 7 (the native compiler) has no JavaScript compiler API, which
+  `openapi-typescript` needs to generate the API types.

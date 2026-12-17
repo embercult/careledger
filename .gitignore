@@ -15,3 +15,5 @@ spike/out/pages/
 # local tooling
 .superpowers/
 var/
+node_modules/
+ui/dist/
