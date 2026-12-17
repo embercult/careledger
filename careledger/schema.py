@@ -123,6 +123,7 @@ reports = Table(
     Column("report_date", Date),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("layout_fingerprint", Text),
+    Column("trust_counted", Boolean, nullable=False, server_default="false"),
     Index("ix_reports_layout", "layout_fingerprint"),
 )
 

@@ -151,6 +151,12 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
             audit(c, actor=f"user:{name}", action="fact.verified", entity_ref=f"fact:{fact_id}", document_id=doc,
                   after={"value": current.value_raw, "unit": current.unit_raw})
         _resolve_items(c, user_id, fact_id=fact_id)
+        from careledger import layouts
+
+        if corrected:
+            layouts.revoke(c, current.report_id, f"user:{name}", f"correction of fact {fact_id}")
+        else:
+            layouts.record_review_outcome(c, current.report_id, f"user:{name}")
     _anchor(engine, anchor)
     return {"fact_id": str(result_id), "status": "verified", "corrected": corrected}
 
@@ -167,6 +173,10 @@ def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, 
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="fact.rejected", entity_ref=f"fact:{fact_id}",
               document_id=_doc_of(c, fact_id), before={"value": won.value_raw}, reason=reason.strip())
         _resolve_items(c, user_id, fact_id=fact_id)
+        from careledger import layouts
+
+        report_id = c.execute(select(f.c.report_id).where(f.c.id == fact_id)).scalar()
+        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of fact {fact_id}")
     _anchor(engine, anchor)
     return {"fact_id": str(fact_id), "status": "rejected"}
 
@@ -182,6 +192,9 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
               entity_ref=f"report:{report_id}", document_id=report.document_id,
               before={"patient_id": report.patient_id}, after={"patient_id": patient_id})
         _resolve_items(c, user_id, report_id=report_id, kind="patient")
+        from careledger.route import route_report
+
+        route_report(c, report_id)  # the patient gate changed
     _anchor(engine, anchor)
     return {"report_id": str(report_id), "patient_id": patient_id}
 

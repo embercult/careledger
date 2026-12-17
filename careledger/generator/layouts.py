@@ -22,7 +22,10 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111;
       transform: rotate(-30deg); z-index: 0; font-weight: bold; }
 h1 { font-size: 14pt; margin: 0; } .sub { font-size: 8pt; color: #555; }
 table.hdr td { padding: 1px 10px 1px 0; }
-table.res { width: 100%; border-collapse: collapse; margin-top: 6px; position: relative; z-index: 1; }
+table.res { width: 100%; border-collapse: collapse; margin-top: 6px; position: relative; z-index: 1;
+            table-layout: fixed; }  /* real lab templates have fixed columns; layout fingerprints rely on it */
+table.res col.c-test { width: 46%; } table.res col.c-result { width: 14%; } table.res col.c-unit { width: 15%; }
+table.res col.c-range { width: 25%; }
 table.res th { text-align: left; border-bottom: 1.5px solid #000; padding: 3px 4px; }
 table.res td { padding: 3px 4px; border-bottom: 0.5px solid #ddd; }
 b.flag { margin-left: 4px; }
