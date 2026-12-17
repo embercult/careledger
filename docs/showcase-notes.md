@@ -42,11 +42,12 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 
 ### Captured in the step 0 spike ([findings](spikes/2026-12-17-spike-findings.md))
 - [x] Overlay of OCR/PDF word boxes on the synthetic page ([crop](spikes/img/synth_basic_overlay_crop.png)) — proof the pixel mapping is right.
-- [x] **Best story — "the model was right, my check was wrong":** on a tilted phone photo every value Gemini cited was correct, but 6/14 rows failed the same-row check (unit column ~70 px higher across the page). Tilt correction with a ±2° cap → 12/14, and next-row values still fail. Show the before/after table and the test that pins both directions (decision 038).
+- [x] **Best story — "the model was right, my check was wrong":** on a tilted phone photo every value Gemini cited was correct, but 6/14 rows failed the same-row check (unit column ~70 px higher across the page). Tilt correction with a ±2° cap → 12/14, and next-row values still fail. Twist: the one-angle correction fixed 6 steep rows and *broke* 2 level ones. The photo's tilt varies down the page, so the real fix is per-line angles. Show the before/after table and the test that pins both directions (decision 038).
 - [x] **The 8-hour hang:** a Gemini call with no timeout froze the run overnight; now 180 s + retry, test first (040). Good "failure modes" beat.
-- [x] **Quota made a design decision:** 3.8 Flash ≈ 12 days per full eval on the free tier; Flash-Lite ≈ 0.5 day and cited the *same word ids* on the real photo → Lite for the pipeline, Flash on a 20-page comparison (039).
+- [x] **Quota made a design decision:** 3.8 Flash ≈ 12 days per full eval on the free tier; Flash-Lite ≈ 0.5 day and cited the *same value word ids* on every page both models read → Lite for the pipeline, Flash on a 20-page comparison (039).
 - [x] OCR bake-off: RapidOCR 8–24 s vs PaddleOCR 350–678 s per image at similar confidence (036).
 - [x] Watermark text leaking into values ("Y0.21") → filtered rotated characters by text matrix.
+- [x] **The reviewer caught me:** the final independent review found a timeout fix that caught the wrong exception class, a prefix-match bug (`4.5` grounding on `4.5-11.0`), a test that passed on broken code, and 5 overstated claims in the findings. All fixed or reworded; the numbers held (see findings, "Final review").
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
 ## Open items

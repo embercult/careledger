@@ -20,8 +20,9 @@ their label. Every cited value was the correct number (value exact 14/14); only 
 | eka_004.png | 0.0168 | 1.0 (1/1) | 1.0 (1/1) |
 | synth_basic / synth_dense | 0.0 | 1.0 | 1.0 (unchanged) |
 
-The 2 rows still failing are the most tilted (top of the page): one global tilt cannot fit a photo whose
-tilt varies down the page. They fail safe (go to review, never auto-accepted). Production direction: take
+Correction after the final review: the 2 rows still failing are the bottom two (RDW-cv, RDW-sd), which are nearly
+level and *passed before* the correction. One page angle fixed the steep top rows and broke these level ones,
+so one global tilt cannot fit a photo whose tilt varies down the page. They fail safe (go to review, never auto-accepted). Production direction: take
 each OCR line's own angle (RapidOCR returns rotated polygons) or deskew/dewarp before OCR.
 
 eka_005 was not read: 4 attempts all got 503 "high demand"; retry later.

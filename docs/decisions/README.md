@@ -268,14 +268,14 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Context.** 027 left the OCR engine to the spike: PaddleOCR PP-OCRv5 vs RapidOCR (the same PP-OCR models on ONNX Runtime), CPU only.
 **Options.** PaddleOCR 3.x; RapidOCR; a cloud OCR (ruled out: private data later, and no paid APIs).
 **Decision.** RapidOCR.
-**Why.** On 10 EkaCare images RapidOCR took 8–24 s per image with mean confidence 0.984–0.999, and read 17/17 checked tokens exactly (photo and digital). PaddleOCR took 350–678 s per image for similar confidence, crashed in oneDNN until `enable_mkldnn=False`, and needed a short venv path to import on Windows. Evidence: `spike/out/ocr_bakeoff*.md`.
+**Why.** On 10 EkaCare images RapidOCR took 8–24 s per image with mean confidence 0.984–0.999, and read 17/17 checked tokens exactly (photo and digital). PaddleOCR took 350–678 s per image for similar confidence (token accuracy was not compared in the spike; a later check on eka_002 gave Paddle 4/6, because it splits words differently), crashed in oneDNN until `enable_mkldnn=False`, and needed a short venv path to import on Windows. Evidence: `spike/out/ocr_bakeoff*.md`.
 **Trade-off accepted.** Less control over Paddle-only pipeline features (document unwarping, orientation models) we might want for bad photos.
 **What would change my mind.** Slice C shows OCR misreads RapidOCR causes and Paddle doesn't; or we need unwarping for curled photos (see 038).
 
 ## 037 Word-id provenance confirmed by the spike
 **Context.** 004 bet that Gemini can cite OCR word ids reliably, so no model coordinates are needed. The spike tested it on a 45-row, 414-word page and on real images.
 **Decision.** Keep word-id provenance as designed; no table-region splitting needed at this density.
-**Why.** Dense synthetic page: 45/45 rows, every cited value exact, every row correct, complete JSON, identical across two runs. Real photo: 14/14 cited values exact, and two different models (3.8 Flash, Flash-Lite) cited the *same word ids* for every row.
+**Why.** Dense synthetic page: 45/45 rows, every cited value exact, every row correct, complete JSON, same row counts across two runs (only run 1's text was saved). Real photo: 14/14 cited values exact, and two different models (3.8 Flash, Flash-Lite) cited the *same word ids* for every row.
 **Trade-off accepted.** Token cost grows with the word list (~5k input tokens for a dense page).
 **What would change my mind.** Truncation (`MAX_TOKENS`) or wrong-id rates above a few percent on slice C, or pages much denser than 45 rows.
 
@@ -283,20 +283,20 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Context.** On a phone photo (eka_002) every cited value was right, but 6/14 rows failed the same-row check: the photo is tilted ~1.4°, so the unit column sits ~70 px (half a row) above its label.
 **Options.** Loosen the overlap threshold (rejected: lets next-row values through); per-page tilt estimate; per-line angles from OCR; deskew/dewarp the image before OCR.
 **Decision.** For now, estimate one tilt per page (median label-to-far-column slope, capped at ±2°) and compare rows along it. In the product, prefer each OCR line's own angle (RapidOCR returns rotated boxes), which doesn't depend on the model's citations.
-**Why.** The cap keeps a value cited from the next row (~150 px away) failing; tested both ways. Result: 12/14 rows pass, synthetic pages unchanged at 1.0.
-**Trade-off accepted.** The per-page estimate uses the model's own citations (a wrong majority could bend it, bounded by the cap). Photos whose tilt varies down the page (perspective, curl) still send some correct rows to review — the safe direction.
+**Why.** The cap keeps a value cited from the next row (~150 px away) failing; tested both ways. Result: 12/14 rows pass, synthetic pages unchanged at 1.0. But the single angle (0.83°) fixed the 6 steep top rows and *broke* the 2 nearly level bottom rows, which had passed before. After the final review the estimate needs ≥ 3 rows, uses only value/unit words (ranges can span lines), and runs only on OCR'd photos.
+**Trade-off accepted.** The per-page estimate uses the model's own citations (a wrong majority could bend it). The ±2° cap is an angle, not a fraction of the row pitch, so on dense layouts it bounds less than it seems. Photos whose tilt varies down the page (perspective, curl) still send some correct rows to review — the safe direction.
 **What would change my mind.** Slice C review rate dominated by same-row failures on correct values → per-line angles or dewarping becomes a step-2 task.
 
 ## 039 Read A runs on Flash-Lite; 3.8 Flash on a comparison sample
 **Context.** The design rule: if one full eval needs more than ~1 day of free quota, shrink it. A full eval is ~240 calls (140 pages, retries, 503 overhead). gemini-3.8-flash allows ~20 requests/day (third-party figure; verify in AI Studio) → ~12 days per eval.
 **Options.** Shrink the eval to ~20 pages; spread one eval over two weeks; use gemini-3.5-flash-lite (~500/day); pay (ruled out, 005).
 **Decision.** Flash-Lite is read A's model for the pipeline and the eval. 3.8 Flash runs on a fixed 20-page comparison sample (one day's quota), reported next to Lite.
-**Why.** On all 5 spike pages Lite matched 3.8 Flash: same rows, same recall on synthetic truth, same cited word ids on the real photo, and it read a page Flash couldn't reach (503s). It was 5–10× faster (3–13 s vs 20–127 s per page). One full eval ≈ 0.5 day of Lite quota, so the eval keeps its size.
-**Trade-off accepted.** Five pages is a small comparison; Lite emits ~50–90% more output tokens; Lite "corrects" OCR misreads in units from the image (handled by 041).
+**Why.** On the 4 pages both models read, Lite matched 3.8 Flash on rows, recall on synthetic truth and cited value word ids (labels and units differed as described in 041). It also read a page Flash couldn't reach (503s). It was 3–22× faster per page (3–13 s vs 20–127 s). One full eval ≈ 0.5 day of Lite quota, so the eval keeps its size.
+**Trade-off accepted.** Four comparable pages is a small comparison; Lite emits 48–120% more output tokens; Lite "corrects" OCR misreads in units from the image (handled by 041).
 **What would change my mind.** The 20-page comparison shows Flash grounding materially more rows than Lite, or AI Studio shows Lite's daily limit below ~200.
 
 ## 040 Gemini calls time out; 503 is normal weather
-**Context.** One read A call never returned and the spike run hung for 8 hours (the SDK sets no request timeout by default). 4 of 10 logged 3.8 Flash calls got 503 "high demand".
+**Context.** One read A call never returned and the spike run hung for 8 hours (the SDK sets no request timeout by default). 3.8 Flash had one outage window in which all 4 tries of one page got 503 "high demand", plus an earlier 503 that crashed the first run. The final review then found that the first timeout fix caught `httpx` timeouts while the SDK raises `httpx2` ones; both are caught now. The timeout firing was tested against a silent socket; the retry has not yet happened against the live API.
 **Decision.** Every Gemini call has a 180 s request timeout. Timeouts and 503s are retried after 30 / 90 / 180 s, then the step is rescheduled through `run_after` with the reason recorded. The client never falls back to another model on its own: that would silently change what the eval measures.
 **Why.** Dense pages took up to ~130 s on 3.8 Flash, so 180 s leaves headroom; anything longer is almost certainly stuck.
 **Trade-off accepted.** A genuinely slow page is recorded as a failure and retried later.
