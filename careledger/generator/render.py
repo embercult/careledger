@@ -13,8 +13,23 @@ if TYPE_CHECKING:
     from careledger.generator import ReportSpec
 
 
+def _render_heldout(spec: "ReportSpec", secret: bytes) -> str:
+    from careledger.generator import heldout
+
+    qr = base64.b64encode(qr_png(sign_payload(spec.report_id, 1, secret), box_size=8)).decode()
+    page = (f'<div class="page"><div class="wm">SYNTHETIC</div>{heldout._header(spec)}{heldout.table_html(spec)}'
+            f'<div style="position:absolute;left:12mm;bottom:40mm;right:40mm;font-size:8pt">{heldout.FOOTERS[spec.layout]}</div>'
+            f'<div class="foot">Page 1 of 1 | This is a computer-generated synthetic report.</div>'
+            f'<img class="qr" src="data:image/png;base64,{qr}" alt="QR"></div>')
+    return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{escape(spec.report_id)}</title>'
+            f"<style>{BASE_CSS}{heldout.CSS[spec.layout]}</style></head><body>{page}</body></html>")
+
+
 def render_html(spec: "ReportSpec", secret: bytes) -> str:
     from careledger.generator import LAB_NAME
+
+    if spec.layout.startswith("heldout_"):
+        return _render_heldout(spec, secret)
 
     layout = LAYOUTS[spec.layout]
     chunks = [spec.rows[i:i + layout.rows_per_page] for i in range(0, len(spec.rows), layout.rows_per_page)] or [()]

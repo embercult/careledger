@@ -37,4 +37,10 @@ LAYOUTS = {
     "basic": Layout("basic", rows_per_page=12),
     # Dense panels in India pack many rows on one page with small type.
     "dense": Layout("dense", rows_per_page=40, extra_css="body { font-size: 7.6pt; } table.res td { padding: 0.5px 4px; }"),
+    # Held-out layouts (slice B), written from independent descriptions after the parser was frozen; one page each.
+    "heldout_1": Layout("heldout_1", rows_per_page=40),
+    "heldout_2": Layout("heldout_2", rows_per_page=40),
+    "heldout_3": Layout("heldout_3", rows_per_page=40),
 }
+DEV_LAYOUTS = ("basic", "dense")
+HELDOUT_LAYOUTS = ("heldout_1", "heldout_2", "heldout_3")

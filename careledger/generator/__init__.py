@@ -102,6 +102,14 @@ def make_report(rng: random.Random, analytes: list[Analyte], layout: str, patien
 def ground_truth(spec: ReportSpec) -> dict:
     from careledger.generator.layouts import LAYOUTS
 
+    if spec.layout.startswith("heldout_"):
+        from careledger.generator import heldout
+
+        return {"report_id": spec.report_id, "layout": spec.layout, "lab_name": heldout.LAB_NAMES[spec.layout],
+                "patient": {"name": spec.patient.name, "sex": spec.patient.sex, "age": spec.patient.age},
+                "collection_date": spec.collection_date, "report_date": spec.report_date,
+                "rows": [{**r, "page_no": 1} for r in heldout.printed_rows(spec)]}
+
     per_page = LAYOUTS[spec.layout].rows_per_page
     return {
         "report_id": spec.report_id, "layout": spec.layout, "lab_name": LAB_NAME,
