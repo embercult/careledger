@@ -16,7 +16,8 @@ def test_ranges_are_sane():
         assert a.sample_low < a.sample_high, a.key
         assert a.decimals in (0, 1, 2), a.key
         assert a.unit, a.key
-        assert a.loinc_verified is False, a.key  # verified by hand in step 3, not before
+        assert (not a.loinc_verified) or a.loinc_name, a.key  # a verified code records its LOINC name
+        assert a.plausible_low is None or a.plausible_low < a.sample_low, a.key
         assert a.display_name and a.aliases, a.key
 
 
