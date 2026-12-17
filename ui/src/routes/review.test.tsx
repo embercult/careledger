@@ -1,0 +1,104 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { factItem } from "../review/fixtures";
+import { json, mockServer } from "../test/server";
+import { ME, renderApp } from "../test/render";
+
+const PATIENTS = [{ id: 1, display_name: "Sushila Devi", sex: "F", birth_year: 1958 },
+                  { id: 2, display_name: "Ramesh Kumar", sex: "M", birth_year: 1954 }];
+
+function setup(first: unknown) {
+  const server = mockServer();
+  server.on("GET /api/me", ME);
+  server.on("GET /api/patients", PATIENTS);
+  server.on("GET /api/review/next", first);
+  return server;
+}
+
+const posted = (server: ReturnType<typeof setup>, suffix: string) =>
+  server.calls.filter((c) => c.method === "POST" && c.path.endsWith(suffix));
+
+test("enter verifies and loads the next item", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/verify", () => {
+    server.on("GET /api/review/next", factItem({ id: "f2", label_text: "Urea", value_raw: "32" }));
+    return json({ fact_id: "f1", status: "verified", corrected: false });
+  });
+  renderApp("/review");
+  expect(await screen.findByText("12.4")).toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByText("Urea")).toBeInTheDocument();
+  expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1 });
+  expect(screen.getByRole("status")).toHaveTextContent(/verified/i);
+});
+
+test("edit then enter saves a correction", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  const input = await screen.findByLabelText("Value");
+  await userEvent.clear(input);
+  await userEvent.type(input, "12.9{Enter}");
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, value: "12.9", unit: "g/dL" }));
+});
+
+test("reject requires a reason", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/reject", { fact_id: "f1", status: "rejected" });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("r");
+  const confirm = await screen.findByRole("button", { name: "Reject" });
+  expect(confirm).toBeDisabled();
+  await userEvent.click(screen.getByLabelText("Duplicate row"));
+  await userEvent.click(confirm);
+  await waitFor(() => expect(posted(server, "/reject")[0]!.body).toEqual({ version: 1, reason: "Duplicate row" }));
+});
+
+test("review shows conflict and reloads", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/verify", () => {
+    server.on("GET /api/review/next", factItem({ id: "f2", label_text: "Creatinine", value_raw: "0.9" }));
+    return json({ detail: "changed" }, 409);
+  });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/someone else changed this value/i);
+  expect(await screen.findByText("Creatinine")).toBeInTheDocument();
+});
+
+test("ungrounded badge explains the reason", async () => {
+  setup(factItem({ gates: { grounded: { result: "fail", reasons: ["not_same_row"] },
+                            unit_matches_evidence: { result: "fail" } }, unit_raw: "gm/dl", unit_text: "gm/md" }, "ungrounded"));
+  renderApp("/review");
+  expect(await screen.findByText(/could not confirm this value on the page/i)).toBeInTheDocument();
+  expect(screen.getByText(/not on the same row as the test name/i)).toBeInTheDocument();
+  expect(screen.getByText(/model read the unit as “gm\/dl”; the page text says “gm\/md”/i)).toBeInTheDocument();
+});
+
+test("patient item assigns with key 1", async () => {
+  const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null, page: null });
+  server.on("POST /api/reports/r1/patient", () => {
+    server.on("GET /api/review/next", null);
+    return json({ report_id: "r1", patient_id: 1 });
+  });
+  renderApp("/review");
+  expect(await screen.findByText(/whose report is this/i)).toBeInTheDocument();
+  await userEvent.keyboard("1");
+  await waitFor(() => expect(posted(server, "/patient")[0]!.body).toEqual({ patient_id: 1 }));
+  expect(await screen.findByText(/nothing to review/i)).toBeInTheDocument();
+});
+
+test("page item can be dismissed", async () => {
+  const server = setup({ item_id: 9, kind: "page", reason: "page_unreadable_by_model", report_id: "r1", fact: null,
+    page: { page_id: 7, page_image_url: "/api/pages/7/image", page_width_px: 2000, page_height_px: 2828 } });
+  server.on("POST /api/review/9/dismiss", { item_id: 9, status: "dismissed" });
+  renderApp("/review");
+  expect(await screen.findByText(/could not read this page/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText("Not a page of test results"));
+  await userEvent.click(screen.getByRole("button", { name: "Close this item" }));
+  await waitFor(() => expect(posted(server, "/dismiss")[0]!.body).toEqual({ reason: "page_not_a_lab_table" }));
+});
