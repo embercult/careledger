@@ -62,11 +62,15 @@ def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLER
 
 
 def run_forever(engine: Engine, worker: str, poll_seconds: float = 1.0, stop: threading.Event | None = None,
-                handlers: dict[str, Handler] = HANDLERS, lease_seconds: int = 60, document_id=None) -> None:
+                handlers: dict[str, Handler] = HANDLERS, lease_seconds: int = 60, document_id=None,
+                idle_hook=None) -> None:
+    """`idle_hook()` runs when no step is ready (the WhatsApp inbox); it returns how much work it did."""
     stop = stop or threading.Event()
     while not stop.is_set():
         try:
             busy = run_once(engine, worker, handlers, lease_seconds=lease_seconds, document_id=document_id)
+            if not busy and idle_hook is not None:
+                busy = bool(idle_hook())
         except Exception:  # noqa: BLE001 - e.g. Postgres restarting; keep the worker alive
             log.exception("worker loop error; retrying in %s s", poll_seconds)
             busy = False
@@ -92,7 +96,22 @@ def main() -> None:
     worker = f"{socket.gethostname()}:{os.getpid()}"
     only = os.environ.get("CARELEDGER_ONLY_DOCUMENT")  # the kill-worker demo's own worker process
     run_forever(engine, worker, handlers=handlers, lease_seconds=int(os.environ.get("CARELEDGER_LEASE_SECONDS", "60")),
-                document_id=__import__("uuid").UUID(only) if only else None)
+                document_id=__import__("uuid").UUID(only) if only else None,
+                idle_hook=None if only else _whatsapp_hook(engine))
+
+
+def _whatsapp_hook(engine):
+    """Drain the WhatsApp inbox when there is nothing else to do (step 7). Media come from the simulator's store;
+    live Meta media download is the stretch goal (decision 069)."""
+    from careledger.settings import load_settings
+    from careledger.sources.guard import SourceGuard
+    from careledger.sources.manifest import load_manifest
+    from careledger.whatsapp.inbox import FolderMedia, OutboxMessenger, process_inbox
+
+    settings = load_settings()
+    guard = SourceGuard(settings.qr_secret, load_manifest())
+    media = FolderMedia(settings.data_dir / "whatsapp-sim" / "media")
+    return lambda: process_inbox(engine, settings, guard, media, OutboxMessenger())
 
 
 if __name__ == "__main__":

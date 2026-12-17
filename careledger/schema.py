@@ -256,8 +256,9 @@ whatsapp_inbox = Table(
     Column("mime", Text),
     Column("filename", Text),
     Column("received_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Column("status", Text, nullable=False),  # queued | done | failed | ignored
+    Column("status", Text, nullable=False),  # queued | processing | done | failed | ignored
     Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("claimed_at", DateTime(timezone=True)),  # a 'processing' row older than STALE is taken over
     Column("document_id", UUID(as_uuid=True), ForeignKey("documents.id")),
     Column("error", Text),
 )

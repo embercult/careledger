@@ -13,7 +13,7 @@ def upgrade() -> None:
     op.execute("""CREATE TABLE whatsapp_inbox (
         id BIGSERIAL PRIMARY KEY, message_id TEXT NOT NULL UNIQUE, sender TEXT NOT NULL, media_id TEXT, mime TEXT,
         filename TEXT, received_at TIMESTAMPTZ DEFAULT now() NOT NULL, status TEXT NOT NULL,
-        attempts INTEGER DEFAULT 0 NOT NULL, document_id UUID REFERENCES documents (id), error TEXT)""")
+        attempts INTEGER DEFAULT 0 NOT NULL, claimed_at TIMESTAMPTZ, document_id UUID REFERENCES documents (id), error TEXT)""")
     op.execute("""CREATE TABLE whatsapp_outbox (
         id BIGSERIAL PRIMARY KEY, to_phone TEXT NOT NULL, body TEXT NOT NULL, in_reply_to TEXT,
         sent_at TIMESTAMPTZ DEFAULT now() NOT NULL)""")
