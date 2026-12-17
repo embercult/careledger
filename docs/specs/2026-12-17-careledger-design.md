@@ -1,7 +1,7 @@
 # CareLedger — Design
 
 *Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.*
-Date: 2026-12-17 · Status: draft for approval (rev 6, after second review) · Author: Viplav (with Claude; AI-assisted and AI-reviewed — every line must be defensible unaided)
+Date: 2026-12-17 · Status: approved rev 6, updated to **rev 7 after the step 0 spike** ([findings](../spikes/2026-12-17-spike-findings.md); decisions 036–041) · Author: Viplav (with Claude; AI-assisted and AI-reviewed — every line must be defensible unaided)
 Decision log: [`docs/decisions/`](../decisions/README.md) · Reviews: [first](../reviews/2026-12-17-architecture-review.md), [second](../reviews/2026-12-17-decision-challenge-review.md)
 
 > Name "CareLedger" is a working title. 
@@ -49,7 +49,7 @@ Timeline and other views may show *auto-checked* values, always visibly labelled
   1. **Synthetic reports** generated here; test names, units, ranges sampled from **EkaCare NidaanKosha-100k** (CC BY-SA 4.0). NidaanKosha was itself extracted by an LLM, so the 15–20 chosen analytes' LOINC codes, units and ranges are **hand-verified against LOINC** before use.
   2. **EkaCare parsing validation set** (MIT, real PII-redacted Indian images). Fetched by script, never committed. **Only the 30–50 hand-labelled lab-report images are ever sent to Gemini**, each checked for residual PII during labelling; the rest are never sent.
 - **Approved-source guard (an accident guard, not security):** synthetic pages carry a signed QR (secret in `.env`; anyone who clones can sign pages — stated) and public files are approved by SHA-256 in a manifest that records the PII-check result. Intake rejects anything else; the Gemini client re-checks.
-- **Quota budget:** a table of pages × calls/page × eval runs vs current free-tier limits is produced in the spike (§10) from AI Studio's live numbers. If one full eval needs more than ~1 day of quota, the eval shrinks.
+- **Quota budget:** a table of pages × calls/page × eval runs vs current free-tier limits is produced in the spike (§10) from AI Studio's live numbers. If one full eval needs more than ~1 day of quota, the eval shrinks. **Spike result (rev 7):** one full eval ≈ 240 calls ≈ 0.5 day on Flash-Lite vs ~12 days on 3.8 Flash, so read A uses Flash-Lite and the eval keeps its size (039).
 - **Licences:** code under **MIT**; generated fixtures and `analytes.csv` under **CC BY-SA 4.0** with NidaanKosha + LOINC attribution, in `data/` with its own LICENSE.
 
 ## 4. Approaches considered
@@ -92,10 +92,10 @@ Timeline and other views may show *auto-checked* values, always visibly labelled
 - **Backend:** Python 3.12, FastAPI, Postgres 16, SQLAlchemy + Alembic; the runner's queue queries in raw SQL.
 - **Job runner:** `steps` table (document_id, step, status, attempts, run_after, lease_until, **lease_token**, last_error, output_ref) worked by `SELECT … FOR UPDATE SKIP LOCKED`. Every completing write is fenced: `UPDATE … WHERE lease_token = :mine` (a zombie worker past its lease cannot commit). Steps idempotent, pass references not payloads. Tested by killing a worker mid-step. Alternative not taken: procrastinate (named on camera).
 - **PDF library:** **pypdfium2** (rendering) + **pdfplumber** (words with boxes), behind `WordSource`; permissive licences (Apache-2.0/BSD and MIT — re-verified in the spike) so the code can be **MIT**. PyMuPDF rejected: AGPL-3.0 would make the whole public repo AGPL (decision 034).
-- **OCR:** CPU in the container (no GPU passthrough on Windows Docker). **Spike decides** PaddleOCR PP-OCRv5 vs RapidOCR (same models on ONNX Runtime, simpler install; licence to verify) on 10 EkaCare images.
-- **Read A — Gemini free tier:** current Flash-class model (id from AI Studio; config). Temperature 0, schema-constrained output, `finish_reason` checked, long pages split by table region, document text treated as data (prompt-injection guard). Gemini boxes never used.
+- **OCR:** CPU in the container (no GPU passthrough on Windows Docker). **RapidOCR** (PP-OCR models on ONNX Runtime, Apache-2.0): 8–24 s per image vs 350–678 s for PaddleOCR at similar confidence (036).
+- **Read A — Gemini free tier:** **gemini-3.5-flash-lite** (config; 039), with gemini-3.8-flash run on a fixed 20-page comparison sample. Temperature 0, schema-constrained output, `finish_reason` checked, long pages split by table region, document text treated as data (prompt-injection guard). Gemini boxes never used.
 - **Read B:** deterministic table parser for text-layer pages, with its **own row clustering** (independent of the grounding gate). No second read for images (they can't auto-accept, so it would spend quota without changing routing).
-- **Gemini client:** rate limiter; separate handling of 429 per-minute vs per-day, 503, safety blocks, empty candidates; approved-source re-check; cache keyed by (document_id, page, image_sha256, model, prompt_hash, schema_version, generation_config) — purgeable per document.
+- **Gemini client:** rate limiter; **180 s request timeout** (040); separate handling of 429 per-minute vs per-day, 503 and timeouts (retry after 30/90/180 s, then reschedule via `run_after`; never a silent model switch), safety blocks, empty candidates; approved-source re-check; cache keyed by (document_id, page, image_sha256, model, prompt_hash, schema_version, generation_config) — purgeable per document.
 - **Normalisation:** `analytes.csv` (15–20 hand-verified LOINC codes) + `synonyms.yaml`; only exact alias matches can auto-accept; `value_type` numeric | qualitative | censored | range; hand-written unit table.
 - **UI: Vite + React + TypeScript single-page app** (decision 034) — TanStack Router (typed routes) and TanStack Query (server state, cache invalidation after each review action); **API types generated from FastAPI's OpenAPI schema** (`openapi-typescript`) so backend and UI share one typed contract and drift fails the build; crop overlays as plain SVG over the page image; keyboard review via a small hotkey hook; trends with a lightweight chart library (Recharts); doctor brief as a print-CSS route. No Next.js: no SEO/SSR needs, and its server features would duplicate FastAPI. Screens: Inbox (pipeline status, dead-letter), Review, Timeline, Doctor brief, Document trace. Tripwire: if the UI exceeds ~25% of build time, simplify.
 - **Users:** two seeded local users (e.g. "Viplav", "Sibling") with simple session login, so `reviewed_by` and audit `actor` are real.
@@ -137,7 +137,8 @@ Timeline: `verified` + `auto_accepted` (labelled). **Doctor brief: `verified` on
 
 **Token normalisation for exact matching** (unit-tested table): strip Indian digit grouping ("1,50,000" → 150000); split glued units ("13.5g/dL" → 13.5 + g/dL, "7.2%" → 7.2 + %); separate trailing flags ("12.5 H"); keep comparators as part of a censored value ("<0.01"); unify unicode minus/µ. Matching compares normalised tokens exactly — never fuzzy for numbers.
 
-**Auto-accept requires ALL gates:** approved source · grounded (ids exist, exact normalised match, same row) · read B agrees · exact alias LOINC · unit valid · value plausible · printed flag consistent · layout trusted · patient resolved · report grouping certain · **text-layer page** (images never auto-accept).
+**Auto-accept requires ALL gates:** approved source · grounded (ids exist, exact normalised match, same row — compared along the page's tilt, 038) · read B agrees · exact alias LOINC · unit valid · value plausible · printed flag consistent · layout trusted · patient resolved · report grouping certain · **text-layer page** (images never auto-accept).
+**Text comes from the evidence:** stored label and unit text are the cited words' own text; if the model's string disagrees with the cited word, the row goes to review with both shown (041).
 **Always review:** images, abnormal values, censored/qualitative values, untrusted layout, unknown analyte, patient or grouping ambiguity, low OCR confidence.
 
 Duplicates, dates (collection date, DD/MM), lab-printed ranges, safety copy: as before — duplicates linked or suppressed; amendments reviewed; a re-photo with one OCR difference may look "amended", which is safe because it goes to review.
@@ -156,6 +157,8 @@ Duplicates, dates (collection date, DD/MM), lab-printed ranges, safety copy: as 
 | Multi-photo report / multi-report PDF | Pages grouped into reports by header; "same report?" when unsure |
 | Duplicate / amended | Linked or suppressed; amendments reviewed |
 | Worker killed / zombie worker after lease expiry | Lease expires → resume; fenced writes reject the zombie |
+| Gemini call hangs | 180 s timeout → retried like a 503 → rescheduled (040; the spike hung 8 h without it) |
+| Tilted / curled phone photo | Same-row check along the page tilt (±2° cap keeps next-row values failing); residual failures go to review (038) |
 | Quota 429 (minute/day), 503, safety block, truncated JSON | Scheduled via run_after / dead-letter with reason / page split |
 | Model renamed or withdrawn | Config; eval re-run before switching; cache keyed by model |
 | File from outside approved sources | Rejected; never sent to Gemini; audited |
@@ -169,7 +172,7 @@ Duplicates, dates (collection date, DD/MM), lab-printed ranges, safety copy: as 
 
 **Headline:** per slice, the **critical-error rate among facts shown to the user** (auto-accepted facts, and verified facts in a simulated-review run), with **95% confidence intervals bootstrapped by document**, reported **next to the review rate** and the **share of facts eligible for auto-accept**. (Expected: images → 0% auto-accept.) Zero errors in N facts is reported as "upper bound ≈ 3/N", not as "0%".
 
-**Slices:** (A) synthetic, development layouts; (B) synthetic, held-out layouts — **temporal holdout**: the repo is tagged at "parser frozen", *then* held-out layouts are written, ideally from layout descriptions written by someone else; (C) real EkaCare lab reports, 30–50 hand-labelled blind (single labeller; stated).
+**Slices:** (A) synthetic, development layouts; (B) synthetic, held-out layouts — **temporal holdout**: the repo is tagged at "parser frozen", *then* held-out layouts are written, ideally from layout descriptions written by someone else; (C) real EkaCare lab reports, 30–50 hand-labelled blind (single labeller; stated), **reported overall and by capture type (digital / photo)** (041). Read A runs on Flash-Lite; 3.8 Flash on a fixed 20-page sample is reported alongside (039).
 
 **Secondary — fault injection:** errors injected at the **word layer** (OCR-style digit/decimal corruption) and into **both reads** (correlated shifts), as well as read A alone; reports the catch rate **and publishes every fault that got through**. If it is 100% on the first run, it is reported as a sanity check, not a result.
 
@@ -180,7 +183,7 @@ Duplicates, dates (collection date, DD/MM), lab-printed ranges, safety copy: as 
 **Output:** `make eval` → `eval/RESULTS.md`.
 
 ## 10. Build order
-0. **Spike (1–2 days, throwaway):** one synthetic PDF and one EkaCare image end to end through OCR → Gemini read A (word ids on a dense page) → grounding. Measure OCR quality (PaddleOCR vs RapidOCR), word-id reliability, and quota per page → quota budget table. Findings logged; design adjusted before step 1.
+0. **Spike — done** ([findings](../spikes/2026-12-17-spike-findings.md)). Was: **(1–2 days, throwaway):** one synthetic PDF and one EkaCare image end to end through OCR → Gemini read A (word ids on a dense page) → grounding. Measure OCR quality (PaddleOCR vs RapidOCR), word-id reliability, and quota per page → quota budget table. Findings logged; design adjusted before step 1.
 1. Dataset fetch + manifest + PII-check field; generator + signed QR; job runner with fencing; upload intake; users.
 2. Pages/words → read A → grounding + bounded retry → review UI → timeline; **stub patient picker; minimal doctor brief**; audit chain from the first state change.
 3. Read B, normalisation, validators, routing, trace view.
@@ -197,4 +200,4 @@ Duplicates, dates (collection date, DD/MM), lab-printed ranges, safety copy: as 
 - **At volume:** queue service; per-lab layout libraries; reviewer assignment; cost per verified fact.
 
 ## 12. Builder's call
-Exact Gemini model id; schema details; UI styling; prompt wording; thresholds (tuned on dev only); the 15–20 analytes and ~8 fictional layouts; k for layout trust (default 3).
+Schema details; UI styling; prompt wording; thresholds (tuned on dev only); the 15–20 analytes and ~8 fictional layouts; k for layout trust (default 3).

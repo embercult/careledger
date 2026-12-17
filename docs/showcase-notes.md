@@ -15,7 +15,7 @@ Working notes for the README and the 5–10 minute video. Update as the build go
 4. Competitor scan: Eka Care (closest), DRiefcase, Kept, MedNode, ABHA PHR apps, lab apps. Gap = trustworthy, verified, auditable record for a caregiver.
 5. Tech research: OCR vs vision-LLM grounding, LOINC licensing, dedupe, eval methods, WhatsApp Cloud API, orchestration options, DPDP Act, free AI tiers.
 
-## Video plan (current — design rev 6)
+## Video plan (current — design rev 7)
 - **0:00 Hook:** *[your real moment]*. Then, within 30 s: "I'm not using my parents' reports here — the only AI I use is a free tier whose provider may read what I send. The system enforces that." (governance as a choice, not an excuse)
 - **Why it's hard:** many sources and formats; one test, five names; units differ; same report arrives twice or as two photos; two parents with similar names.
 - **Core promise:** every number shown to a doctor traces to a highlighted spot on the original report and a human approval.
@@ -23,7 +23,7 @@ Working notes for the README and the 5–10 minute video. Update as the build go
 - **Bounded agency:** model proposes + one self-correction retry; code decides trustworthiness; human decides truth.
 - **Failure demos (3):** misaligned value caught (and the retry log); duplicate suppressed; worker killed -> resumes (and a zombie worker's write rejected).
 - **Eval headline:** critical-error rate among shown facts per slice (synthetic seen / synthetic held-out / real Indian reports) with confidence intervals, next to the review rate and auto-accept share (real images: 0%, by design).
-- **Tradeoffs:** OCR word ids vs model coordinates (004); parser as second read (007); hand-built job runner vs DBOS/procrastinate (015); typed API contract generated from OpenAPI across Python/TypeScript (034); AGPL avoided (034); per-document audit key and crypto-erasure (025); what goes to the free tier and why (026); photos never auto-accept (017).
+- **Tradeoffs:** cheaper model chosen by measurement, not taste (039); OCR word ids vs model coordinates (004); parser as second read (007); hand-built job runner vs DBOS/procrastinate (015); typed API contract generated from OpenAPI across Python/TypeScript (034); AGPL avoided (034); per-document audit key and crypto-erasure (025); what goes to the free tier and why (026); photos never auto-accept (017).
 - **Reviews:** two independent AI reviews changed the design; 30 s on what they caught.
 - **What's broken:** no private data yet; synthetic PDFs are cleaner than real ones; only 3 held-out layouts and <=50 real labelled images, single labeller; reviewer error not measured; tamper-evident, not tamper-proof (anchor on same disk); approved-source guard is an accident guard.
 - **Say it:** the design was AI-assisted and AI-reviewed; every line is mine to defend.
@@ -40,6 +40,16 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [ ] Any decision reversed, with the reason (append to the decision log)
 - [ ] Time spent per phase
 
+### Captured in the step 0 spike ([findings](spikes/2026-12-17-spike-findings.md))
+- [x] Overlay of OCR/PDF word boxes on the synthetic page ([crop](spikes/img/synth_basic_overlay_crop.png)) — proof the pixel mapping is right.
+- [x] **Best story — "the model was right, my check was wrong":** on a tilted phone photo every value Gemini cited was correct, but 6/14 rows failed the same-row check (unit column ~70 px higher across the page). Tilt correction with a ±2° cap → 12/14, and next-row values still fail. Show the before/after table and the test that pins both directions (decision 038).
+- [x] **The 8-hour hang:** a Gemini call with no timeout froze the run overnight; now 180 s + retry, test first (040). Good "failure modes" beat.
+- [x] **Quota made a design decision:** 3.8 Flash ≈ 12 days per full eval on the free tier; Flash-Lite ≈ 0.5 day and cited the *same word ids* on the real photo → Lite for the pipeline, Flash on a 20-page comparison (039).
+- [x] OCR bake-off: RapidOCR 8–24 s vs PaddleOCR 350–678 s per image at similar confidence (036).
+- [x] Watermark text leaking into values ("Y0.21") → filtered rotated characters by text matrix.
+- [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
+
 ## Open items
 - Your personal story for the opening (the moment it hurt).
-- Accept the EkaCare dataset click-through on Hugging Face (your account) before the spike.
+- ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
+- Confirm the free-tier limits for gemini-3.8-flash and gemini-3.5-flash-lite at https://aistudio.google.com/rate-limit (the quota table uses third-party figures).
