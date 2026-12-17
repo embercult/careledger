@@ -1,0 +1,125 @@
+"""The steps queue, in raw SQL (design §5.1).
+
+A worker claims one ready step with FOR UPDATE SKIP LOCKED and gets a fresh lease_token. Every write that
+finishes or reschedules the step is fenced on that token, so a worker whose lease expired (a "zombie")
+cannot overwrite the result of the worker that took the step over.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection, Engine
+
+BACKOFF = (timedelta(seconds=10), timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10))
+
+
+@dataclass(frozen=True)
+class Claim:
+    step_id: int
+    document_id: uuid.UUID
+    step: str
+    attempt: int
+    lease_token: uuid.UUID
+
+
+def _now(now: datetime | None) -> datetime:
+    return now or datetime.now(timezone.utc)
+
+
+def backoff_for(attempt: int) -> timedelta:
+    return BACKOFF[min(attempt, len(BACKOFF)) - 1]
+
+
+def enqueue(conn: Connection, document_id: uuid.UUID, step: str, *, run_after: datetime | None = None,
+            max_attempts: int = 5) -> int:
+    """Queue a step once per (document, step); returns its id whether new or existing."""
+    conn.execute(text("""
+        INSERT INTO steps (document_id, step, run_after, max_attempts)
+        VALUES (:doc, :step, COALESCE(:run_after, now()), :max_attempts)
+        ON CONFLICT (document_id, step) DO NOTHING"""),
+                 {"doc": document_id, "step": step, "run_after": run_after, "max_attempts": max_attempts})
+    return conn.execute(text("SELECT id FROM steps WHERE document_id = :doc AND step = :step"),
+                        {"doc": document_id, "step": step}).scalar_one()
+
+
+def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime | None = None) -> Claim | None:
+    now = _now(now)
+    token = uuid.uuid4()
+    with engine.begin() as c:
+        row = c.execute(text("""
+            SELECT id, status FROM steps
+            WHERE (status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now)
+            ORDER BY run_after, id
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1"""), {"now": now}).first()
+        if row is None:
+            return None
+        if row.status == "running":  # the previous holder's lease ran out
+            c.execute(text("""
+                UPDATE step_attempts SET outcome = 'lease_lost', ended_at = :now
+                WHERE step_id = :id AND ended_at IS NULL"""), {"id": row.id, "now": now})
+        step = c.execute(text("""
+            UPDATE steps SET status = 'running', attempts = attempts + 1, lease_token = :token,
+                             lease_until = :until
+            WHERE id = :id
+            RETURNING id, document_id, step, attempts"""),
+                         {"id": row.id, "token": token, "until": now + timedelta(seconds=lease_seconds)}).one()
+        c.execute(text("""
+            INSERT INTO step_attempts (step_id, attempt, started_at, worker)
+            VALUES (:id, :attempt, :now, :worker)"""),
+                  {"id": step.id, "attempt": step.attempts, "now": now, "worker": worker})
+    return Claim(step.id, step.document_id, step.step, step.attempts, token)
+
+
+def _close_attempt(c: Connection, claim_: Claim, outcome: str, error: str | None, now: datetime) -> None:
+    c.execute(text("""
+        UPDATE step_attempts SET outcome = :outcome, error = :error, ended_at = :now
+        WHERE step_id = :id AND attempt = :attempt AND ended_at IS NULL"""),
+              {"outcome": outcome, "error": error, "now": now, "id": claim_.step_id, "attempt": claim_.attempt})
+
+
+def complete(engine: Engine, claim_: Claim, output_ref: str | None = None, *, now: datetime | None = None) -> bool:
+    now = _now(now)
+    with engine.begin() as c:
+        done = c.execute(text("""
+            UPDATE steps SET status = 'done', output_ref = :out, lease_token = NULL, lease_until = NULL,
+                             last_error = NULL
+            WHERE id = :id AND lease_token = :token AND status = 'running'
+            RETURNING id"""), {"out": output_ref, "id": claim_.step_id, "token": claim_.lease_token}).first()
+        if done is None:
+            return False
+        _close_attempt(c, claim_, "ok", None, now)
+    return True
+
+
+def fail(engine: Engine, claim_: Claim, error: str, *, now: datetime | None = None) -> bool:
+    """Reschedule with backoff, or dead-letter once attempts reach max_attempts. Fenced."""
+    now = _now(now)
+    with engine.begin() as c:
+        row = c.execute(text("""
+            UPDATE steps SET
+                status = CASE WHEN attempts >= max_attempts THEN 'dead'::step_status ELSE 'queued'::step_status END,
+                run_after = :retry_at, last_error = :error, lease_token = NULL, lease_until = NULL
+            WHERE id = :id AND lease_token = :token AND status = 'running'
+            RETURNING status"""),
+                        {"retry_at": now + backoff_for(claim_.attempt), "error": error, "id": claim_.step_id,
+                         "token": claim_.lease_token}).first()
+        if row is None:
+            return False
+        _close_attempt(c, claim_, "error", error, now)
+    return True
+
+
+def extend(engine: Engine, claim_: Claim, lease_seconds: int = 60, *, now: datetime | None = None) -> bool:
+    """Heartbeat: push the lease out. Fenced, so a zombie cannot revive its lease."""
+    now = _now(now)
+    with engine.begin() as c:
+        row = c.execute(text("""
+            UPDATE steps SET lease_until = :until
+            WHERE id = :id AND lease_token = :token AND status = 'running'
+            RETURNING id"""), {"until": now + timedelta(seconds=lease_seconds), "id": claim_.step_id,
+                               "token": claim_.lease_token}).first()
+    return row is not None

@@ -1,0 +1,118 @@
+import threading
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from careledger import schema
+from careledger.runner.queue import claim, complete, enqueue, extend, fail
+from tests.runner.helpers import make_document
+
+T0 = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+
+
+def _step(db, step_id):
+    with db.connect() as c:
+        return c.execute(select(schema.steps).where(schema.steps.c.id == step_id)).one()
+
+
+def _attempts(db, step_id):
+    with db.connect() as c:
+        return c.execute(select(schema.step_attempts).where(schema.step_attempts.c.step_id == step_id)
+                         .order_by(schema.step_attempts.c.attempt)).all()
+
+
+def _enqueue(db, step="noop", **kw):
+    doc = make_document(db)
+    with db.begin() as c:
+        return enqueue(c, doc, step, **kw)
+
+
+def test_enqueue_is_idempotent(db):
+    doc = make_document(db)
+    with db.begin() as c:
+        a = enqueue(c, doc, "pages")
+        b = enqueue(c, doc, "pages")
+    assert a == b
+    with db.connect() as c:
+        assert c.execute(select(schema.steps)).all().__len__() == 1
+
+
+def test_claim_takes_oldest_ready_and_skips_future(db):
+    _enqueue(db, run_after=T0 + timedelta(hours=1))
+    ready = _enqueue(db, run_after=T0 - timedelta(seconds=1))
+    got = claim(db, "w1", now=T0)
+    assert got is not None and got.step_id == ready and got.attempt == 1
+    assert claim(db, "w1", now=T0) is None
+
+
+def test_two_claimers_get_different_steps(db):
+    _enqueue(db, run_after=T0)
+    _enqueue(db, run_after=T0)
+    barrier, got = threading.Barrier(2), []
+
+    def worker(name):
+        barrier.wait()
+        got.append(claim(db, name, now=T0))
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in ("a", "b")]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert None not in got and got[0].step_id != got[1].step_id
+
+
+def test_complete_marks_done_and_records_attempt(db):
+    sid = _enqueue(db, run_after=T0)
+    c = claim(db, "w1", now=T0)
+    assert complete(db, c, output_ref="out/1") is True
+    row = _step(db, sid)
+    assert row.status == "done" and row.output_ref == "out/1" and row.lease_token is None
+    (a,) = _attempts(db, sid)
+    assert a.outcome == "ok" and a.ended_at is not None and a.worker == "w1"
+
+
+def test_expired_lease_is_reclaimed(db):
+    sid = _enqueue(db, run_after=T0)
+    claim(db, "A", lease_seconds=60, now=T0)
+    assert claim(db, "B", now=T0 + timedelta(seconds=59)) is None
+    b = claim(db, "B", now=T0 + timedelta(seconds=61))
+    assert b.step_id == sid and b.attempt == 2
+    first, second = _attempts(db, sid)
+    assert first.outcome == "lease_lost" and second.worker == "B" and second.outcome is None
+
+
+def test_zombie_completion_is_fenced_out(db):
+    sid = _enqueue(db, run_after=T0)
+    a = claim(db, "A", lease_seconds=60, now=T0)
+    b = claim(db, "B", now=T0 + timedelta(seconds=61))
+    assert complete(db, a) is False
+    row = _step(db, sid)
+    assert row.status == "running" and row.lease_token == b.lease_token
+    assert fail(db, a, "late") is False and extend(db, a) is False
+    assert complete(db, b) is True
+    assert _step(db, sid).status == "done"
+
+
+def test_fail_schedules_backoff_then_dead_letters(db):
+    sid = _enqueue(db, run_after=T0, max_attempts=3)
+    c = claim(db, "w", now=T0)
+    assert fail(db, c, "e1", now=T0) is True
+    row = _step(db, sid)
+    assert row.status == "queued" and row.run_after == T0 + timedelta(seconds=10)
+    c = claim(db, "w", now=T0 + timedelta(seconds=10))
+    fail(db, c, "e2", now=T0 + timedelta(seconds=10))
+    assert _step(db, sid).run_after == T0 + timedelta(seconds=40)
+    c = claim(db, "w", now=T0 + timedelta(seconds=40))
+    fail(db, c, "e3 final", now=T0 + timedelta(seconds=40))
+    row = _step(db, sid)
+    assert row.status == "dead" and row.last_error == "e3 final"
+    assert [a.outcome for a in _attempts(db, sid)] == ["error"] * 3
+    assert claim(db, "w", now=T0 + timedelta(days=1)) is None
+
+
+def test_extend_is_fenced(db):
+    sid = _enqueue(db, run_after=T0)
+    a = claim(db, "A", lease_seconds=60, now=T0)
+    claim(db, "B", lease_seconds=60, now=T0 + timedelta(seconds=61))
+    before = _step(db, sid).lease_until
+    assert extend(db, a, 600) is False
+    assert _step(db, sid).lease_until == before
