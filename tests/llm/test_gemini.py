@@ -117,3 +117,15 @@ def test_retry_prompt_lists_reasons():
     assert "[w0] Haemoglobin" in first and "DATA" in first and "previous answer" not in first
     retry = build_prompt(words, [{"row": 0, "label": "Haemoglobin", "reasons": ["value_mismatch"], "cited": "w17 'gm/md'"}])
     assert "previous answer" in retry and "value_mismatch" in retry and "w17 'gm/md'" in retry
+
+
+def test_unapproved_source_never_reads_the_cache(db):
+    doc = make_document(db)
+    sdk = FakeSdk(response(GOOD))
+    client = _client(db, sdk)
+    _call(client, doc)  # cached while approved
+    with db.begin() as c:
+        c.execute(text("UPDATE documents SET source_ok = false WHERE id = :id"), {"id": doc})
+    with pytest.raises(SourceNotApproved):
+        _call(client, doc)
+    assert sdk.calls == 1

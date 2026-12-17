@@ -21,7 +21,11 @@ from careledger.words import Word
 LABEL_SIMILARITY = 0.8
 ROW_OVERLAP = 0.5
 _NUMBER = re.compile(r"^([<>]=?)?\s*(-?[0-9][0-9,]*(?:\.[0-9]+)?)")  # ASCII digits only
-_MORE_NUMBER = re.compile(r"^\s*[-\u2013\u2212/.]?\s*[0-9]")  # a range, date or version continues the token
+# What may follow a number for it to still be a plain value: nothing, a unit, a flag. Another number joined by
+# punctuation (4.5-11.0, 12/08, 12:30, 1:80, 4.5±0.2, 4.5x10^3, 1.2e5, 4.5 to 11.0) or a trailing '+' (3+, a
+# dipstick grade) means the token is something else.
+_MORE_NUMBER = re.compile(r"^(?:\s*[-\u2010-\u2015\u2212/.:~±x×*^eE]\s*[0-9]|\s*to\s+[0-9]|\s*\+)", re.IGNORECASE)
+_RANGE_JOINERS = {"-", "\u2013", "\u2014", "\u2212", "~", "to", "±"}
 
 
 def _clean(s: str) -> str:
@@ -137,6 +141,57 @@ def _overlap_along(anchor: Word, w: Word, angle_deg: float) -> float:
     return max(0.0, overlap) / smaller if smaller > 0 else 0.0
 
 
+def _label_ok(cited: str, claimed: str) -> bool:
+    """Similar enough, or the cited words cover most of the model's label (its first line; models append
+    'Method: ...' lines). A generic word like 'Count' must not stand for 'WBC Count'."""
+    if SequenceMatcher(None, cited.casefold(), claimed.casefold()).ratio() >= LABEL_SIMILARITY:
+        return True
+    first_line = claimed.splitlines()[0] if claimed.strip() else ""
+    cited_tokens = set(re.findall(r"\w+", cited.casefold()))
+    claimed_tokens = re.findall(r"\w+", first_line.casefold())
+    if not claimed_tokens or not cited_tokens:
+        return False
+    covered = sum(1 for t in claimed_tokens if t in cited_tokens) / len(claimed_tokens)
+    return covered >= 0.8 and SequenceMatcher(None, cited.casefold(), first_line.casefold()).ratio() >= LABEL_SIMILARITY
+
+
+def _continues_as_range(last: Word, words: dict[str, Word]) -> bool:
+    """OCR often splits '4.5 - 11.0' into words; the low end alone is not the value."""
+    h = last.y1 - last.y0
+    after = [w for w in words.values()
+             if w.x0 >= last.x1 - 1 and w.x0 - last.x1 <= 1.2 * h and abs(w.cy - last.cy) <= h / 2 and w is not last]
+    if not after:
+        return False
+    nxt = min(after, key=lambda w: w.x0)
+    t = nxt.text.strip().casefold()
+    return t in _RANGE_JOINERS or bool(re.match(r"^[-\u2013\u2014\u2212~±][0-9]", t))
+
+
+def row_pitch(ref: Word, words: dict[str, Word]) -> float:
+    """Typical vertical distance between entries in `ref`'s column, from OCR words only (never from the model's
+    citations). Called with the cited value: what a value can be confused with is another row's value, and
+    label columns can hold extra lines (e.g. 'Method: ...' under each test name)."""
+    h = ref.y1 - ref.y0
+    column = sorted(w.cy for w in words.values() if abs(w.cx - ref.cx) <= max(60.0, 1.5 * h))
+    gaps = [b - a for a, b in zip(column, column[1:]) if b - a > 0.5 * h]
+    if not gaps:
+        return 2 * h
+    near = sorted(gaps)[: max(1, len(gaps) // 2 + 1)]  # rows, not section gaps: the smaller half
+    return median(near)
+
+
+def _bound_by_pitch(angle_deg: float, anchor: Word, cited: list[Word], words: dict[str, Word]) -> float:
+    """A slope may move a cited word by less than half a row. Beyond that, 'tilted page' and 'value from the
+    next row' look the same, so the row has to go to a person (decision 048, after the step 2a review)."""
+    if not cited:
+        return angle_deg
+    dx = max(abs(w.cx - anchor.cx) for w in cited)
+    if dx < 1:
+        return angle_deg
+    limit = math.degrees(math.atan(0.5 * row_pitch(cited[0], words) / dx))
+    return max(-limit, min(limit, angle_deg))
+
+
 def check_row(row: dict, words: dict[str, Word], *, image_page: bool, slope: float | None = None) -> RowCheck:
     """`slope` (degrees) comes from row_slopes() for photo pages; without it, the OCR line angle is used."""
     reasons: list[str] = []
@@ -150,9 +205,9 @@ def check_row(row: dict, words: dict[str, Word], *, image_page: bool, slope: flo
                         _text(unit) if unit else None, reasons)
 
     label_text, label_raw = _text(label), (row.get("label_raw") or "")
-    label_ok = (SequenceMatcher(None, label_text.casefold(), label_raw.casefold()).ratio() >= LABEL_SIMILARITY
-                or (len(label_text) >= 3 and label_text.casefold() in label_raw.casefold()))
+    label_ok = _label_ok(label_text, label_raw)
     value_ok = normalise_token(_text(value)) == normalise_token(row.get("value_raw") or "")
+    value_is_range = value_ok and _continues_as_range(value[-1], words)
 
     unit_raw = (row.get("unit_raw") or "").strip()
     if unit:
@@ -163,13 +218,25 @@ def check_row(row: dict, words: dict[str, Word], *, image_page: bool, slope: flo
         unit_ok = not unit_raw or (unit_text or "").casefold() == unit_raw.casefold()
 
     anchor = label[0]
-    angle = (slope if slope is not None else line_angle(anchor, words)) if image_page else 0.0
+    angle = 0.0
+    if image_page:
+        angle = slope if slope is not None else line_angle(anchor, words)
+        angle = _bound_by_pitch(angle, anchor, [*value, *unit], words)
     same_row = all(_overlap_along(anchor, w, angle) >= ROW_OVERLAP for w in [*value, *unit])
+    if image_page and same_row:
+        # On photos the slope is estimated, so also demand a clear margin: after the tilt correction each cited
+        # word's centre must lie within a quarter of a row of the label's line (pitch from OCR words only).
+        margin = 0.25 * row_pitch(value[0], words)
+        t = math.tan(math.radians(angle))
+        same_row = all(abs((w.cy - t * (w.cx - anchor.cx)) - anchor.cy) <= margin for w in [*value, *unit])
 
     if not label_ok:
         reasons.append("label_mismatch")
     if not value_ok:
         reasons.append("value_mismatch")
+    if value_is_range:
+        reasons.append("value_is_range")
+        value_ok = False
     if not unit_ok:
         reasons.append("unit_mismatch")
     if not same_row:

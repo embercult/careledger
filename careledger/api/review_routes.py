@@ -23,6 +23,10 @@ class RejectBody(BaseModel):
     reason: str
 
 
+class DismissBody(BaseModel):
+    reason: str
+
+
 class PatientBody(BaseModel):
     patient_id: int
 
@@ -58,6 +62,10 @@ def make_router(engine, settings, current_user) -> APIRouter:
     @router.post("/facts/{fact_id}/reject")
     def reject(fact_id: uuid.UUID, body: RejectBody, user: dict = Depends(current_user)):
         return _call(review.reject, engine, fact_id, user["id"], version=body.version, reason=body.reason, anchor=anchor)
+
+    @router.post("/review/{item_id}/dismiss")
+    def dismiss(item_id: int, body: DismissBody, user: dict = Depends(current_user)):
+        return _call(review.dismiss, engine, item_id, user["id"], reason=body.reason, anchor=anchor)
 
     @router.get("/pages/{page_id}/image")
     def page_image(page_id: int):

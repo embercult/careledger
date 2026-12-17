@@ -14,7 +14,7 @@ OUTCOME = Enum("ok", "error", "lease_lost", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
 FACT_STATUS = Enum("extracted", "auto_accepted", "needs_review", "verified", "rejected", "superseded",
                    "suppressed_duplicate", name="fact_status")
-REVIEW_KIND = Enum("fact", "patient", name="review_kind")
+REVIEW_KIND = Enum("fact", "patient", "page", name="review_kind")
 
 users = Table(
     "users", metadata,
@@ -162,6 +162,7 @@ review_items = Table(
     Column("kind", REVIEW_KIND, nullable=False),
     Column("fact_id", UUID(as_uuid=True), ForeignKey("facts.id")),
     Column("report_id", UUID(as_uuid=True), ForeignKey("reports.id")),
+    Column("page_id", BigInteger, ForeignKey("pages.id")),
     Column("reason", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("resolved_by", Integer, ForeignKey("users.id")),

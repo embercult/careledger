@@ -14,7 +14,9 @@ def test_glued_unit_and_flag_still_match(raw, expected):
 
 
 @pytest.mark.parametrize("cited, claimed", [("4.5-11.0", "4.5"), ("4.5 - 11.0", "4.5"), ("12/08/2026", "12"),
-                                            ("12.5.3", "12.5"), ("4.5–11.0", "4.5")])
+                                            ("12.5.3", "12.5"), ("4.5–11.0", "4.5"), ("12:30", "12"), ("1:80", "1"),
+                                            ("4.5—11.0", "4.5"), ("4.5~11.0", "4.5"), ("4.5±0.2", "4.5"),
+                                            ("4.5 to 11.0", "4.5"), ("4.5x10^3", "4.5"), ("1.2e5", "1.2"), ("3+", "3")])
 def test_value_never_matches_a_range_or_date(cited, claimed):
     assert normalise_token(cited) != normalise_token(claimed)
 
@@ -94,12 +96,15 @@ def test_a_wrong_row_cannot_justify_itself():
 
 
 def test_single_row_page():
+    """OCR boxes report ~0 deg for real ~1 deg tilts, and one row has no neighbours: a correct but tilted row
+    cannot be shown to be on its line, so it goes to review (safe); a next-line citation never grounds."""
     words = _line("w", 1300, -1.4, [(200, "HbA1c"), (1400, "6.1"), (2750, "%")])
     words.update(_line("n", 1450, -1.4, [(200, "Glucose"), (1400, "98"), (2750, "mg/dL")]))
-    ok = _row("HbA1c", "6.1", "%", lid=("w0",), vid=("w1",), uid=("w2",))
-    assert check_row(ok, words, image_page=True).grounded
+    words = {k: Word(w.id, w.text, w.x0, w.y0, w.x1, w.y1, angle=0.0) for k, w in words.items()}
     bad = _row("HbA1c", "98", "%", lid=("w0",), vid=("n1",), uid=("w2",))
     assert not check_row(bad, words, image_page=True).grounded
+    level = _line("z", 1300, 0.0, [(200, "HbA1c"), (1400, "6.1"), (2750, "%")])
+    assert check_row(_row("HbA1c", "6.1", "%", lid=("z0",), vid=("z1",), uid=("z2",)), level, image_page=True).grounded
 
 
 def test_dense_text_layer_rows_27px_apart():
@@ -132,3 +137,52 @@ def test_reasons_codes():
     assert check_row(_row("Urea", "32", lid=("w0",), vid=("nope",)), words, image_page=False).reasons == ["missing_id"]
     assert "value_mismatch" in check_row(_row("Urea", "33", lid=("w0",), vid=("w1",)), words, image_page=False).reasons
     assert "label_mismatch" in check_row(_row("Creatinine", "32", lid=("w0",), vid=("w1",)), words, image_page=False).reasons
+
+
+def _table(n, pitch, h, xs, tilt):
+    t = math.tan(math.radians(tilt))
+    words, rows = {}, []
+    for r in range(n):
+        for i, (x, txt) in enumerate(zip(xs, (f"Test{r}", f"{r}.1", "mg/dL"))):
+            y = 300 + r * pitch + t * (x - xs[0])
+            words[f"r{r}w{i}"] = Word(f"r{r}w{i}", txt, x, y, x + 10 * len(txt), y + h)
+        rows.append(_row(f"Test{r}", f"{r}.1", "mg/dL", lid=(f"r{r}w0",), vid=(f"r{r}w1",), uid=(f"r{r}w2",)))
+    return words, rows
+
+
+def _shift_all(rows):
+    return [dict(r, value_raw=rows[i + 1]["value_raw"], value_ids=rows[i + 1]["value_ids"],
+                 unit_ids=rows[i + 1]["unit_ids"]) for i, r in enumerate(rows[:-1])]
+
+
+@pytest.mark.parametrize("n, pitch, h, xs, tilt", [
+    (45, 27, 20, (200, 900, 1200), 0.0), (45, 27, 20, (200, 900, 1200), -1.2),
+    (25, 50, 30, (200, 900, 1300), -1.2), (14, 150, 80, (300, 1450, 2750), -1.2),
+    (14, 150, 80, (300, 1100, 1900), -1.2)])
+def test_every_row_shifted_by_one_never_grounds(n, pitch, h, xs, tilt):
+    """The classic table-reading failure: every value taken from the next row. Neighbours then agree on a bent
+    slope, so the slope may only move a cited word by less than half a row (pitch measured from OCR words)."""
+    words, rows = _table(n, pitch, h, xs, tilt)
+    shifted = _shift_all(rows)
+    checks = _check_all(shifted, words)
+    assert sum(c.grounded for c in checks) == 0
+
+
+def test_correct_tilted_table_with_room_still_grounds():
+    words, rows = _table(14, 150, 80, (300, 1450, 2750), -1.2)
+    assert all(c.grounded for c in _check_all(rows, words))
+
+
+def test_ocr_split_range_low_end_not_grounded():
+    words = {"l": Word("l", "WBC", 200, 500, 300, 540), "a": Word("a", "4.5", 1500, 500, 1560, 540),
+             "b": Word("b", "-", 1570, 500, 1580, 540), "c": Word("c", "11.0", 1590, 500, 1660, 540)}
+    c = check_row(_row("WBC", "4.5", lid=("l",), vid=("a",)), words, image_page=False)
+    assert not c.grounded and "value_is_range" in c.reasons
+    words["b"] = Word("b", "to", 1570, 500, 1590, 540)
+    assert not check_row(_row("WBC", "4.5", lid=("l",), vid=("a",)), words, image_page=False).grounded
+
+
+def test_generic_label_word_does_not_ground():
+    w = {"l": Word("l", "Count", 200, 500, 300, 540), "v": Word("v", "4.50", 900, 500, 960, 540)}
+    c = check_row(_row("WBC Count", "4.50", lid=("l",), vid=("v",)), w, image_page=False)
+    assert not c.grounded and "label_mismatch" in c.reasons

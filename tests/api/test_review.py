@@ -161,3 +161,27 @@ def test_audit_chain_verifies_after_review_actions(logged_in, db, settings):
         actors = {r[0] for r in c.execute(text("SELECT actor FROM audit_events"))}
     assert actions == ["fact.verified", "fact.corrected", "fact.rejected", "report.patient_assigned"]
     assert actors == {"user:Viplav"}
+
+
+def test_http_concurrent_verify_one_409(settings, db):
+    from fastapi.testclient import TestClient
+
+    from careledger.api.app import create_app
+
+    _, _, _, facts = seed_report(db, settings, n=1)
+    clients = [TestClient(create_app(settings, manifest={})) for _ in range(2)]
+    for c in clients:
+        c.__enter__()
+        assert c.post("/api/login", json={"name": "Viplav", "password": "pw-test"}).status_code == 200
+    barrier, codes = threading.Barrier(2), []
+
+    def go(c):
+        barrier.wait()
+        codes.append(c.post(f"/api/facts/{facts[0]}/verify", json={"version": 1}).status_code)
+
+    threads = [threading.Thread(target=go, args=(c,)) for c in clients]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    for c in clients:
+        c.__exit__(None, None, None)
+    assert sorted(codes) == [200, 409]

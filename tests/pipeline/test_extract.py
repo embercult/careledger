@@ -164,3 +164,95 @@ def test_report_dates_parse_indian_formats():
     assert parse_report_date("03 Nov 2020 12:34") == date(2020, 11, 3)
     assert parse_report_date("22-12-2023") == date(2023, 12, 22)
     assert parse_report_date("") is None and parse_report_date("soon") is None
+
+
+def _extract_with(db, settings, sdk):
+    from careledger.runner.worker import run_once
+
+    handlers = {"extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=_factory(sdk))}
+    run_once(db, "w", handlers=handlers)
+
+
+def test_unreadable_page_becomes_a_page_item_that_can_be_dismissed(db, settings, report18, logged_in_client):
+    from tests.llm.fakes import response as resp
+
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    sdk = FakeSdk(resp('{"rows": [', finish="MAX_TOKENS"), resp('{"rows": [', finish="MAX_TOKENS"),
+                  response(answer_from_truth(db, doc, truth, 2)))
+    _extract_with(db, settings, sdk)
+    (item,) = _q(db, "SELECT id, kind, reason, page_id FROM review_items WHERE kind = 'page'")
+    assert item.reason == "page_unreadable_by_model" and item.page_id is not None
+    for f in _facts(db):  # clear the fact items
+        logged_in_client.post(f"/api/facts/{f.id}/verify", json={"version": f.version})
+    nxt = logged_in_client.get("/api/review/next").json()
+    assert nxt["kind"] == "page" and nxt["item_id"] == item.id
+    r = logged_in_client.post(f"/api/review/{item.id}/dismiss", json={"reason": "page_not_a_lab_table"})
+    assert r.status_code == 200
+    assert logged_in_client.get("/api/review/next").json()["kind"] == "patient"
+    assert len(_q(db, "SELECT 1 FROM audit_events WHERE action = 'review.dismissed'")) == 1
+
+
+def test_retry_that_drops_rows_is_not_used(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    first = answer_from_truth(db, doc, truth, 1, wrong_value_for=0)
+    retry = dict(first, rows=first["rows"][1:])  # the model "fixes" row 0 by dropping it
+    sdk = FakeSdk(response(first), response(retry), response(answer_from_truth(db, doc, truth, 2)))
+    _extract_with(db, settings, sdk)
+    facts = _facts(db)
+    assert len(facts) == 18 and facts[0].gates["grounded"]["result"] == "fail"
+    assert facts[0].read_a["retry_rows"] == 11 and facts[0].read_a["first_rows"] == 12
+
+
+def test_no_rows_at_all_raises_a_page_item(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    empty = {"doc_type": "lab_report", "rows": []}
+    sdk = FakeSdk(response(empty), response(empty), response(answer_from_truth(db, doc, truth, 2)))
+    _extract_with(db, settings, sdk)
+    assert [r.reason for r in _q(db, "SELECT reason FROM review_items WHERE kind = 'page'")] == ["no_rows_found"]
+
+
+def test_quota_on_the_retry_call_defers_and_keeps_nothing(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1, wrong_value_for=0)), quota_error(per_day=False))
+    _extract_with(db, settings, sdk)
+    (row,) = _q(db, "SELECT status, attempts, deferrals FROM steps WHERE step = 'extract'")
+    assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1 and _facts(db) == []
+
+
+def test_per_day_quota_waits_until_tomorrow(db, settings, report18):
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+    _extract_with(db, settings, FakeSdk(quota_error(per_day=True, retry_delay=None)))
+    (row,) = _q(db, "SELECT status, run_after FROM steps WHERE step = 'extract'")
+    assert row.status == "queued" and row.run_after > datetime.now(timezone.utc) + timedelta(minutes=30)
+
+
+def test_deferrals_are_capped(db, settings, report18):
+    from careledger.pipeline.extract import MAX_DEFERRALS
+
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET deferrals = :n WHERE step = 'extract'"), {"n": MAX_DEFERRALS})
+    _extract_with(db, settings, FakeSdk(quota_error(per_day=False)))
+    (row,) = _q(db, "SELECT status, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "dead" and "quota" in row.last_error
+
+
+def test_ocr_pages_use_photo_rules(db, settings, report18, monkeypatch):
+    import careledger.pipeline.extract as ex
+
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    with db.begin() as c:
+        c.execute(text("UPDATE pages SET word_source = 'ocr' WHERE document_id = :d AND page_no = 1"), {"d": doc})
+    seen = []
+    real = ex._check
+    monkeypatch.setattr(ex, "_check", lambda rows, words, image_page: seen.append(image_page) or real(rows, words, image_page))
+    sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
+    _extract_with(db, settings, sdk)
+    assert seen[0] is True and seen[-1] is False

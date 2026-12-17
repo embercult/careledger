@@ -70,12 +70,15 @@ def next_item(engine: Engine) -> dict | None:
         item = c.execute(
             select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.fact_id == f.c.id))
             .where(ri.c.resolved_at.is_(None))
-            .order_by((ri.c.kind == "patient").asc(), ri.c.report_id, f.c.page_id, f.c.row_index, ri.c.id)
+            .order_by((ri.c.kind == "patient").asc(), (ri.c.kind == "page").asc(), ri.c.report_id, f.c.page_id,
+                      f.c.row_index, ri.c.id)
             .limit(1)).first()
         if item is None:
             return None
         out = {"item_id": item.id, "kind": item.kind, "reason": item.reason,
                "report_id": str(item.report_id) if item.report_id else None}
+        if item.kind == "page" and item.page_id is not None:
+            out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image"}
         if item.fact_id is not None:
             out["fact"] = fact_view(c, item.fact_id)
         return out
@@ -189,3 +192,25 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
              "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.reviewer} for x in values]})
     return {"patient": {"id": patient.id, "display_name": patient.display_name}, "analytes": analytes,
             "note": "Only human-verified values are included."}
+
+
+DISMISS_REASONS = {"page_not_a_lab_table", "page_reviewed_manually", "duplicate_page", "unreadable_scan"}
+
+
+def dismiss(engine: Engine, item_id: int, user_id: int, *, reason: str, anchor: Path | None = None) -> dict:
+    """Close a page-level review item (a page the model could not read, or with no rows). Reason codes only:
+    free text in the immutable audit log could hold a value that erasure could not remove."""
+    if reason not in DISMISS_REASONS:
+        raise ValueError(f"reason must be one of {sorted(DISMISS_REASONS)}")
+    with engine.begin() as c:
+        item = c.execute(select(ri).where(ri.c.id == item_id).with_for_update()).first()
+        if item is None:
+            raise NotFound(str(item_id))
+        if item.kind != "page" or item.resolved_at is not None:
+            raise Conflict("only open page items can be dismissed")
+        c.execute(update(ri).where(ri.c.id == item_id).values(resolved_by=user_id, resolved_at=_now()))
+        doc = c.execute(select(r.c.document_id).where(r.c.id == item.report_id)).scalar()
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="review.dismissed", entity_ref=f"review_item:{item_id}",
+              document_id=doc, reason=reason)
+    _anchor(engine, anchor)
+    return {"item_id": item_id, "status": "dismissed"}

@@ -36,3 +36,18 @@ def claim_step(db, step: str):
     c = claim(db, "test")
     assert c is not None and c.step == step, c
     return c
+
+
+@pytest.fixture
+def logged_in_client(settings):
+    from fastapi.testclient import TestClient
+
+    from careledger.api.app import create_app
+    from careledger.users import seed_users
+
+    seed_users_engine = __import__("careledger.db", fromlist=["make_engine"]).make_engine(settings.database_url)
+    seed_users(seed_users_engine, "pw")
+    seed_users_engine.dispose()
+    with TestClient(create_app(settings, manifest={})) as c:
+        assert c.post("/api/login", json={"name": "Viplav", "password": "pw"}).status_code == 200
+        yield c

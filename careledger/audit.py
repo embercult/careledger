@@ -67,19 +67,57 @@ def append(conn: Connection, *, actor: str, action: str, entity_ref: str, docume
         after_hmac=a, reason=reason, prev_hash=prev, hash=h).returning(schema.audit_events.c.id)).scalar_one()
 
 
-def write_anchor(engine: Engine, path: Path) -> None:
-    """Record the current head (`<id> <hash>`) in a file. Call after commits; atomic replace."""
-    with engine.connect() as c:
-        head = c.execute(select(schema.audit_events.c.id, schema.audit_events.c.hash)
-                         .order_by(schema.audit_events.c.id.desc()).limit(1)).first()
-    if head is None:
-        return
+def write_anchor(engine: Engine, path: Path) -> bool:
+    """Record the current head (`<id> <hash>`) in a file, after commit. Never raises: the database commit is
+    the truth, and a failed anchor write (e.g. Windows locking the file while another thread replaces it) only
+    means the next write catches up. Returns whether this write landed."""
+    import logging
+    import time
+
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".anchor-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(f"{head.id} {head.hash}\n")
-    os.replace(tmp, path)
+    tmp = None
+    try:
+        with engine.connect() as c:
+            head = c.execute(select(schema.audit_events.c.id, schema.audit_events.c.hash)
+                             .order_by(schema.audit_events.c.id.desc()).limit(1)).first()
+        if head is None:
+            return True
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".anchor-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"{head.id} {head.hash}\n")
+        for _ in range(50):
+            try:
+                os.replace(tmp, path)
+                tmp = None
+                return True
+            except PermissionError:
+                time.sleep(0.01)
+        logging.getLogger("careledger.audit").warning("audit anchor not updated (file busy); next write catches up")
+        return False
+    except Exception:  # noqa: BLE001 - never fail a committed state change over the anchor
+        logging.getLogger("careledger.audit").exception("audit anchor write failed")
+        return False
+    finally:
+        if tmp is not None:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def _read_anchor(path: Path) -> tuple[int, str] | None:
+    import time
+
+    for _ in range(50):
+        try:
+            parts = path.read_text(encoding="utf-8").split()
+            return (int(parts[0]), parts[1]) if len(parts) == 2 and parts[0].isdigit() else None
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            time.sleep(0.01)
+    return None
 
 
 @dataclass(frozen=True)
@@ -109,8 +147,9 @@ def verify_chain(engine: Engine, anchor_path: Path | None = None) -> ChainReport
             prev = r.hash
     anchor_ok = None
     if anchor_path is not None and Path(anchor_path).exists():
-        anchored_id, anchored_hash = Path(anchor_path).read_text(encoding="utf-8").split()
-        anchor_ok = by_id.get(int(anchored_id)) == anchored_hash
+        anchored = _read_anchor(Path(anchor_path))
+        anchored_id, anchored_hash = anchored if anchored else ("?", "")
+        anchor_ok = anchored is not None and by_id.get(anchored[0]) == anchored_hash
         if not anchor_ok and bad is None:
             detail = f"anchor {anchored_id} does not match the stored chain (row changed or tail removed)"
     return ChainReport(bad is None, n, bad, anchor_ok, detail)

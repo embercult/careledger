@@ -106,3 +106,34 @@ def test_erased_key_makes_values_unrecoverable(db):
     rows = _rows(db)
     assert rows[0].after_hmac is not None and rows[1].after_hmac is None
     assert verify_chain(db).ok
+
+
+def test_anchor_writes_survive_concurrency(db, tmp_path):
+    """Windows refuses os.replace onto a file another thread is replacing or reading; that must never fail a
+    committed state change, and no temp files may be left behind."""
+    anchor = tmp_path / "audit_anchor"
+    _append(db, 2)
+    errors, barrier = [], threading.Barrier(6)
+
+    def writer():
+        barrier.wait()
+        for _ in range(40):
+            try:
+                write_anchor(db, anchor)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+    def reader():
+        barrier.wait()
+        for _ in range(40):
+            try:
+                verify_chain(db, anchor)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+    threads = [threading.Thread(target=writer) for _ in range(4)] + [threading.Thread(target=reader) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert errors == [], errors[:2]
+    assert not list(tmp_path.glob(".anchor-*"))
+    assert verify_chain(db, anchor).anchor_ok is True

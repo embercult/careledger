@@ -25,6 +25,7 @@ from careledger.runner.queue import Claim, dead_letter, defer
 from careledger.words import Word
 
 ClientFactory = Callable[[Engine], GeminiClient]
+MAX_DEFERRALS = 48  # ~2 days of per-day quota waits, or 48 minutes of per-minute ones; then give up visibly
 UNREADABLE = (Blocked, Truncated, BadJson)
 
 
@@ -87,11 +88,14 @@ def _read_page(client, claim, attempt_id, page, words: dict[str, Word], image_pn
     if first is not None:
         rows = first.get("rows") or []
         checks = _check(rows, words, image_page)
-        if all(c.grounded for c in checks):
+        if rows and all(c.grounded for c in checks):  # an empty answer deserves the retry too
             return {"answer": first, "checks": checks, "attempt": 1, "error": None}
-        retry_prompt = build_prompt(ordered, _reasons(rows, checks, words))
+        problems = _reasons(rows, checks, words) or [{"row": "all", "label": "", "reasons": ["no_rows_returned"]}]
+        retry_prompt = build_prompt(ordered, problems)
     else:
-        rows, checks, retry_prompt = [], [], build_prompt(ordered, None)
+        rows, checks = [], []
+        retry_prompt = build_prompt(ordered, [{"row": "all", "label": "", "reasons": [f"unusable_answer ({first_error})"]}])
+    # (The retry prompt always differs from the first, so it can never be answered from the first call's cache.)
     try:  # the one bounded retry (decision 030)
         second = client.generate_json(prompt=retry_prompt, **kw)
     except UNREADABLE as exc:
@@ -100,9 +104,11 @@ def _read_page(client, claim, attempt_id, page, words: dict[str, Word], image_pn
         return {"answer": None, "checks": [], "attempt": 2, "error": f"{type(exc).__name__}: {exc}; first: {first_error}"}
     rows2 = second.get("rows") or []
     checks2 = _check(rows2, words, image_page)
-    if first is None or sum(c.grounded for c in checks2) >= sum(c.grounded for c in checks):
-        return {"answer": second, "checks": checks2, "attempt": 2, "error": None}
-    return {"answer": first, "checks": checks, "attempt": 1, "error": None}
+    counts = {"first_rows": len(rows), "retry_rows": len(rows2)}
+    # Use the retry only if it lost no rows: told "row N has problems", a model may simply drop row N.
+    if first is None or (len(rows2) >= len(rows) and sum(c.grounded for c in checks2) >= sum(c.grounded for c in checks)):
+        return {"answer": second, "checks": checks2, "attempt": 2, "error": None, **counts}
+    return {"answer": first, "checks": checks, "attempt": 1, "error": None, **counts}
 
 
 def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_factory: ClientFactory) -> str | None:
@@ -124,6 +130,11 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
             results[p.id] = _read_page(client, claim, attempt_id, p, words_by_page[p.id],
                                        (data_dir / p.image_ref).read_bytes())
     except RateLimited as exc:
+        with engine.connect() as c:
+            deferrals = c.execute(select(schema.steps.c.deferrals).where(schema.steps.c.id == claim.step_id)).scalar()
+        if deferrals >= MAX_DEFERRALS:
+            dead_letter(engine, claim, f"quota: deferred {deferrals} times, still rate limited ({exc})")
+            raise StepHandled("quota exhausted") from exc
         defer(engine, claim, datetime.now(timezone.utc) + exc.retry_after, str(exc))
         raise StepHandled("deferred for quota") from exc
     except SourceNotApproved as exc:
@@ -145,10 +156,11 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                   document_id=claim.document_id)
         for p in todo:
             res, words = results[p.id], words_by_page[p.id]
-            if res["answer"] is None:
-                c.execute(insert(schema.review_items).values(kind="fact", report_id=report_id,
-                                                             reason="page_unreadable_by_model"))
-                audit(c, actor="worker:extract", action="page.unreadable", entity_ref=f"page:{p.id}",
+            if res["answer"] is None or not (res["answer"].get("rows") or []):
+                reason = "page_unreadable_by_model" if res["answer"] is None else "no_rows_found"
+                c.execute(insert(schema.review_items).values(kind="page", report_id=report_id, page_id=p.id,
+                                                             reason=reason))
+                audit(c, actor="worker:extract", action=f"page.{reason}", entity_ref=f"page:{p.id}",
                       document_id=claim.document_id, reason=res["error"])
                 continue
             for i, (row, chk) in enumerate(zip(res["answer"].get("rows") or [], res["checks"])):
@@ -163,7 +175,8 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                     flag_raw=row.get("flag_raw"), label_text=chk.label_text, unit_text=chk.unit_text,
                     provenance={"page_no": p.page_no, "bbox": _bbox(row, words),
                                 "word_ids": {k: row.get(f"{k}_ids") or [] for k in ("label", "value", "unit", "range")}},
-                    read_a={**row, "attempt": res["attempt"]}, gates=gates, status="needs_review"))
+                    read_a={**row, "attempt": res["attempt"], "first_rows": res.get("first_rows"),
+                            "retry_rows": res.get("retry_rows")}, gates=gates, status="needs_review"))
                 c.execute(insert(schema.review_items).values(
                     kind="fact", fact_id=fact_id, report_id=report_id,
                     reason="step2_review_all" if chk.grounded else "ungrounded"))
