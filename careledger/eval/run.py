@@ -26,9 +26,30 @@ class IncompleteRun(Exception):
     """The slice could not finish (e.g. the free-tier daily quota ran out); no results are reported."""
 
 
+TRANSIENT = ("Unavailable(", "TimedOut(")
+
+
+def revive_transient(engine, budget: dict, *, limit: int = 3, pause_s: int = 300) -> int:
+    """Give steps that died only of 'model busy' or timeouts another round after a pause (up to `limit`
+    rounds per step). Real errors stay dead. Returns how many steps were revived."""
+    revived = 0
+    with engine.begin() as c:
+        for sid, err in c.execute(text("SELECT id, coalesce(last_error, '') FROM steps WHERE status = 'dead'")).all():
+            if not err.startswith(TRANSIENT) or budget.get(sid, 0) >= limit:
+                continue
+            budget[sid] = budget.get(sid, 0) + 1
+            c.execute(text("UPDATE steps SET status = 'queued', attempts = 0, "
+                           "run_after = now() + make_interval(secs => :p) WHERE id = :id"), {"id": sid, "p": pause_s})
+            revived += 1
+    return revived
+
+
 def _drain(engine, handlers) -> None:
+    budget: dict = {}
     while True:
         if run_once(engine, "eval", handlers=handlers):
+            continue
+        if revive_transient(engine, budget):
             continue
         with engine.connect() as c:
             waiting = c.execute(text("SELECT step, run_after, last_error FROM steps WHERE status IN ('queued','running')")).all()

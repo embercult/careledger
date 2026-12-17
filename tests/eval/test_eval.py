@@ -73,3 +73,26 @@ def test_end_to_end_small_eval(db, settings):
     assert "| A |" in md and "Critical errors among shown facts" in md and "Review rate" in md
     s = summarise(outcomes)
     assert s["critical_errors"] == 0 and s["recall"] == 1.0
+
+
+def test_transient_dead_steps_are_revived_within_budget(db):
+    from careledger.eval.run import revive_transient
+    from tests.runner.helpers import make_document
+
+    doc = make_document(db)
+    with db.begin() as c:
+        c.execute(text("INSERT INTO steps (document_id, step, status, attempts, last_error) VALUES "
+                       "(:d, 'extract', 'dead', 5, 'Unavailable(\"503 high demand\")')"), {"d": doc})
+        c.execute(text("INSERT INTO steps (document_id, step, status, attempts, last_error) VALUES "
+                       "(:d, 'route', 'dead', 5, 'ValueError(\"real bug\")')"), {"d": doc})
+    budget = {}
+    assert revive_transient(db, budget, limit=2, pause_s=0) == 1  # only the 503 step
+    with db.connect() as c:
+        rows = dict(c.execute(text("SELECT step, status FROM steps")).all())
+    assert rows == {"extract": "queued", "route": "dead"}
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET status = 'dead', attempts = 5 WHERE step = 'extract'"))
+    assert revive_transient(db, budget, limit=2, pause_s=0) == 1
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET status = 'dead', attempts = 5 WHERE step = 'extract'"))
+    assert revive_transient(db, budget, limit=2, pause_s=0) == 0  # budget spent
