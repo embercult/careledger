@@ -21,7 +21,10 @@ dependencies = [
 paddle = ["paddleocr>=3", "paddlepaddle>=3"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "pgserver>=0.1.4",
+    "pytest",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
