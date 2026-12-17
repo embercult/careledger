@@ -107,19 +107,38 @@ def _norm_value(s: str | None) -> str:
     return (m.group(1) or "") + m.group(2).replace(",", "") if m else t.casefold()
 
 
-def agree(read_a_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
-    """Does read B have a row with the same label whose value and unit equal read A's? (label from the cited
-    words, value exactly after normalisation, unit casefolded)."""
+def _norm_range(s: str | None) -> str:
+    t = (s or "").replace("\u2013", "-").replace("\u2014", "-").replace("\u2212", "-")
+    return re.sub(r"[\s,]", "", t).casefold()
+
+
+def _norm_flag(s: str | None) -> str:
+    t = (s or "").strip().upper()
+    return t[:1] if t[:1] in ("H", "L") else ""
+
+
+def match_row(read_a_row: dict, rows: list[ReadBRow]) -> ReadBRow | None:
+    """Read B's row with read A's label and value (the row read A claims to have read), else None."""
     label = _norm_text(read_a_row.get("label_text") or read_a_row.get("label_raw"))
     same = [r for r in rows if _norm_text(r.label) == label]
-    if not same:
+    exact = [r for r in same if _norm_value(r.value) == _norm_value(read_a_row.get("value_raw"))]
+    return (exact or same or [None])[0]
+
+
+def agree(read_a_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
+    """Does read B have the same row: label, value exactly after normalisation, unit, printed range and flag?
+    Range and flag matter: they decide whether a value is abnormal, which always goes to a person."""
+    r = match_row(read_a_row, rows)
+    if r is None:
         return False, f"no row labelled '{read_a_row.get('label_text') or read_a_row.get('label_raw')}' in read B"
-    r = same[0]
     if _norm_value(r.value) != _norm_value(read_a_row.get("value_raw")):
         return False, f"value differs: read B '{r.value}'"
-    unit_a = _norm_text(read_a_row.get("unit_text") or read_a_row.get("unit_raw"))
-    if unit_a != _norm_text(r.unit):
+    if _norm_text(read_a_row.get("unit_text") or read_a_row.get("unit_raw")) != _norm_text(r.unit):
         return False, f"unit differs: read B '{r.unit}'"
+    if "range_raw" in read_a_row and _norm_range(read_a_row.get("range_raw")) != _norm_range(r.range):
+        return False, f"printed range differs: read B '{r.range}'"
+    if "flag_raw" in read_a_row and _norm_flag(read_a_row.get("flag_raw")) != _norm_flag(r.flag):
+        return False, f"flag differs: read B '{r.flag or 'none'}'"
     return True, ""
 
 

@@ -135,7 +135,15 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
         if corrected:
             result_id = uuid.uuid4()
             gates = dict(current.gates or {}, corrected_by_human=True)
+            from careledger.data import load_analytes
+            from careledger.normalise import load_units, normalise
+
+            nv = normalise(current.label_text or current.label_raw, value if value is not None else current.value_raw,
+                           unit if unit is not None else (current.unit_text or current.unit_raw), load_analytes(),
+                           load_units())
             c.execute(insert(f).values(
+                analyte_key=nv.analyte_key, loinc=nv.loinc, value_type=nv.value_type, value_num=nv.value_num,
+                unit_canonical=nv.unit_canonical, value_canonical=nv.value_canonical,
                 id=result_id, report_id=current.report_id, page_id=current.page_id, row_index=current.row_index,
                 label_raw=current.label_raw, value_raw=value if value is not None else current.value_raw,
                 unit_raw=unit if unit is not None else current.unit_raw, range_raw=current.range_raw,
@@ -188,13 +196,13 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
         if exists is None or report is None:
             raise NotFound("patient or report")
         c.execute(update(r).where(r.c.id == report_id).values(patient_id=patient_id))
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_assigned",
-              entity_ref=f"report:{report_id}", document_id=report.document_id,
-              before={"patient_id": report.patient_id}, after={"patient_id": patient_id})
         _resolve_items(c, user_id, report_id=report_id, kind="patient")
         from careledger.route import route_report
 
-        route_report(c, report_id)  # the patient gate changed
+        route_report(c, report_id)  # the patient gate changed; locks facts before the audit lock below
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_assigned",
+              entity_ref=f"report:{report_id}", document_id=report.document_id,
+              before={"patient_id": report.patient_id}, after={"patient_id": patient_id})
     _anchor(engine, anchor)
     return {"report_id": str(report_id), "patient_id": patient_id}
 

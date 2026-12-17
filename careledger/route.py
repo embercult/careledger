@@ -21,12 +21,12 @@ from careledger.audit import append as audit
 from careledger.data import Analyte, load_analytes
 from careledger.normalise import load_units, normalise
 from careledger.pipeline.words import load_words
-from careledger.readb import agree, parse_table, table_header
+from careledger.readb import agree, match_row, parse_table, table_header
 from careledger.validate import abnormal, date_ok, flag_consistent, plausible
 
-GATES = ("approved_source", "grounded", "read_b_agrees", "exact_alias_loinc", "unit_valid", "value_plausible",
-         "flag_consistent", "dates_valid", "layout_trusted", "patient_resolved", "grouping_certain", "text_layer_page")
-ALWAYS_REVIEW = ("image_page", "abnormal", "censored_or_qualitative", "low_ocr_confidence")
+GATES = ("approved_source", "grounded", "unit_matches_evidence", "read_b_agrees", "exact_alias_loinc", "unit_valid",
+         "value_plausible", "flag_consistent", "dates_valid", "layout_trusted", "patient_resolved", "grouping_certain",
+         "text_layer_page")
 OPEN = ("extracted", "needs_review", "auto_accepted")
 LOW_OCR = 0.85
 f, r, p, ri = schema.facts, schema.reports, schema.pages, schema.review_items
@@ -68,6 +68,10 @@ def _g(result: str, detail: str = "") -> dict:
 def route_report(conn: Connection, report_id) -> RouteSummary:
     by_key, analytes, units = _tables()
     rep = conn.execute(select(r).where(r.c.id == report_id)).one()
+    # One locking rule: lock this report's open facts first (in id order), before anything takes the audit lock,
+    # so a reviewer's concurrent verify/reject either waits for routing or routing sees its result.
+    open_facts = conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.in_(OPEN))
+                              .order_by(f.c.id).with_for_update()).all()
     doc = conn.execute(select(schema.documents.c.source_ok).where(schema.documents.c.id == rep.document_id)).one()
     pages = {pg.id: pg for pg in conn.execute(select(p).where(p.c.document_id == rep.document_id))}
     words = {pid: load_words(conn, pid) for pid in pages}
@@ -84,44 +88,70 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             conn.execute(update(r).where(r.c.id == report_id).values(layout_fingerprint=fingerprint))
             conn.execute(pg_insert(schema.layouts).values(fingerprint=fingerprint, lab_name=rep.lab_name)
                          .on_conflict_do_nothing(index_elements=["fingerprint"]))
-    trusted = bool(fingerprint and conn.execute(select(schema.layouts.c.trusted)
-                                                .where(schema.layouts.c.fingerprint == fingerprint)).scalar())
+    layout = conn.execute(select(schema.layouts).where(schema.layouts.c.fingerprint == fingerprint)
+                          .with_for_update(read=True)).first() if fingerprint else None
+    trusted = bool(layout and layout.trusted and rep.lab_name)
+    if trusted:
+        layout_detail = ""
+    elif not rep.lab_name:
+        layout_detail = "lab not identified on the report"
+    elif layout is not None and layout.revoked_at is not None:
+        layout_detail = f"layout trust revoked {layout.revoked_at:%Y-%m-%d %H:%M} after a correction"
+    else:
+        layout_detail = "layout not yet trusted (k=3)"
     dates = date_ok(rep.collection_date, rep.report_date)
     summary = RouteSummary()
 
-    for fact in conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.in_(OPEN))).all():
+    # Descriptive columns (analyte, LOINC, canonical value) for facts people already decided, e.g. verified
+    # before this report was routed; their status and gates are never touched.
+    for done in conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.not_in(OPEN),
+                                             f.c.analyte_key.is_(None))).all():
+        nd = normalise(done.label_text or done.label_raw, done.value_raw, done.unit_text or done.unit_raw, analytes, units)
+        conn.execute(update(f).where(f.c.id == done.id).values(
+            analyte_key=nd.analyte_key, loinc=nd.loinc, value_type=nd.value_type, value_num=nd.value_num,
+            unit_canonical=nd.unit_canonical, value_canonical=nd.value_canonical))
+
+    for fact in open_facts:
         page = pages[fact.page_id]
         text_page = page.word_source == "text_layer"
         n = normalise(fact.label_text or fact.label_raw, fact.value_raw, fact.unit_text or fact.unit_raw, analytes, units)
         analyte = by_key.get(n.analyte_key) if n.analyte_key else None
         row = {"label_text": fact.label_text, "label_raw": fact.label_raw, "value_raw": fact.value_raw,
-               "unit_text": fact.unit_text, "unit_raw": fact.unit_raw}
+               "unit_text": fact.unit_text, "unit_raw": fact.unit_raw, "range_raw": fact.range_raw,
+               "flag_raw": fact.flag_raw}
+        rb_row = None
         if text_page:
             agrees, why = agree(row, read_b.get(fact.page_id, []))
             rb_gate = _g("pass" if agrees else "fail", why)
+            rb_row = match_row(row, read_b.get(fact.page_id, []))
         else:
             rb_gate = _g("n/a", "photo: no second read (decision 027)")
         cited = [w for ids in ((fact.provenance or {}).get("word_ids") or {}).values() for w in ids]
         confs = [words[fact.page_id][w].confidence for w in cited if w in words[fact.page_id]]
         low_ocr = any(c is not None and c < LOW_OCR for c in confs)
         flag_check = flag_consistent(n.value_num, fact.flag_raw, fact.range_raw)
+        if rb_row is not None and flag_check.result == "pass":  # both reads must be consistent
+            flag_check = flag_consistent(n.value_num, rb_row.flag, rb_row.range)
         gates = dict(fact.gates or {})
         gates.update({
             "approved_source": _g("pass" if doc.source_ok else "fail"),
             "grounded": gates.get("grounded") or _g("fail", "not grounded"),
+            "unit_matches_evidence": gates.get("unit_matches_evidence") or _g("fail", "not checked"),
             "read_b_agrees": rb_gate,
             "exact_alias_loinc": _g("pass" if n.loinc else "fail", ", ".join(n.reasons)),
             "unit_valid": _g("pass" if n.unit_canonical else "fail", "" if n.unit_canonical else "unit not in the unit table"),
             "value_plausible": plausible(n, analyte).as_gate(),
             "flag_consistent": flag_check.as_gate(),
             "dates_valid": dates.as_gate(),
-            "layout_trusted": _g("pass" if trusted else "fail", "" if trusted else "layout not yet trusted (k=3)"),
+            "layout_trusted": _g("pass" if trusted else "fail", layout_detail),
             "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "parent not chosen"),
             "grouping_certain": _g("pass", "one report per document (decision 047)"),
             "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
         })
         always = {"image_page": not text_page,
-                  "abnormal": abnormal(n.value_num, fact.range_raw, fact.flag_raw),
+                  # abnormal if EITHER read says so: one model misread must not hide a lab's flag
+                  "abnormal": abnormal(n.value_num, fact.range_raw, fact.flag_raw)
+                  or (rb_row is not None and abnormal(n.value_num, rb_row.range, rb_row.flag)),
                   "censored_or_qualitative": n.value_type in ("censored", "qualitative"),
                   "low_ocr_confidence": low_ocr}
         gates["always_review"] = always

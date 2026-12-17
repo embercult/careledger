@@ -39,7 +39,8 @@ def test_values_are_hmacs_not_plaintext(db):
     _append(db, document_id=doc, before={"value": "12.9"}, after={"value": "13.5"})
     (row,) = _rows(db)
     assert len(row.after_hmac) == 64 and len(row.before_hmac) == 64 and row.after_hmac != row.before_hmac
-    assert not any("13.5" in str(v) or "12.9" in str(v) for v in row._mapping.values())
+    # every column except the timestamp (whose seconds can read e.g. '13.5...')
+    assert not any("13.5" in str(v) or "12.9" in str(v) for k, v in row._mapping.items() if k != "ts")
 
 
 def test_audit_rows_cannot_be_changed(db):

@@ -72,7 +72,9 @@ def normalise(label_text: str, value_raw: str, unit_text: str | None, analytes: 
     loinc = analyte.loinc if analyte.loinc_verified else None
     if loinc is None:
         reasons.append("loinc_unverified")
-    conv = units.get((analyte.key, _unit_key(unit_text or ""))) or units.get(("*", _unit_key(unit_text or "")))
+    conv = units.get((analyte.key, _unit_key(unit_text or "")))
+    if conv is not None and conv[1] != analyte.unit:
+        conv = None  # a unit of another kind for this analyte (e.g. mg/dL for haemoglobin) is never valid
     if conv is None:
         reasons.append("unknown_unit")
         return Normalised(analyte.key, loinc, vtype, num, None, None, reasons)

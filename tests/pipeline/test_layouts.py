@@ -67,7 +67,9 @@ def test_correction_revokes_trust_and_requeues(db, settings):
     with db.connect() as c:
         reasons = [r[0] for r in c.execute(text("SELECT reason FROM review_items WHERE resolved_at IS NULL AND kind='fact'"))]
         actions = [r[0] for r in c.execute(text("SELECT action FROM audit_events WHERE action LIKE 'layout.%' ORDER BY id"))]
-    assert any("layout_trust_revoked" in r for r in reasons)
+    assert any("layout_trusted" in r for r in reasons)  # re-routed: the review item names the failing gate
+    revoked = [f for f in _facts(db, docs[3]["document_id"]) if f.id in {a.id for a in auto}]
+    assert all("revoked" in f.gates["layout_trusted"]["detail"] for f in revoked)
     assert actions == ["layout.trusted", "layout.revoked"]
 
 

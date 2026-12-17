@@ -51,3 +51,9 @@ def test_unverified_code_is_not_used(monkeypatch):
     unverified = [replace(a, loinc_verified=False) if a.key == "urea" else a for a in A]
     n = normalise("Urea", "32", "mg/dL", unverified, U)
     assert n.loinc is None and "loinc_unverified" in n.reasons
+
+
+def test_mg_dl_is_not_valid_for_every_analyte():
+    assert "unknown_unit" in normalise("Haemoglobin", "13.5", "mg/dL", A, U).reasons
+    assert "unknown_unit" in normalise("TSH", "2.5", "mg/dl", A, U).reasons
+    assert normalise("Urea", "32", "mg/dl", A, U).unit_canonical == "mg/dL"

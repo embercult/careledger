@@ -111,9 +111,6 @@ def main(argv: list[str] | None = None) -> None:
         print(r)
 
 
-if __name__ == "__main__":
-    main()
-
 
 def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "Viplav") -> dict:
     """Seed 3 reports and verify every value as `user_name` (the layout becomes trusted), then seed a 4th and
@@ -142,3 +139,7 @@ def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "V
     with engine.connect() as c:
         trusted = bool(c.execute(select(schema.layouts.c.trusted)).scalar())
     return {"trusted": trusted, "document_id": fourth["document_id"]}
+
+
+if __name__ == "__main__":
+    main()

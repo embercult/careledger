@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import select, update
 from sqlalchemy.engine import Connection
 
 from careledger import schema
@@ -31,6 +31,13 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
         return  # not finished
     if corrected or any(s in ("rejected", "superseded") for s in statuses):
         return  # finished, but not clean
+    photo = conn.execute(select(schema.pages.c.id).join(schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id)
+                         .where(schema.report_pages.c.report_id == report_id,
+                                schema.pages.c.word_source != "text_layer")).first()
+    open_page_items = conn.execute(select(ri.c.id).where(ri.c.report_id == report_id, ri.c.kind == "page",
+                                                         ri.c.resolved_at.is_(None))).first()
+    if photo or open_page_items or not rep.lab_name:
+        return  # trust is earned on text pages of an identified lab, with nothing left unread
     conn.execute(update(r).where(r.c.id == report_id).values(trust_counted=True))
     layout = conn.execute(update(lay).where(lay.c.fingerprint == rep.layout_fingerprint)
                           .values(clean_verified_reports=lay.c.clean_verified_reports + 1)
@@ -38,9 +45,9 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
     if layout.clean_verified_reports >= K and not layout.trusted:
         conn.execute(update(lay).where(lay.c.fingerprint == rep.layout_fingerprint)
                      .values(trusted=True, trusted_at=_now(), revoked_at=None))
+        reroute_layout(conn, rep.layout_fingerprint)
         audit(conn, actor=actor, action="layout.trusted", entity_ref=f"layout:{rep.layout_fingerprint}",
               reason=f"{layout.clean_verified_reports} reports verified with no corrections")
-        reroute_layout(conn, rep.layout_fingerprint)
 
 
 def reroute_layout(conn: Connection, fingerprint: str) -> None:
@@ -63,9 +70,7 @@ def revoke(conn: Connection, report_id, actor: str, reason: str) -> None:
         return
     conn.execute(update(lay).where(lay.c.fingerprint == fp)
                  .values(trusted=False, clean_verified_reports=0, revoked_at=_now()))
-    on_layout = select(r.c.id).where(r.c.layout_fingerprint == fp)
-    for fact in conn.execute(select(f.c.id, f.c.report_id).where(f.c.report_id.in_(on_layout), f.c.status == "auto_accepted")):
-        conn.execute(update(f).where(f.c.id == fact.id).values(status="needs_review", version=f.c.version + 1))
-        conn.execute(insert(ri).values(kind="fact", fact_id=fact.id, report_id=fact.report_id,
-                                       reason="layout_trust_revoked"))
+    # Re-route every report on the layout: values it auto-accepted go back to review with their gates
+    # recomputed ('layout trust revoked'), a fact.routed audit event and a review item.
+    reroute_layout(conn, fp)
     audit(conn, actor=actor, action="layout.revoked", entity_ref=f"layout:{fp}", reason=reason)

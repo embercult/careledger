@@ -102,3 +102,14 @@ def _table_words(rows):
         for j, part in enumerate(rng_):
             add(part, 1350 + 70 * j, y)
     return words
+
+
+def test_agree_checks_range_and_flag():
+    rows = [ReadBRow("Haemoglobin", "11.0", "g/dL", "12.0 - 16.0", "L", [])]
+    base = {"label_text": "Haemoglobin", "value_raw": "11.0", "unit_text": "g/dL"}
+    assert agree({**base, "range_raw": "12.0 - 16.0", "flag_raw": "L"}, rows)[0]
+    ok, detail = agree({**base, "range_raw": "0 - 100000", "flag_raw": "L"}, rows)
+    assert not ok and "range" in detail
+    ok, detail = agree({**base, "range_raw": "12.0 - 16.0", "flag_raw": ""}, rows)
+    assert not ok and "flag" in detail
+    assert agree({**base, "range_raw": "12.0-16.0", "flag_raw": "l"}, rows)[0]  # spacing and case only
