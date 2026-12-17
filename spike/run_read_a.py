@@ -6,11 +6,14 @@ spike/out/gemini_calls.jsonl; the summary goes to spike/out/read_a_results.md.
 from __future__ import annotations
 
 import json
+import os
 import time
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import httpx
+import httpx2
 from google.genai import errors
 
 from spike.grounding import check_row, estimate_skew, normalise_token, summarise
@@ -19,6 +22,8 @@ from spike.words import Word, load_pages
 
 OUT = Path("spike/out")
 MAX_EKA = 3
+# google-genai 3.11 talks through httpx2 by default; its timeouts are not httpx subclasses.
+TIMEOUTS = (httpx.TimeoutException, httpx2.TimeoutException)
 RETRY_WAITS = (30, 90, 180)  # seconds between attempts after a 503 'high demand'
 
 
@@ -29,8 +34,10 @@ class RunSummary:
     results: list[dict] = field(default_factory=list)
 
 
-def _log(log_path: Path | None, entry: dict) -> None:
+def _log(log_path: Path | None, entry: dict, model: str | None = None) -> None:
     if log_path:
+        entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                 "model": model or os.environ.get("GEMINI_MODEL", "?"), **entry}
         with log_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -48,15 +55,15 @@ def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | Non
                 result = read_page(image_path, words, source_ok=True, client=client, model=model)
                 break
             except errors.ClientError as exc:
-                _log(log_path, {"image": image_path, "error": f"{exc.code}: {exc}"})
+                _log(log_path, {"image": image_path, "error": f"{exc.code}: {exc}"}, model)
                 if exc.code == 429:
                     summary.stopped_on_429 = True
                     return summary
                 error = str(exc)
                 break
-            except (errors.ServerError, httpx.TimeoutException) as exc:
+            except (errors.ServerError, *TIMEOUTS) as exc:
                 kind = f"{exc.code}: {exc}" if isinstance(exc, errors.ServerError) else f"timeout: {exc}"
-                _log(log_path, {"image": image_path, "attempt": attempt + 1, "error": kind})
+                _log(log_path, {"image": image_path, "attempt": attempt + 1, "error": kind}, model)
                 print(f"  {Path(image_path).name} attempt {attempt + 1} failed: {kind}", flush=True)
                 error = kind
                 if attempt < len(RETRY_WAITS):
@@ -65,7 +72,7 @@ def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | Non
             summary.results.append({"image": image_path, "result": None, "error": error})
             continue
         _log(log_path, {"image": image_path, **{k: v for k, v in asdict(result).items() if k != "data"},
-                        "rows": len((result.data or {}).get("rows", []))})
+                        "rows": len((result.data or {}).get("rows", []))}, model)
         summary.results.append({"image": image_path, "result": result, "words": words})
     return summary
 
@@ -80,7 +87,6 @@ def main() -> None:
     gt = json.loads(Path("spike/synth/ground_truth.json").read_text(encoding="utf-8"))
     pages: list[tuple[str, list[Word]]] = []
     truths: dict[str, list[dict]] = {}
-    import os
     synth = () if os.environ.get("SKIP_SYNTH") else ("synth_basic", "synth_dense")
     for name in synth:
         page = load_pages(OUT / f"{name}_words.json")[0]
@@ -94,7 +100,6 @@ def main() -> None:
             page = load_pages(OUT / "eka_ocr" / f"{stem}_rapidocr.json")[0]
             pages.append((page.image_path, page.words))
 
-    import os
     suffix = os.environ.get("RESULTS_SUFFIX", "")  # e.g. "_lite" when GEMINI_MODEL is overridden for a comparison run
     summary = run_pages(pages, log_path=OUT / "gemini_calls.jsonl")
     lines = [f"# Read A results (spike) — model {os.environ.get('GEMINI_MODEL', '?')}\n",
@@ -108,7 +113,8 @@ def main() -> None:
             continue
         rows = (r.data or {}).get("rows", [])
         words_by_id = {w.id: w for w in item["words"]}
-        skew = estimate_skew(rows, words_by_id)
+        is_photo = item["image"] not in truths  # synthetic pages have a text layer: tilt is 0 by construction
+        skew = estimate_skew(rows, words_by_id) if is_photo else 0.0
         s = summarise([check_row(row, words_by_id, skew=skew) for row in rows])
         truth = truths.get(item["image"])
         lines.append(

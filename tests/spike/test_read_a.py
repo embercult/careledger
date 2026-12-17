@@ -105,11 +105,26 @@ def test_request_has_a_timeout():
     assert timeout_ms is not None and 0 < timeout_ms <= 300_000
 
 
-def test_timeout_is_retried_then_recorded_and_run_continues():
-    import httpx
+@pytest.mark.parametrize("module", ["httpx", "httpx2"])  # google-genai 3.11 uses httpx2 by default
+def test_timeout_is_retried_then_recorded_and_run_continues(module):
+    import importlib
 
-    client = FakeClient(error=httpx.ReadTimeout("stuck"))
+    client = FakeClient(error=importlib.import_module(module).ReadTimeout("stuck"))
     summary = run_pages([(IMG, WORDS), (IMG, WORDS)], client, model="m", sleep=lambda s: None)
     assert client.calls == 8  # 4 attempts per page, both pages tried
     assert [r["result"] for r in summary.results] == [None, None]
     assert "timeout" in summary.results[0]["error"].lower()
+
+
+def test_every_logged_call_names_model_and_time(tmp_path):
+    import json
+
+    log = tmp_path / "calls.jsonl"
+    ok = FakeClient(_response('{"doc_type": "lab_report", "rows": []}', "STOP"))
+    run_pages([(IMG, WORDS)], ok, model="m-ok", log_path=log)
+    busy = FakeClient(error=errors.ServerError(503, {"error": {"code": 503, "message": "x", "status": "UNAVAILABLE"}}))
+    run_pages([(IMG, WORDS)], busy, model="m-busy", log_path=log, sleep=lambda s: None)
+    entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert len(entries) == 5  # 1 success + 4 failed attempts
+    assert {e["model"] for e in entries} == {"m-ok", "m-busy"}
+    assert all(e["ts"].startswith("20") for e in entries)

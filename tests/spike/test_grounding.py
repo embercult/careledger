@@ -87,3 +87,35 @@ def test_skew_estimate_is_clamped_to_two_degrees():
 
     words, rows = _tilted_page(slope=-0.2)
     assert estimate_skew(rows, words) == -MAX_SKEW
+
+
+@pytest.mark.parametrize("cited, claimed", [("4.5-11.0", "4.5"), ("4.5 - 11.0", "4.5"), ("12/08/2026", "12"),
+                                            ("12.5.3", "12.5")])
+def test_value_is_not_a_prefix_of_a_range_or_date(cited, claimed):
+    assert normalise_token(cited) != normalise_token(claimed)
+
+
+@pytest.mark.parametrize("cited, claimed", [("13.5g/dL", "13.5"), ("12.5 H", "12.5"), ("3700/cumm", "3700"),
+                                            ("7.2%", "7.2")])
+def test_value_glued_to_unit_or_flag_still_matches(cited, claimed):
+    assert normalise_token(cited) == normalise_token(claimed)
+
+
+def test_skew_needs_at_least_three_rows():
+    """With one row the median is that row's own slope: a next-line citation would justify itself."""
+    from spike.grounding import estimate_skew
+
+    words, rows = _tilted_page(n=2)
+    assert estimate_skew(rows, words) == 0.0
+
+
+def test_skew_ignores_range_words():
+    """Multi-line ranges (interpretation notes) sit on other lines and must not tilt the estimate."""
+    from spike.grounding import estimate_skew
+
+    words, rows = _tilted_page(slope=0.0)
+    for r, row in enumerate(rows):
+        note = W(f"n{r}", "note", 3000, 1300 + r * 150 + 120, 3100, 1300 + r * 150 + 200)  # next line, far right
+        words[note.id] = note
+        row["range_ids"] = [note.id]
+    assert estimate_skew(rows, words) == 0.0

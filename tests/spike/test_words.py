@@ -38,3 +38,17 @@ def test_word_ids_unique_per_page(tmp_path):
     for p in extract_pdf("spike/out/synth_dense.pdf", str(tmp_path)):
         ids = [w.id for w in p.words]
         assert len(ids) == len(set(ids)) and ids[0] == "w0"
+
+
+def test_word_box_equals_pdf_points_times_200_over_72(tmp_path):
+    """Pins the scale exactly: the right-most word's box must be pdfplumber's box x 200/72."""
+    import pdfplumber
+
+    p = extract_pdf("spike/out/synth_basic.pdf", str(tmp_path))[0]
+    right = max(p.words, key=lambda w: w.x1)
+    with pdfplumber.open("spike/out/synth_basic.pdf") as pdf:
+        raw = [w for w in pdf.pages[0].extract_words() if w["text"] == right.text]
+    assert raw, right.text
+    k = 200 / 72
+    assert any(abs(w["x1"] * k - right.x1) < 1 and abs(w["top"] * k - right.y0) < 1 for w in raw)
+    assert right.x1 > 0.6 * p.width_px

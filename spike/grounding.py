@@ -13,8 +13,12 @@ from statistics import median
 from spike.words import Word
 
 _NUMBER = re.compile(r"^([<>]=?)?\s*(-?\d[\d,]*(?:\.\d+)?)")
+# After the number only a unit or flag may follow; another number (range "4.5-11.0", date "12/08", "12.5.3")
+# means the token is not this value.
+_MORE_NUMBER = re.compile(r"^\s*[-\u2013\u2212/.]?\s*\d")
 LABEL_SIMILARITY = 0.8
 ROW_OVERLAP = 0.5
+MIN_SKEW_ROWS = 3  # fewer rows and the median is just the rows' own (possibly wrong) slope
 MAX_SKEW = 0.035  # ~2 degrees; a one-row-off citation needs a far steeper slope (~150 px over ~2500 px)
 
 
@@ -23,6 +27,8 @@ def normalise_token(s: str) -> str:
     t = s.strip().replace("−", "-").replace("μ", "µ")
     m = _NUMBER.match(t)
     if not m:
+        return t.casefold()
+    if _MORE_NUMBER.match(t[m.end():]):
         return t.casefold()
     comparator, number = m.group(1) or "", m.group(2).replace(",", "")
     return comparator + number
@@ -67,7 +73,7 @@ def estimate_skew(rows: list[dict], words_by_id: dict[str, Word]) -> float:
     slopes = []
     for row in rows:
         label = _cited(row.get("label_ids") or [], words_by_id)
-        others = [w for k in ("value_ids", "unit_ids", "range_ids")
+        others = [w for k in ("value_ids", "unit_ids")  # ranges can span lines
                   for w in (_cited(row.get(k) or [], words_by_id) or [])]
         if not label or not others:
             continue
@@ -75,7 +81,7 @@ def estimate_skew(rows: list[dict], words_by_id: dict[str, Word]) -> float:
         dx = far.x0 - label[0].x0
         if dx > 0:
             slopes.append(((far.y0 + far.y1) - (label[0].y0 + label[0].y1)) / 2 / dx)
-    if not slopes:
+    if len(slopes) < MIN_SKEW_ROWS:
         return 0.0
     return max(-MAX_SKEW, min(MAX_SKEW, median(slopes)))
 
