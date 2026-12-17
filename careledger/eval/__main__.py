@@ -18,6 +18,7 @@ from sqlalchemy.engine import make_url
 from careledger.db import make_engine, migrate
 from careledger.eval.cases import eka_cases, synthetic_cases
 from careledger.eval.faults import run_faults
+from careledger.eval.grouping import render_grouping, run_grouping
 from careledger.eval.report import render
 from careledger.eval.run import IncompleteRun, run_slice
 from careledger.generator.layouts import DEV_LAYOUTS, HELDOUT_LAYOUTS
@@ -45,7 +46,7 @@ def _gemini(model: str):
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--slices", default="A,B,C")
+    ap.add_argument("--slices", default="A,B,C,G")
     ap.add_argument("--n-a", type=int, default=24)
     ap.add_argument("--n-b", type=int, default=12)
     ap.add_argument("--flash-sample", type=int, default=20)
@@ -86,6 +87,14 @@ def main(argv: list[str] | None = None) -> None:
         half = args.flash_sample // 2
         sample = synthetic_cases(list(DEV_LAYOUTS), half, 101, secret, Path("var/eval/cases/A"))[:half] + eka_cases()[:half]
         results["Sample on gemini-3.8-flash"] = slice_run("flash sample", sample, "gemini-3.8-flash")
+    grouping_md = ""
+    if "G" in wanted:  # step 5 grouping check: ground-truth read A, no quota
+        url = _fresh_db(base.database_url, "careledger_eval_grouping")
+        engine = make_engine(url)
+        grouping_md = render_grouping(run_grouping(engine, replace(base, database_url=url,
+                                                                   data_dir=Path("var/eval/grouping")),
+                                                   n_per_case=5, seed=9))
+        engine.dispose()
     faults_md = ""
     if args.faults:
         url = _fresh_db(base.database_url, "careledger_eval_faults")
@@ -125,7 +134,7 @@ def main(argv: list[str] | None = None) -> None:
               "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Read B was not changed.",
               "- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.",
               "- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062)."]
-    md = render(reported, meta, extra=faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
+    md = render(reported, meta, extra=grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / "RESULTS.md").write_text(md, encoding="utf-8")
     with (OUT / "facts.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)

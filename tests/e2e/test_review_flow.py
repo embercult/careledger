@@ -100,8 +100,7 @@ def test_review_flow(server, db, tmp_path):
                     "b => { const p = document.querySelector('[aria-label=\\'Extracted value\\']');"
                     " return p && (p.querySelector('h2').innerText + p.querySelector('.value').innerText) !== b; }",
                     arg=before)
-        expect(page.get_by_text("Whose report is this?")).to_be_visible()
-        page.keyboard.press("1")
+        # The parent was chosen from the report's own header (step 5), so no "Whose report is this?" question.
         expect(page.get_by_text("Nothing to review")).to_be_visible()
 
         # Upload through the Inbox in the browser (multipart via the typed client), then a rejected one.
@@ -126,6 +125,8 @@ def test_review_flow(server, db, tmp_path):
 
     with db.connect() as c:
         assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'verified'")).scalar() == n_facts
+        assert c.execute(text("SELECT actor FROM audit_events WHERE action = 'report.patient_assigned'")).scalar() \
+            == "worker:group"
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok
 
 
@@ -185,4 +186,37 @@ def test_auto_accept_flow(server, db, tmp_path):
     with db.connect() as c:
         assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'auto_accepted'")).scalar() == 0
         assert c.execute(text("SELECT trusted FROM layouts")).scalar() is False
+    assert verify_chain(db, settings.data_dir / "audit_anchor").ok
+
+
+def test_grouping_flow(server, db, tmp_path):
+    """A resent report is suppressed, an amendment says what changed, and a report sent as two files is asked
+    about ('same report?'); answering yes joins them."""
+    from playwright.sync_api import expect, sync_playwright
+
+    from careledger.audit import verify_chain
+    from careledger.devseed import seed_grouping_demo
+
+    base, settings = server
+    demo = seed_grouping_demo(db, settings)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.goto(base + "/review")
+        page.get_by_label("Name").fill("Viplav")
+        page.get_by_label("Password").fill("pw-e2e")
+        page.get_by_role("button", name="Log in").click()
+        expect(page.get_by_role("heading", name="Same report?")).to_be_visible()
+        page.screenshot(path=str(tmp_path / "same-report.png"))
+        page.wait_for_timeout(350)
+        page.keyboard.press("y")
+        expect(page.get_by_role("status")).to_contain_text("Joined into one report")
+        page.get_by_role("link", name="Inbox").click()
+        expect(page.get_by_text("same report as an earlier upload")).to_be_visible()
+        expect(page.get_by_text("amends an earlier report")).to_be_visible()
+        browser.close()
+    with db.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM reports WHERE document_id = :d"),
+                         {"d": demo["second_part"]}).scalar() == 0  # joined into the first part's report
+        assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'suppressed_duplicate'")).scalar() > 0
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok

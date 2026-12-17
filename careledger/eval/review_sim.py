@@ -59,8 +59,12 @@ def decide(fact, truth: dict | None, claimed: bool = False) -> tuple[str, str | 
 
 
 def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
-    """The parent question comes first; answering it re-routes the report (the patient gate)."""
-    review.assign_patient(engine, report_id, patient_id, user_id)
+    """The parent question comes first; answering it re-routes the report (the patient gate). Asked only if the
+    parent was not already chosen from the report's header (step 5), as a person would only see it then."""
+    with engine.connect() as c:
+        chosen = c.execute(select(schema.reports.c.patient_id).where(schema.reports.c.id == report_id)).scalar()
+    if chosen is None:
+        review.assign_patient(engine, report_id, patient_id, user_id)
 
 
 def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int) -> None:

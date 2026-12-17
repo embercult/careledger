@@ -68,6 +68,11 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [060](#060-what-counts-as-a-critical-error) | What counts as a critical error | Accepted | 2026-12-18 |
 | [061](#061-on-photos-the-models-unit-is-shown-and-the-ocrs-is-evidence) | On photos, a disputed unit is the person's choice | Accepted | 2026-12-18 |
 | [062](#062-fault-injection-what-two-reads-of-the-same-words-cannot-catch) | Fault injection: what two reads of the same words cannot catch | Accepted | 2026-12-18 |
+| [063](#063-the-parent-from-the-header-only-when-unique-and-printed) | The parent from the header, only when unique and printed | Accepted | 2026-12-18 |
+| [064](#064-reports-are-formed-from-pages-by-header) | Reports are formed from pages by header | Accepted | 2026-12-18 |
+| [065](#065-duplicates-suppressed-only-on-an-exact-content-match) | Duplicates suppressed only on an exact content match | Accepted | 2026-12-18 |
+| [066](#066-same-report-is-a-question-never-a-guess) | "Same report?" is a question, never a guess | Accepted | 2026-12-18 |
+| [047](#047-one-report-per-document-until-step-5) | (047 superseded by 064) | Superseded | 2026-12-18 |
 
 ---
 
@@ -449,3 +454,21 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 - 4 of 15 faults in the stored words escape, e.g. uric acid 5.6 → 5.7, haemoglobin 12.0 → 12.2. Both reads see the same corrupted text, and the corrupted value stays plausible and inside the printed range.
 - This is the designed limit: read B checks read A, not the page's pixels.
 **What would change it.** A third read from the pixels for text-layer values that are about to be auto-accepted (render the page and OCR the value's box). A text layer that disagrees with its own rendering then goes to review. Noted for a later step. Until then RESULTS.md publishes every escape.
+
+## 063 The parent from the header, only when unique and printed
+**Context.** Step 2 asked a person "whose report is this?" for every report (decision 047). Most Indian lab reports print the patient's name.
+**Decision.** The group step assigns the parent automatically only when three things all hold. The name read A found in the header normalises (case, titles such as Mr/Mrs/Smt/Shri, punctuation) to exactly one parent's name variant. That name is printed on the page's patient line, a line with a "Patient" or "Name" label, so a name in "Referred by" never counts. No other parent matches. Otherwise the question stays, with the reason shown. It is audited as `worker:group`, and a person can override it. Changing the parent later sends values already decided back to review.
+**Why.** A wrong parent is a critical error (a value in the wrong person's history); a missing one only costs a click.
+**Measured.** The grouping check in RESULTS.md counts wrong assignments, which must be 0.
+
+## 064 Reports are formed from pages by header
+**Decision.** Supersedes 047. Read A already returns each page's header (lab, dates, patient name), and extract stores it on the page. A new report starts where the header changes; a page with no header continues the report before it. Grouping runs at the start of the `route` step, in the same fenced transaction, not as a step of its own. Routing uses a report's own pages.
+**Trade-off accepted.** A PDF holding two reports with identical headers (same lab, date and parent) stays one report. Their values still go to review on their own merits, and the two-report case it misses is rare.
+
+## 065 Duplicates suppressed only on an exact content match
+**Decision.** A report is a duplicate only when its lab, collection date, parent and every (test, value) pair equal an earlier report's. Its values become `suppressed_duplicate`, linked to the original and audited. The same lab, date and parent with some values changed is an amendment: its unchanged values are suppressed (already shown), and its changed values fail `grouping_certain` with "changed from X in the report of …". Verifying an amended value retires the old one.
+**Why.** Suppressing on less than an exact match could hide a real change. The design accepts that a re-photo with one OCR difference looks like an amendment, which is safe because it goes to review.
+
+## 066 "Same report?" is a question, never a guess
+**Decision.** A new report is asked about when an earlier report from another file has the same lab, collection date and parent, arrived within 72 h, and shares no test with it (one report sent as two photos). The answer is a person's. "Yes" moves the pages and values into the earlier report and sends decided values back to review. "No" keeps both. While the question is open, its values fail `grouping_certain`.
+**Trade-off accepted.** Two genuinely separate same-day reports from one lab (e.g. a lipid panel and a thyroid panel) are asked about: one extra click, never a wrong merge.

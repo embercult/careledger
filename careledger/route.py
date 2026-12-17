@@ -208,9 +208,8 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
 
 
 def handle_route(engine, claim) -> str:
-    from careledger.runner.fencing import fenced
-
     from careledger.pipeline.group import group_document
+    from careledger.runner.fencing import fenced
 
     with fenced(engine, claim) as c:
         report_ids = group_document(c, claim.document_id)  # step 5: form reports first (idempotent)

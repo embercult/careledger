@@ -221,14 +221,22 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
         report = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
         if exists is None or report is None:
             raise NotFound("patient or report")
+        changed = report.patient_id is not None and report.patient_id != patient_id
+        reopened = []
+        if changed:  # regrouping (design §6): values decided under the other parent are checked again
+            reopened = c.execute(update(f).where(f.c.report_id == report_id, f.c.status.in_(("verified", "auto_accepted")))
+                                 .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
+            for fid in reopened:
+                c.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=report_id, reason="regrouped"))
         c.execute(update(r).where(r.c.id == report_id).values(patient_id=patient_id))
         _resolve_items(c, user_id, report_id=report_id, kind="patient")
         from careledger.route import route_report
 
         route_report(c, report_id)  # the patient gate changed; locks facts before the audit lock below
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_assigned",
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_changed" if changed else "report.patient_assigned",
               entity_ref=f"report:{report_id}", document_id=report.document_id,
-              before={"patient_id": report.patient_id}, after={"patient_id": patient_id})
+              before={"patient_id": report.patient_id}, after={"patient_id": patient_id},
+              reason=f"{len(reopened)} decided values back to review" if changed else None)
     _anchor(engine, anchor)
     return {"report_id": str(report_id), "patient_id": patient_id}
 

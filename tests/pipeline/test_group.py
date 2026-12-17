@@ -7,7 +7,13 @@ from sqlalchemy import select, text
 from careledger import schema
 from careledger.data import load_analytes
 from careledger.devseed import GroundTruthClient
-from careledger.generator import PATIENTS, ground_truth, ground_truth_multi, make_report, render_pdf
+from careledger.generator import (
+    PATIENTS,
+    ground_truth,
+    ground_truth_multi,
+    make_report,
+    render_pdf,
+)
 from careledger.pipeline.extract import handle_extract
 from careledger.pipeline.group import split_pages
 from careledger.pipeline.pages import handle_pages
@@ -250,9 +256,27 @@ def test_answer_different_keeps_both(db, settings, tmp_path):
     from careledger.users import seed_users
 
     seed_users(db, "pw")
-    first, second = _two_parts(db, settings, tmp_path, seed=13)
+    _, second = _two_parts(db, settings, tmp_path, seed=13)
     review.answer_grouping(db, _grouping_item(db).id, same=False, user_id=1)
     assert _grouping_item(db).resolved_at is not None
     assert {x.gates["grouping_certain"]["result"] for x in _facts(db, second.id)} == {"pass"}
     with pytest.raises(review.Conflict):
         review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
+
+
+def test_changing_the_parent_returns_decided_values_to_review(db, settings, tmp_path):
+    from careledger import review
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+    a = _spec(14)
+    doc = _run(db, settings, _pdf(tmp_path, a, "p14"), ground_truth(a), {})
+    [rep] = _reports(db, doc)
+    assert rep.patient_id == 1  # chosen from the header
+    done = _facts(db, rep.id)[0]
+    review.verify(db, done.id, 1, version=done.version)
+    review.assign_patient(db, rep.id, 2, 1)  # a person says it is the other parent's report
+    assert next(x for x in _facts(db, rep.id) if x.id == done.id).status == "needs_review"
+    with db.connect() as c:
+        why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.patient_changed'")).scalar()
+    assert "back to review" in why

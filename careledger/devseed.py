@@ -122,6 +122,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--trusted-demo", action="store_true",
                     help="verify 3 reports so their layout is trusted, then add a 4th with auto-checked values")
+    ap.add_argument("--grouping-demo", action="store_true",
+                    help="a resent report, an amended report and a report sent as two files (step 5)")
     args = ap.parse_args(argv)
     settings = load_settings()
     migrate(settings.database_url)
@@ -129,6 +131,9 @@ def main(argv: list[str] | None = None) -> None:
     seed_users(engine, settings.seed_password)
     if args.trusted_demo:
         print(seed_trusted_demo(engine, settings))
+        return
+    if args.grouping_demo:
+        print(seed_grouping_demo(engine, settings))
         return
     for r in seed(engine, settings, n=args.n, seed=args.seed):
         print(r)
@@ -162,6 +167,32 @@ def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "V
     with engine.connect() as c:
         trusted = bool(c.execute(select(schema.layouts.c.trusted)).scalar())
     return {"trusted": trusted, "document_id": fourth["document_id"]}
+
+
+def seed_grouping_demo(engine: Engine, settings: Settings) -> dict:
+    """Step 5 demo: a report, the same report sent again (suppressed), a corrected version with one value changed
+    (an amendment), and a report sent as two files (a "same report?" question)."""
+    import dataclasses
+
+    from careledger.eval.grouping import Sender, _bump
+
+    if not _local(settings.database_url):
+        raise SystemExit("devseed only runs against a local database")
+    s = Sender(engine, settings, seed=77, sender="devseed")
+    a = s.spec(0)
+    original = s.send(a, ground_truth(a))
+    again = dataclasses.replace(a, layout="dense")
+    duplicate = s.send(again, ground_truth(again))
+    row = a.rows[0]
+    amended_spec = dataclasses.replace(a, report_id=a.report_id + "-R", layout="dense",
+                                       rows=(dataclasses.replace(row, value_text=_bump(row.value_text)), *a.rows[1:]))
+    amended = s.send(amended_spec, ground_truth(amended_spec))
+    b = s.spec(1, n=12)
+    part1, part2 = dataclasses.replace(b, rows=b.rows[:6]), dataclasses.replace(b, rows=b.rows[6:])
+    s.send(part1, ground_truth(part1))
+    second_part = s.send(part2, ground_truth(part2))
+    return {"original": str(original), "duplicate": str(duplicate), "amended": str(amended),
+            "second_part": str(second_part)}
 
 
 if __name__ == "__main__":
