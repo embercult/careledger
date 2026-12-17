@@ -1,0 +1,15 @@
+# Never in the image: secrets, private or raw data, local state, build output, tooling
+.env
+.env.*
+!.env.example
+data/raw
+var
+spike/out
+.superpowers
+.git
+.venv
+**/__pycache__
+ui/node_modules
+ui/dist
+eval/*.partial.*
+docs/img
