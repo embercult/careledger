@@ -116,3 +116,24 @@ def test_extend_is_fenced(db):
     before = _step(db, sid).lease_until
     assert extend(db, a, 600) is False
     assert _step(db, sid).lease_until == before
+
+
+def test_step_that_keeps_killing_workers_is_dead_lettered(db):
+    """Only fail() dead-lettered; a step whose worker dies every time was re-claimed forever."""
+    sid = _enqueue(db, run_after=T0, max_attempts=3)
+    t = T0
+    for _ in range(3):
+        assert claim(db, "w", lease_seconds=60, now=t) is not None
+        t += timedelta(seconds=61)  # the worker died; its lease runs out
+    assert claim(db, "w", lease_seconds=60, now=t) is None
+    row = _step(db, sid)
+    assert row.status == "dead" and row.attempts == 3 and "lease" in row.last_error
+    assert [a.outcome for a in _attempts(db, sid)] == ["lease_lost"] * 3
+
+
+def test_dead_lettering_an_expired_step_still_claims_the_next(db):
+    dying = _enqueue(db, run_after=T0, max_attempts=1)
+    claim(db, "w", now=T0)
+    other = _enqueue(db, run_after=T0 + timedelta(seconds=30))
+    got = claim(db, "w", now=T0 + timedelta(seconds=61))
+    assert got is not None and got.step_id == other and _step(db, dying).status == "dead"

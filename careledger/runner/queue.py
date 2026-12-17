@@ -49,18 +49,28 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
     now = _now(now)
     token = uuid.uuid4()
     with engine.begin() as c:
-        row = c.execute(text("""
-            SELECT id, status FROM steps
-            WHERE (status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now)
-            ORDER BY run_after, id
-            FOR UPDATE SKIP LOCKED
-            LIMIT 1"""), {"now": now}).first()
-        if row is None:
-            return None
-        if row.status == "running":  # the previous holder's lease ran out
+        while True:
+            row = c.execute(text("""
+                SELECT id, status, attempts, max_attempts FROM steps
+                WHERE (status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now)
+                ORDER BY run_after, id
+                FOR UPDATE SKIP LOCKED
+                LIMIT 1"""), {"now": now}).first()
+            if row is None:
+                return None
+            if row.status != "running":
+                break
+            # The previous holder's lease ran out (worker died or hung).
             c.execute(text("""
                 UPDATE step_attempts SET outcome = 'lease_lost', ended_at = :now
                 WHERE step_id = :id AND ended_at IS NULL"""), {"id": row.id, "now": now})
+            if row.attempts < row.max_attempts:
+                break
+            # A step that keeps killing its workers would otherwise be re-claimed forever.
+            c.execute(text("""
+                UPDATE steps SET status = 'dead', lease_token = NULL, lease_until = NULL,
+                                 last_error = 'lease lost on the final attempt (did the step kill its worker?)'
+                WHERE id = :id"""), {"id": row.id})
         step = c.execute(text("""
             UPDATE steps SET status = 'running', attempts = attempts + 1, lease_token = :token,
                              lease_until = :until

@@ -91,3 +91,26 @@ def test_killed_worker_resumes_elsewhere(db, db_url):
     assert row.status == "done" and row.attempts == 2
     first, second = _attempts(db, sid)
     assert first.outcome == "lease_lost" and second.outcome == "ok" and second.worker == "B"
+
+
+def test_run_forever_survives_a_transient_error(db, monkeypatch):
+    """A dropped connection during claim must not end the worker process."""
+    from sqlalchemy.exc import OperationalError
+
+    from careledger.runner import worker as w
+
+    sid = _enqueue(db, "noop")
+    real, calls, stop = w.run_once, [], threading.Event()
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OperationalError("SELECT", {}, Exception("server closed the connection"))
+        done = real(*a, **kw)
+        if not done:
+            stop.set()
+        return done
+
+    monkeypatch.setattr(w, "run_once", flaky)
+    w.run_forever(db, "w", poll_seconds=0.01, stop=stop)
+    assert _step(db, sid).status == "done" and len(calls) >= 3

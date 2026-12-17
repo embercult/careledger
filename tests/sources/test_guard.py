@@ -72,3 +72,52 @@ def test_text_file_rejected():
 def test_corrupt_pdf_rejected_not_crashing():
     v = _guard().check(b"%PDF-1.7 garbage", "application/pdf")
     assert not v.approved and v.reason == "unreadable_file"
+
+
+def test_concurrent_pdf_checks_do_not_crash(synthetic_pdf):
+    """PDFium is not thread-safe; unguarded, two threads rendering at once crash the interpreter."""
+    import threading
+
+    guard = _guard()
+    for _ in range(6):
+        barrier, results = threading.Barrier(4), []
+
+        def go():
+            barrier.wait()
+            results.append(guard.check(synthetic_pdf, "application/pdf").approved)
+
+        threads = [threading.Thread(target=go) for _ in range(4)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        assert results == [True] * 4
+
+
+def _corrupt_page_pdf(synthetic_pdf):
+    """A PDF that opens but whose page object is broken."""
+    i = synthetic_pdf.index(b"/Type /Page") if b"/Type /Page" in synthetic_pdf else synthetic_pdf.index(b"/Type/Page")
+    return synthetic_pdf[:i] + b"/Type /Pxge" + synthetic_pdf[i + len(b"/Type /Page"):]
+
+
+def test_hostile_inputs_are_rejections_not_crashes(synthetic_pdf):
+    import io
+
+    from PIL import Image
+
+    guard = _guard()
+    bomb = io.BytesIO()
+    Image.new("1", (20000, 20000)).save(bomb, format="PNG")
+    huge = pdfium.PdfDocument.new()
+    huge.new_page(14000, 14000)  # ~38,900 px square at 200 DPI
+    huge_buf = io.BytesIO()
+    huge.save(huge_buf)
+    cases = {"png_bomb": bomb.getvalue(), "huge_page": huge_buf.getvalue(), "broken_page": _corrupt_page_pdf(synthetic_pdf)}
+    for name, data in cases.items():
+        v = guard.check(data, "")
+        assert not v.approved and v.reason in ("unreadable_file", "page_too_large", "qr_missing"), (name, v)
+
+
+def test_foreign_qr_shapes_are_bad_signatures_not_errors():
+    from careledger.sources.qr import verify_payload
+
+    for text in ("CLSYN1|x|1|é", "CLSYN1|x|²|abc", "CLSYN1|SYN-abc|١|" + "0" * 32):
+        assert verify_payload(text, SECRET) is None

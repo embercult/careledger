@@ -1,6 +1,7 @@
 """Worker loop: claim a step, run its handler while heartbeating the lease, then complete or fail (fenced)."""
 from __future__ import annotations
 
+import logging
 import os
 import socket
 import threading
@@ -12,12 +13,18 @@ from sqlalchemy.engine import Engine
 from careledger.runner.handlers import HANDLERS, Handler
 from careledger.runner.queue import Claim, claim, complete, extend, fail
 
+log = logging.getLogger("careledger.worker")
+
 
 def _heartbeat(engine: Engine, c: Claim, lease_seconds: int, stop: threading.Event) -> None:
     interval = max(lease_seconds / 3, 0.2)
     while not stop.wait(interval):
-        if not extend(engine, c, lease_seconds):
-            return  # lease lost: someone else holds the step now; our writes will be fenced out
+        try:
+            if not extend(engine, c, lease_seconds):
+                log.warning("step %s: lease lost; another worker holds it now", c.step_id)
+                return  # our later writes will be fenced out
+        except Exception:  # noqa: BLE001 - a transient DB error must not silently end the heartbeat
+            log.exception("step %s: heartbeat failed; retrying", c.step_id)
 
 
 def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLERS, *,
@@ -42,7 +49,8 @@ def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLER
         return True
     stop.set()
     beat.join()
-    complete(engine, c, output)
+    if not complete(engine, c, output):
+        log.warning("step %s attempt %s: finished after losing the lease; result discarded", c.step_id, c.attempt)
     return True
 
 
@@ -50,7 +58,12 @@ def run_forever(engine: Engine, worker: str, poll_seconds: float = 1.0, stop: th
                 handlers: dict[str, Handler] = HANDLERS, lease_seconds: int = 60) -> None:
     stop = stop or threading.Event()
     while not stop.is_set():
-        if not run_once(engine, worker, handlers, lease_seconds=lease_seconds):
+        try:
+            busy = run_once(engine, worker, handlers, lease_seconds=lease_seconds)
+        except Exception:  # noqa: BLE001 - e.g. Postgres restarting; keep the worker alive
+            log.exception("worker loop error; retrying in %s s", poll_seconds)
+            busy = False
+        if not busy:
             stop.wait(poll_seconds)
 
 
@@ -64,6 +77,7 @@ def _test_handlers() -> dict[str, Handler]:
 def main() -> None:
     from careledger.db import make_engine
 
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from careledger.settings import resolve_database_url
 
     engine = make_engine(resolve_database_url())

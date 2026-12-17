@@ -10,6 +10,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from careledger import schema
+from careledger.api.upload_gate import UploadGate
 from careledger.db import make_engine
 from careledger.intake import MAX_UPLOAD_BYTES, ingest, precheck
 from careledger.settings import Settings, load_settings
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         engine.dispose()
 
     app = FastAPI(title="CareLedger", lifespan=lifespan)
+    app.add_middleware(UploadGate)  # added first = runs inside the session middleware
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="strict",
                        https_only=False, max_age=12 * 3600)
 
@@ -66,8 +68,10 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         return {"user": user}
 
     @app.post("/api/documents", status_code=201)
-    async def upload(file: UploadFile, user: dict = Depends(current_user)):
-        data = await file.read(MAX_UPLOAD_BYTES + 1)
+    def upload(file: UploadFile, user: dict = Depends(current_user)):
+        # Sync on purpose: FastAPI runs it in a worker thread, so rendering pages for the guard does not
+        # block other requests. PDFium use is serialised by careledger.pdf.PDFIUM_LOCK.
+        data = file.file.read(MAX_UPLOAD_BYTES + 1)
         reason = precheck(data)
         if reason:
             return JSONResponse({"reason": reason}, status_code=400)

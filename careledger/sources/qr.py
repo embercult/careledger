@@ -28,10 +28,10 @@ def sign_payload(report_id: str, page_no: int, secret: bytes) -> str:
 
 def verify_payload(text: str, secret: bytes) -> tuple[str, int] | None:
     parts = text.split("|")
-    if len(parts) != 4 or parts[0] != QR_PREFIX or not parts[2].isdigit():
-        return None
+    if len(parts) != 4 or parts[0] != QR_PREFIX or not (parts[2].isascii() and parts[2].isdigit()):
+        return None  # isdigit() alone accepts '²' and Arabic-Indic digits
     report_id, page_no, sig = parts[1], int(parts[2]), parts[3]
-    if not hmac.compare_digest(sig, _sig(report_id, page_no, secret)):
+    if not hmac.compare_digest(sig.encode("utf-8"), _sig(report_id, page_no, secret).encode("ascii")):
         return None
     return report_id, page_no
 

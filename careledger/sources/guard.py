@@ -3,7 +3,7 @@
 A file is approved only if it is a PII-checked EkaCare image (by SHA-256 in the manifest) or a synthetic
 report whose every page carries a valid signed QR. Anything else is rejected with one of these reasons:
 pii_not_checked, qr_missing, qr_bad_signature, qr_unreadable, unsupported_type, unreadable_file,
-too_many_pages. It never approves by fallback.
+too_many_pages, page_too_large. It never approves by fallback.
 """
 from __future__ import annotations
 
@@ -12,11 +12,13 @@ from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Literal
 
+from careledger.pdf import PDFIUM_LOCK
 from careledger.sources.manifest import ManifestEntry
 from careledger.sources.qr import decode_qr, verify_payload
 
 MAX_PDF_PAGES = 50
 RENDER_DPI = 200
+MAX_PIXELS = 60_000_000  # ~A2 at 200 DPI; bigger pages or images are refused before decoding
 
 
 @dataclass(frozen=True)
@@ -74,8 +76,10 @@ class SourceGuard:
 
         try:
             image = Image.open(BytesIO(data))
+            if image.width * image.height > MAX_PIXELS:
+                return _reject("page_too_large", pixels=image.width * image.height)
             image.load()
-        except (UnidentifiedImageError, OSError) as exc:
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
             return _reject("unreadable_file", error=str(exc))
         reason, valid = self._page_verdict(image)
         if reason != "ok":
@@ -83,22 +87,46 @@ class SourceGuard:
         return Verdict(True, "synthetic", "ok", {"pages": [{"report_id": r, "page_no": p} for r, p in valid[:1]]})
 
     def _check_pdf(self, data: bytes) -> Verdict:
-        import pypdfium2 as pdfium
-
-        try:
-            pdf = pdfium.PdfDocument(data)
-        except pdfium.PdfiumError as exc:
-            return _reject("unreadable_file", error=str(exc))
-        if len(pdf) > MAX_PDF_PAGES:
-            return _reject("too_many_pages", pages=len(pdf))
-        if len(pdf) == 0:
-            return _reject("unreadable_file", error="no pages")
+        images = self._render_pages(data)
+        if isinstance(images, Verdict):
+            return images
         pages = []
-        for i in range(len(pdf)):
-            image = pdf[i].render(scale=RENDER_DPI / 72).to_pil()
+        for i, image in enumerate(images):
             reason, valid = self._page_verdict(image)
             if reason != "ok":
                 return _reject("qr_missing" if reason == "qr_unreadable" else reason, page_no=i + 1)
             report_id, page_no = valid[0]
             pages.append({"report_id": report_id, "page_no": page_no})
         return Verdict(True, "synthetic", "ok", {"pages": pages})
+
+    @staticmethod
+    def _render_pages(data: bytes) -> "list | Verdict":
+        """Render every page at RENDER_DPI under the PDFium lock; any failure is a rejection, never a crash."""
+        import pypdfium2 as pdfium
+
+        scale = RENDER_DPI / 72
+        with PDFIUM_LOCK:
+            try:
+                pdf = pdfium.PdfDocument(data)
+            except pdfium.PdfiumError as exc:
+                return _reject("unreadable_file", error=str(exc))
+            try:
+                if len(pdf) == 0:
+                    return _reject("unreadable_file", error="no pages")
+                if len(pdf) > MAX_PDF_PAGES:
+                    return _reject("too_many_pages", pages=len(pdf))
+                images = []
+                for i in range(len(pdf)):
+                    page = pdf[i]
+                    try:
+                        w, h = page.get_size()
+                        if (w * scale) * (h * scale) > MAX_PIXELS:
+                            return _reject("page_too_large", page_no=i + 1)
+                        images.append(page.render(scale=scale).to_pil())
+                    finally:
+                        page.close()
+                return images
+            except pdfium.PdfiumError as exc:
+                return _reject("unreadable_file", error=str(exc))
+            finally:
+                pdf.close()

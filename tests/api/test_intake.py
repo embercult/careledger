@@ -91,3 +91,44 @@ def test_list_documents_newest_first(logged_in, synthetic_pdf):
     docs = logged_in.get("/api/documents").json()
     assert [d["id"] for d in docs] == [b, a]
     assert docs[0]["duplicate_of"] == a and docs[0]["uploaded_by"] == "Viplav"
+
+
+class _InstantGuard:
+    def check(self, data, mime=""):
+        from careledger.sources.guard import Verdict
+
+        return Verdict(True, "synthetic", "ok", {})
+
+
+def test_simultaneous_duplicates_link_without_a_slow_guard(db, settings):
+    """With an instant guard the race window is wide; without the advisory lock this fails nearly every round."""
+    from careledger.db import make_engine
+
+    engine = make_engine(settings.database_url)
+    for round_ in range(10):
+        data = b"%PDF-1.7 round " + str(round_).encode()
+        barrier, results = threading.Barrier(4), []
+
+        def go():
+            barrier.wait()
+            results.append(ingest(engine, settings, _InstantGuard(), data=data, filename="r.pdf", mime="application/pdf",
+                                  channel="upload", channel_message_id=None, sender=None, user_id=None))
+
+        threads = [threading.Thread(target=go) for _ in range(4)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        originals = [r for r in results if r.duplicate_of is None]
+        assert len(results) == 4 and len(originals) == 1, round_
+        assert all(r.duplicate_of == originals[0].document_id for r in results if r is not originals[0])
+    engine.dispose()
+
+
+def test_oversized_body_refused_before_parsing(client, logged_in):
+    big = b"%PDF-" + b"0" * (MAX_UPLOAD_BYTES + 2 * 1024 * 1024)
+    r = _upload(logged_in, big)
+    assert r.status_code == 413 and r.json()["reason"] == "too_large"
+
+
+def test_upload_without_session_refused_before_parsing(client, synthetic_pdf):
+    r = client.post("/api/documents", files={"file": ("r.pdf", synthetic_pdf, "application/pdf")})
+    assert r.status_code == 401
