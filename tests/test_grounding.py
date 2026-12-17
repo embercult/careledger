@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from careledger.grounding import check_row, normalise_token, split_value
+from careledger.grounding import check_row, normalise_token, row_slopes, split_value
 from careledger.words import Word
 
 
@@ -45,34 +45,52 @@ def _line(prefix, y, angle_deg, cells, h=40):
     return out
 
 
-def _curled_page():
-    """Top rows tilted 1.4 deg, bottom rows level: the eka_002 shape that broke the page-wide skew."""
+def _curled_page(ocr_angle=None):
+    """A photo whose tilt changes smoothly down the page (eka_002: -1.4 deg at the top, ~+0.4 at the bottom).
+    OCR boxes under-report small tilts, so by default the words carry angle 0 (what RapidOCR really returned)."""
     words, rows = {}, []
-    for r in range(8):
-        angle = -1.4 if r < 4 else 0.0
+    for r in range(10):
+        angle = -1.4 + r * (1.8 / 9)
         cells = [(200, f"Test{r}"), (1400, f"{r + 1}.5"), (2750, "%")]
-        words.update(_line(f"r{r}w", 1300 + r * 150, angle, cells))
+        line = _line(f"r{r}w", 1300 + r * 150, angle, cells)
+        if ocr_angle is not None:
+            line = {k: Word(w.id, w.text, w.x0, w.y0, w.x1, w.y1, angle=ocr_angle) for k, w in line.items()}
+        words.update(line)
         rows.append(_row(f"Test{r}", f"{r + 1}.5", "%", lid=(f"r{r}w0",), vid=(f"r{r}w1",), uid=(f"r{r}w2",)))
     return words, rows
 
 
+def _check_all(rows, words):
+    slopes = row_slopes(rows, words)
+    return [check_row(row, words, image_page=True, slope=s) for row, s in zip(rows, slopes)]
+
+
 def test_curled_page_level_rows_stay_grounded():
-    words, rows = _curled_page()
-    checks = [check_row(row, words, image_page=True) for row in rows]
+    words, rows = _curled_page(ocr_angle=0.0)
+    checks = _check_all(rows, words)
     assert all(c.grounded for c in checks), [c.reasons for c in checks]
 
 
-def test_tilt_matters_without_line_angle():
+def test_tilt_matters_without_correction():
     """Sanity: the top rows really are out of line if compared flat."""
-    words, rows = _curled_page()
+    words, rows = _curled_page(ocr_angle=0.0)
     assert not check_row(rows[0], words, image_page=False).same_row
 
 
 def test_next_row_fails_on_tilted_line():
-    words, rows = _curled_page()
-    wrong = dict(rows[0], value_raw="2.5", value_ids=["r1w1"])
-    c = check_row(wrong, words, image_page=True)
-    assert not c.grounded and "not_same_row" in c.reasons
+    words, rows = _curled_page(ocr_angle=0.0)
+    rows[0] = dict(rows[0], value_raw="2.5", value_ids=["r1w1"])
+    checks = _check_all(rows, words)
+    assert not checks[0].grounded and "not_same_row" in checks[0].reasons
+    assert all(c.grounded for c in checks[1:])
+
+
+def test_a_wrong_row_cannot_justify_itself():
+    """Leave-one-out: a row's slope comes from its neighbours, never from its own citation."""
+    words, rows = _curled_page(ocr_angle=0.0)
+    slopes_before = row_slopes(rows, words)
+    rows[5] = dict(rows[5], value_raw="7.5", value_ids=["r6w1"])
+    assert row_slopes(rows, words)[5] == slopes_before[5]
 
 
 def test_single_row_page():

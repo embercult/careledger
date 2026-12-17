@@ -29,4 +29,10 @@ def pages(engine: Engine, claim: Claim) -> str | None:
     return handle_pages(engine, claim, data_dir=_data_dir())
 
 
-HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages}
+def words(engine: Engine, claim: Claim) -> str | None:
+    from careledger.pipeline.words import handle_words
+
+    return handle_words(engine, claim, data_dir=_data_dir())
+
+
+HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages, "words": words}
