@@ -1,3 +1,54 @@
+import { useQuery } from "@tanstack/react-query";
+import { api, type Brief, unwrap } from "../api/client";
+import { briefRoute } from "../router";
+import "./brief.css";
+
+const cite = (v: Brief["analytes"][number]["values"][number]) =>
+  `report ${v.document_id.slice(0, 8)}, page ${v.page_no}, checked by ${v.reviewed_by ?? "unknown"}`;
+
 export function BriefPage() {
-  return <h1>Doctor brief</h1>;
+  const { patientId } = briefRoute.useParams();
+  const id = Number(patientId);
+  const brief = useQuery({
+    queryKey: ["brief", id],
+    queryFn: async () => unwrap(await api.GET("/api/patients/{patient_id}/brief", { params: { path: { patient_id: id } } })),
+  });
+  if (brief.isLoading) return <p className="muted">Loading…</p>;
+  if (!brief.data) return <p className="error">Could not load the brief.</p>;
+  const b = brief.data;
+  return (
+    <article className="brief">
+      <header>
+        <h1>Lab summary for {b.patient.display_name}</h1>
+        <p>Prepared {new Date().toLocaleDateString()} with CareLedger.</p>
+        <p className="assurance">Only values checked by a family member against the original report are listed.
+          Each value names the report page it came from and who checked it.</p>
+        <button className="no-print" onClick={() => window.print()}>Print</button>
+      </header>
+      {b.analytes.length === 0 ? (
+        <p className="muted">No checked values yet.</p>
+      ) : (
+        <table>
+          <thead><tr><th>Test</th><th>Latest</th><th>Date</th><th>Earlier</th></tr></thead>
+          <tbody>
+            {b.analytes.map((a) => {
+              const [latest, ...earlier] = a.values;
+              return (
+                <tr key={a.label}>
+                  <td>{a.label}</td>
+                  <td><strong>{latest?.value} {latest?.unit}</strong>{latest && <div className="cite">{cite(latest)}</div>}</td>
+                  <td>{latest?.collection_date ?? "—"}</td>
+                  <td>{earlier.slice(0, 3).map((v) => (
+                    <div key={v.fact_id}>{v.value} {v.unit} <span className="muted">({v.collection_date ?? "date unknown"})</span>
+                      <div className="cite">{cite(v)}</div></div>
+                  ))}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <footer className="muted">Values are as printed on the lab reports. This summary is not medical advice.</footer>
+    </article>
+  );
 }
