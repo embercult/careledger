@@ -90,6 +90,9 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
     from careledger.api.review_routes import make_router
 
     app.include_router(make_router(engine, settings, current_user))
+    from careledger.whatsapp.webhook import make_router as whatsapp_router
+
+    app.include_router(whatsapp_router(engine, settings))  # signed by Meta, not a login session
 
     @app.get("/api/documents", response_model=list[m.DocumentRow])
     def list_documents(user: dict = Depends(current_user)):

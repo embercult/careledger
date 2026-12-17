@@ -13,6 +13,9 @@ class Settings:
     qr_secret: bytes
     session_secret: str
     seed_password: str
+    # WhatsApp (step 7, decision 069): the Meta app secret signs webhooks; the verify token answers Meta's challenge.
+    whatsapp_app_secret: str | None = None
+    whatsapp_verify_token: str | None = None
 
 
 def _require(name: str) -> str:
@@ -45,4 +48,6 @@ def load_settings() -> Settings:
         qr_secret=bytes.fromhex(_require("QR_SECRET")),
         session_secret=_require("SESSION_SECRET"),
         seed_password=_require("SEED_PASSWORD"),
+        whatsapp_app_secret=os.environ.get("WHATSAPP_APP_SECRET") or None,
+        whatsapp_verify_token=os.environ.get("WHATSAPP_VERIFY_TOKEN") or None,
     )

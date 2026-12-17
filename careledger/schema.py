@@ -238,3 +238,35 @@ layouts = Table(
     Column("trusted_at", DateTime(timezone=True)),
     Column("revoked_at", DateTime(timezone=True)),
 )
+
+
+# Step 7: WhatsApp intake (decision 069)
+allowed_senders = Table(
+    "allowed_senders", metadata,
+    Column("phone", Text, primary_key=True),  # digits only, country code first, as Meta's wa_id
+    Column("label", Text),
+)
+
+whatsapp_inbox = Table(
+    "whatsapp_inbox", metadata,
+    Column("id", BigInteger, primary_key=True),
+    Column("message_id", Text, nullable=False, unique=True),  # Meta's id: a retried webhook is a no-op
+    Column("sender", Text, nullable=False),
+    Column("media_id", Text),
+    Column("mime", Text),
+    Column("filename", Text),
+    Column("received_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("status", Text, nullable=False),  # queued | done | failed | ignored
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("document_id", UUID(as_uuid=True), ForeignKey("documents.id")),
+    Column("error", Text),
+)
+
+whatsapp_outbox = Table(
+    "whatsapp_outbox", metadata,
+    Column("id", BigInteger, primary_key=True),
+    Column("to_phone", Text, nullable=False),
+    Column("body", Text, nullable=False),
+    Column("in_reply_to", Text),
+    Column("sent_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
