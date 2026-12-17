@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{document_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trace */
+        get: operations["trace_api_documents__document_id__trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facts/{fact_id}": {
         parameters: {
             query?: never;
@@ -272,6 +289,8 @@ export interface components {
         };
         /** BriefAnalyte */
         BriefAnalyte: {
+            /** Analyte Key */
+            analyte_key: string | null;
             /** Label */
             label: string;
             /** Values */
@@ -472,6 +491,8 @@ export interface components {
         };
         /** TimelinePoint */
         TimelinePoint: {
+            /** Analyte Key */
+            analyte_key: string | null;
             /** Collection Date */
             collection_date: string | null;
             /** Fact Id */
@@ -486,6 +507,97 @@ export interface components {
             unit: string | null;
             /** Value */
             value: string;
+        };
+        /** Trace */
+        Trace: {
+            document: components["schemas"]["TraceDocument"];
+            /** Facts */
+            facts: components["schemas"]["TraceFact"][];
+            /** Llm Calls */
+            llm_calls: components["schemas"]["TraceCall"][];
+            /** Steps */
+            steps: components["schemas"]["TraceStep"][];
+        };
+        /** TraceAttempt */
+        TraceAttempt: {
+            /** Attempt */
+            attempt: number;
+            /** Ended At */
+            ended_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Outcome */
+            outcome: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Worker */
+            worker: string;
+        };
+        /** TraceCall */
+        TraceCall: {
+            /** Cache Hit */
+            cache_hit: boolean;
+            /** Error */
+            error: string | null;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Latency S */
+            latency_s: number | null;
+            /** Model */
+            model: string;
+            /** Outcome */
+            outcome: string;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Page No */
+            page_no: number;
+            /** Ts */
+            ts: string | null;
+        };
+        /** TraceDocument */
+        TraceDocument: {
+            /** Id */
+            id: string;
+            /** Received At */
+            received_at: string | null;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+        };
+        /** TraceFact */
+        TraceFact: {
+            /** Gates */
+            gates: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Status */
+            status: string;
+            /** Unit */
+            unit: string | null;
+            /** Value */
+            value: string;
+        };
+        /** TraceStep */
+        TraceStep: {
+            /** Attempts */
+            attempts: number;
+            /** Attempts Detail */
+            attempts_detail: components["schemas"]["TraceAttempt"][];
+            /** Deferrals */
+            deferrals: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Output */
+            output: string | null;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string;
         };
         /** UploadResult */
         UploadResult: {
@@ -612,6 +724,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+        };
+    };
+    trace_api_documents__document_id__trace_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

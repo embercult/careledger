@@ -3,7 +3,7 @@ import { mockServer } from "../test/server";
 import { ME, renderApp } from "../test/render";
 
 const PATIENTS = [{ id: 2, display_name: "Ramesh Kumar", sex: "M", birth_year: 1954 }];
-const point = (over: Record<string, unknown>) => ({ fact_id: "f", label: "HbA1c", value: "6.1", unit: "%",
+const point = (over: Record<string, unknown>) => ({ fact_id: "f", analyte_key: null, label: "HbA1c", value: "6.1", unit: "%",
   collection_date: "2026-01-10", status: "verified", human_verified: true, ...over });
 
 function setup(points: unknown[]) {

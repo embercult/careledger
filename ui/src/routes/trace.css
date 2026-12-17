@@ -1,0 +1,9 @@
+.trace table { width: 100%; border-collapse: collapse; background: var(--panel); margin-bottom: 1rem; font-size: 0.9rem; }
+.trace th, .trace td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.trace td ul { margin: 0.2rem 0 0 1rem; padding: 0; color: var(--bad); }
+.gates-wrap { overflow-x: auto; }
+table.gates th { font-size: 0.75rem; text-transform: capitalize; }
+td.gate.pass { color: var(--ok); }
+td.gate.fail { color: var(--bad); font-weight: 600; }
+td.gate.n\/a { color: var(--muted); }
+.why ul { margin: 0.2rem 0 0.6rem 1.1rem; padding: 0; }

@@ -222,3 +222,15 @@ test("the patient question shows the report's first page", async () => {
   expect(await screen.findByText(/whose report is this/i)).toBeInTheDocument();
   expect(screen.getByAltText("Original report page")).toHaveAttribute("src", "/api/pages/7/image");
 });
+
+test("fact panel lists why the value needs review", async () => {
+  setup(factItem({ gates: { grounded: { result: "pass", reasons: [] }, layout_trusted: { result: "fail", detail: "" },
+                            patient_resolved: { result: "fail" }, read_b_agrees: { result: "pass" },
+                            always_review: { abnormal: true, image_page: false } } }));
+  renderApp("/review");
+  const why = await screen.findByRole("list", { name: /why this needs your review/i });
+  expect(why).toHaveTextContent(/this lab's layout is not yet trusted/i);
+  expect(why).toHaveTextContent(/the parent has not been chosen/i);
+  expect(why).toHaveTextContent(/outside the printed range/i);
+  expect(why).not.toHaveTextContent(/second read/i);
+});

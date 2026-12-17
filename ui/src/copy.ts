@@ -45,3 +45,38 @@ export const DISMISS_CODES: { code: string; label: string }[] = [
 export function reasonText(code: string | null | undefined): string {
   return (code && REJECT_REASONS[code]) || "The file was not accepted.";
 }
+
+/** Why a value was not accepted automatically: one line per failing gate (design §7). */
+export const GATE_TEXT: Record<string, string> = {
+  approved_source: "the file is not from an approved source",
+  grounded: "the value could not be confirmed on the page",
+  read_b_agrees: "the second, rule-based read of the table did not find the same value",
+  exact_alias_loinc: "the test name is not one CareLedger knows exactly",
+  unit_valid: "the unit is not in the unit table",
+  value_plausible: "the value is outside plausible limits — possibly a misread",
+  flag_consistent: "the printed high/low flag does not match the printed range",
+  dates_valid: "the report dates are missing or implausible",
+  layout_trusted: "this lab's layout is not yet trusted (3 fully checked reports needed)",
+  patient_resolved: "the parent has not been chosen",
+  grouping_certain: "it is not certain which report this page belongs to",
+  text_layer_page: "the page is a photo or scan",
+};
+
+export const ALWAYS_TEXT: Record<string, string> = {
+  image_page: "values from photos are always checked by a person",
+  abnormal: "the value is outside the printed range or flagged",
+  censored_or_qualitative: "the result is a 'less than' or a word result",
+  low_ocr_confidence: "the text reader was unsure of some characters",
+};
+
+/** Failing gates and always-review conditions in plain words ('grounded' has its own badge). */
+export function whyReview(gates: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const [name, text] of Object.entries(GATE_TEXT)) {
+    const g = gates[name] as { result?: string } | undefined;
+    if (name !== "grounded" && g && g.result !== "pass") out.push(text);
+  }
+  const always = (gates["always_review"] ?? {}) as Record<string, boolean>;
+  for (const [name, on] of Object.entries(always)) if (on && ALWAYS_TEXT[name]) out.push(ALWAYS_TEXT[name]!);
+  return out;
+}

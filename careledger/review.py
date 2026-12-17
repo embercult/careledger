@@ -199,12 +199,23 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
     return {"report_id": str(report_id), "patient_id": patient_id}
 
 
+def _label(fact) -> str:
+    """Display name of the fact's analyte when normalised (so 'Blood Urea' and 'UREA' are one series)."""
+    if fact.analyte_key:
+        from careledger.data import load_analytes
+
+        names = {a.key: a.display_name for a in load_analytes()}
+        if fact.analyte_key in names:
+            return names[fact.analyte_key]
+    return fact.label_text or fact.label_raw
+
+
 def timeline(engine: Engine, patient_id: int) -> list[dict]:
     with engine.connect() as c:
         rows = c.execute(select(f, r.c.collection_date).select_from(f.join(r, f.c.report_id == r.c.id))
                          .where(r.c.patient_id == patient_id, f.c.status.in_(("verified", "auto_accepted")))
                          .order_by(r.c.collection_date, f.c.label_text)).all()
-    return [{"fact_id": str(x.id), "label": x.label_text or x.label_raw, "value": x.value_raw,
+    return [{"fact_id": str(x.id), "analyte_key": x.analyte_key, "label": _label(x), "value": x.value_raw,
              "unit": x.unit_text or x.unit_raw, "collection_date": x.collection_date.isoformat() if x.collection_date else None,
              "status": x.status, "human_verified": x.status == "verified"} for x in rows]
 
@@ -221,12 +232,12 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
                                       .outerjoin(u, f.c.reviewed_by == u.c.id))
                          .where(r.c.patient_id == patient_id, f.c.status == "verified")).all()
     groups: dict[str, list] = {}
-    for x in rows:
-        groups.setdefault(x.label_text or x.label_raw, []).append(x)
+    for x in rows:  # one entry per analyte (LOINC) when known, otherwise per printed name
+        groups.setdefault(x.analyte_key or f"label:{x.label_text or x.label_raw}", []).append(x)
     analytes = []
-    for label in sorted(groups):
-        values = sorted(groups[label], key=lambda x: x.collection_date or datetime.min.date(), reverse=True)
-        analytes.append({"label": label, "values": [
+    for key in sorted(groups, key=lambda k: _label(groups[k][0]).casefold()):
+        values = sorted(groups[key], key=lambda x: x.collection_date or datetime.min.date(), reverse=True)
+        analytes.append({"analyte_key": values[0].analyte_key, "label": _label(values[0]), "values": [
             {"fact_id": str(x.id), "value": x.value_raw, "unit": x.unit_text or x.unit_raw,
              "collection_date": x.collection_date.isoformat() if x.collection_date else None,
              "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.reviewer} for x in values]})

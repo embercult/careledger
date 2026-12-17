@@ -77,6 +77,15 @@ def make_router(engine, settings, current_user) -> APIRouter:
             raise HTTPException(404, "no such page")
         return FileResponse(Path(settings.data_dir) / ref, media_type="image/png")
 
+    @router.get("/documents/{document_id}/trace", response_model=m.Trace)
+    def trace(document_id: uuid.UUID):
+        from careledger.trace import NotFound as TraceNotFound, document_trace
+
+        try:
+            return document_trace(engine, document_id)
+        except TraceNotFound as exc:
+            raise HTTPException(404, "no such document") from exc
+
     @router.get("/patients", response_model=list[m.Patient])
     def patients():
         with engine.connect() as c:

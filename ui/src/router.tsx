@@ -9,6 +9,7 @@ import { LoginPage } from "./routes/login";
 import { ReviewPage } from "./routes/review";
 import { Shell } from "./routes/shell";
 import { TimelinePage } from "./routes/timeline";
+import { TracePage } from "./routes/trace";
 
 export interface RouterContext { queryClient: QueryClient }
 
@@ -45,8 +46,12 @@ export const briefRoute = createRoute({
   getParentRoute: () => shellRoute, path: "/patients/$patientId/brief", component: BriefPage,
 });
 
+export const traceRoute = createRoute({
+  getParentRoute: () => shellRoute, path: "/documents/$documentId/trace", component: TracePage,
+});
+
 const routeTree = rootRoute.addChildren([
-  loginRoute, shellRoute.addChildren([inboxRoute, reviewRoute, timelineRoute, briefRoute]),
+  loginRoute, shellRoute.addChildren([inboxRoute, reviewRoute, timelineRoute, briefRoute, traceRoute]),
 ]);
 
 export function makeRouter(queryClient: QueryClient, history?: RouterHistory) {

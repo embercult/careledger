@@ -115,6 +115,7 @@ class AssignResult(BaseModel):
 
 class TimelinePoint(BaseModel):
     fact_id: str
+    analyte_key: str | None
     label: str
     value: str
     unit: str | None
@@ -134,6 +135,7 @@ class BriefValue(BaseModel):
 
 
 class BriefAnalyte(BaseModel):
+    analyte_key: str | None
     label: str
     values: list[BriefValue]
 
@@ -147,3 +149,57 @@ class Brief(BaseModel):
     patient: BriefPatient
     analytes: list[BriefAnalyte]
     note: str
+
+
+class TraceAttempt(BaseModel):
+    attempt: int
+    started_at: str | None
+    ended_at: str | None
+    outcome: str | None
+    error: str | None
+    worker: str
+
+
+class TraceStep(BaseModel):
+    step: str
+    status: str
+    attempts: int
+    deferrals: int
+    last_error: str | None
+    output: str | None
+    attempts_detail: list[TraceAttempt]
+
+
+class TraceCall(BaseModel):
+    page_no: int
+    model: str
+    cache_hit: bool
+    latency_s: float | None
+    input_tokens: int | None
+    output_tokens: int | None
+    outcome: str
+    error: str | None
+    ts: str | None
+
+
+class TraceFact(BaseModel):
+    id: str
+    label: str
+    value: str
+    unit: str | None
+    status: str
+    gates: dict[str, Any]
+
+
+class TraceDocument(BaseModel):
+    id: str
+    status: str
+    source: str
+    received_at: str | None
+
+
+class Trace(BaseModel):
+    document: TraceDocument
+    steps: list[TraceStep]
+    llm_calls: list[TraceCall]
+    facts: list[TraceFact]

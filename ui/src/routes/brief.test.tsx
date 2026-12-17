@@ -8,10 +8,10 @@ const BRIEF = {
   patient: { id: 1, display_name: "Sushila Devi" },
   note: "Only human-verified values are included.",
   analytes: [
-    { label: "HbA1c", values: [
+    { analyte_key: "hba1c", label: "HbA1c", values: [
       { fact_id: "a", value: "6.4", unit: "%", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" },
       { fact_id: "b", value: "6.1", unit: "%", collection_date: "2026-01-10", document_id: "9a77b001-2222", page_no: 2, reviewed_by: "Sibling" }] },
-    { label: "Urea", values: [
+    { analyte_key: "urea", label: "Urea", values: [
       { fact_id: "c", value: "32", unit: "mg/dL", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" }] },
   ],
 };

@@ -74,7 +74,7 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
   if (rows.length === 0) return <p className="muted">No reports yet.</p>;
   return (
     <table className="docs">
-      <thead><tr><th>Received</th><th>Source</th><th>Status</th><th>Uploaded by</th></tr></thead>
+      <thead><tr><th>Received</th><th>Source</th><th>Status</th><th>Uploaded by</th><th /></tr></thead>
       <tbody>
         {rows.map((d) => (
           <tr key={d.id} className={`status-${d.status}`}>
@@ -86,6 +86,9 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
               {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
             </td>
             <td>{d.uploaded_by ?? "—"}</td>
+            <td>{d.status !== "rejected" && (
+              <Link to="/documents/$documentId/trace" params={{ documentId: d.id }}>Trace</Link>
+            )}</td>
           </tr>
         ))}
       </tbody>

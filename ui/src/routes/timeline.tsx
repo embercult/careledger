@@ -8,10 +8,15 @@ import "./timeline.css";
 const UNREVIEWED = "auto-checked, not yet reviewed";
 const REVIEWED = "checked by a family member";
 
+/** One series per analyte (LOINC) when known, so 'Urea' and 'Blood Urea' are one line; else per printed name. */
 function byLabel(points: TimelinePoint[]): [string, TimelinePoint[]][] {
   const groups = new Map<string, TimelinePoint[]>();
-  for (const p of points) groups.set(p.label, [...(groups.get(p.label) ?? []), p]);
-  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  for (const p of points) {
+    const key = p.analyte_key ?? `label:${p.label}`;
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  return [...groups.values()].map((pts): [string, TimelinePoint[]] => [pts[0]!.label, pts])
+    .sort(([a], [b]) => a.localeCompare(b));
 }
 
 const num = (v: string) => Number.parseFloat(v.replace(/,/g, ""));

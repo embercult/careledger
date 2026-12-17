@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { FactView } from "../api/client";
-import { GROUNDING_REASONS } from "../copy";
+import { GROUNDING_REASONS, whyReview } from "../copy";
 import { useShortcuts } from "./useShortcuts";
 
 export const REJECT_REASONS = ["Not a test result", "Duplicate row", "Unreadable", "Other"];
@@ -72,6 +72,12 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
           <strong>We could not confirm this value on the page.</strong>
           <ul>{(grounded.reasons ?? []).map((r) => <li key={r}>{GROUNDING_REASONS[r] ?? r}</li>)}</ul>
           Check the highlighted page carefully before accepting it.
+        </div>
+      )}
+      {whyReview(fact.gates).length > 0 && (
+        <div className="why">
+          <p className="muted">Why this needs your review:</p>
+          <ul aria-label="Why this needs your review">{whyReview(fact.gates).map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       )}
       {unitGate.result === "fail" && (
