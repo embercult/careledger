@@ -72,6 +72,8 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [064](#064-reports-are-formed-from-pages-by-header) | Reports are formed from pages by header | Accepted | 2026-12-18 |
 | [065](#065-duplicates-suppressed-only-on-an-exact-content-match) | Duplicates suppressed only on an exact content match | Accepted | 2026-12-18 |
 | [066](#066-same-report-is-a-question-never-a-guess) | "Same report?" is a question, never a guess | Accepted | 2026-12-18 |
+| [067](#067-demo-mode-replays-a-pack-keyed-by-page-content) | Demo mode replays a pack keyed by page content | Accepted | 2026-12-18 |
+| [068](#068-docker-compose-written-not-yet-run) | Docker Compose: written, not yet run | Accepted | 2026-12-18 |
 | [047](#047-one-report-per-document-until-step-5) | (047 superseded by 064) | Superseded | 2026-12-18 |
 
 ---
@@ -483,3 +485,13 @@ A test printed more than once on a report (glucose fasting and PP both "Glucose"
 ## 066 "Same report?" is a question, never a guess
 **Decision.** A new report is asked about when an earlier report from another file has the same lab, collection date and parent, arrived within 72 h, and shares no test with it (one report sent as two photos). The answer is a person's. "Yes" moves the pages and values into the earlier report and sends decided values back to review. "No" keeps both. While the question is open, its values fail `grouping_certain`.
 **Trade-off accepted.** Two genuinely separate same-day reports from one lab (e.g. a lipid panel and a thyroid panel) are asked about: one extra click, never a wrong merge.
+
+## 067 Demo mode replays a pack keyed by page content
+**Context.** The design asks for a demo mode that "replays from a warmed cache". The Gemini cache key includes the document id (decision 040), so a warmed cache cannot replay into a fresh database. The free tier also runs out or goes busy (it did, twice, during step 4 and 5 eval runs).
+**Decision.** A separate pack, `demo/pack.jsonl`, holds recorded read-A answers keyed by page number, page-image hash, prompt hash, model and schema version, never by document id. It covers only the nine committed synthetic demo PDFs, which are committed because the keys hash their rendered pages. `ReplayClient` keeps the live client's rules: the approved-source re-check, and every call logged. A miss dead-letters the step with "not in the demo pack" and never calls Gemini. The resilience demos (`kill-worker`, `quota`, `misaligned`, `duplicate`) read A from the generator's ground truth, and say so. Each runs the real runner, gates and database and prints a short true story. The quota error and the misread are simulated; the kill is a real process kill.
+**Trade-off accepted.** The video's replayed answers are from one recording, not a live call. That is stated on screen.
+
+## 068 Docker Compose: written, not yet run
+**Decision.** `compose.yaml` runs `postgres:16`, a one-shot `migrate`, `api` and `worker` from one multi-stage image. The first stage builds the UI; the second is Python with uv, with the OCR models baked in. Secrets come from `.env` and never enter the image, which `.dockerignore` and a test pin.
+**Honest status.** The Docker engine would not start on the development machine without the author (decision 011), so the image has never been built and the stack never run. The compose file passes `docker compose config`, and static tests check the services, the variables `settings.py` requires and the ignore list. Until it is run, the README says "not yet run".
+**What would change it.** Running `docker compose up --build` once. Any fix it needs is a small follow-up.

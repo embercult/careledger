@@ -3,7 +3,7 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
-**Status:** steps 0–5 are built (step 4: the evaluation, below; step 5: reports formed from pages by header, the parent chosen from the header when unique and printed, resent reports suppressed, amendments reviewed, "same report?" asked for reports sent as two files) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
+**Status:** steps 0–6 are built (step 6: resilience demos, demo mode, Docker Compose — the Compose files are written but not yet run, see below) (step 4: the evaluation, below; step 5: reports formed from pages by header, the parent chosen from the header when unique and printed, resent reports suppressed, amendments reviewed, "same report?" asked for reports sent as two files) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
 (one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
 Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
 printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
@@ -87,6 +87,32 @@ ways a misread name could reach the wrong parent and ways suppression could hide
 values. Now a disputed unit must be chosen by the reviewer ([decision 061](docs/decisions/README.md)). The
 independent review then found the first fault run tested only 1 of 20 faults. Both are in the decision log.
 Limitations are listed at the end of RESULTS.md.
+
+## Demo mode and resilience demos
+
+```powershell
+uv run python -m careledger.demo load          # the demo set with Gemini's recorded answers (no key, no quota)
+uv run python -m careledger.demo kill-worker   # a worker process killed mid-step; another resumes after its lease
+uv run python -m careledger.demo quota         # a 429 reschedules the step without spending an attempt (simulated)
+uv run python -m careledger.demo misaligned    # the model cites the next row's number; grounding catches it
+uv run python -m careledger.demo duplicate     # the same report sent twice is suppressed and linked
+```
+
+Demo mode (`CARELEDGER_DEMO=1` for the worker) replays real Gemini answers from `demo/pack.jsonl`, keyed by
+page content, for the nine committed synthetic PDFs in `demo/files/`. A page not in the pack is dead-lettered,
+never sent to Gemini ([decision 067](docs/decisions/README.md)). `python -m careledger.demo record` makes the
+pack once, with a key. The resilience demos read A from the generator's ground truth; the runner, gates and
+database are the real ones.
+
+## Run it with Docker
+
+```powershell
+docker compose up --build        # postgres:16, migrate, api (http://127.0.0.1:8000), worker
+```
+
+**Not yet run.** The Docker engine would not start on the development machine without the author, so the image
+has not been built ([decision 068](docs/decisions/README.md)). The compose file passes `docker compose config`,
+and static tests pin its services and variables. Everything else above runs natively.
 
 ## Tests
 

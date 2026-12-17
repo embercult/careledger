@@ -82,6 +82,12 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **Found by the eval tooling:** a run that hit the daily quota overwrote RESULTS.md with empty tables. Incomplete runs now go to RESULTS.partial.md.
 - [ ] Rerun slices A–C on step 5 code after the quota resets.
 
+### Captured in step 6
+- [x] **Failure demos as one-liners** (`python -m careledger.demo …`): a real worker process killed mid-step and resumed after its lease (the killed worker's token is then rejected); a quota wait that spends no attempt; a misread caught by grounding; a duplicate suppressed. Each prints a short, true story with a trace link.
+- [x] **Demo mode:** Gemini's real answers replayed from a pack keyed by page content, so the video does not depend on the free tier being up. A miss never falls back to a live call.
+- [ ] Record the pack (`python -m careledger.demo record`) after the quota resets.
+- [ ] Docker: written and statically checked, **not run** (engine not started). Run `docker compose up --build` once before claiming it on camera.
+
 ## Open items
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
