@@ -32,11 +32,24 @@ def test_sha256_not_unique(db):
 
 
 def test_migrations_match_schema_module(db):
-    """Migrations are frozen SQL; this catches schema.py drifting from what the migrations create."""
+    """Migrations are frozen SQL; this catches schema.py drifting from what the migrations create:
+    column names, type classes, nullability and index names."""
     from sqlalchemy import MetaData
 
     live = MetaData()
     live.reflect(db)
     for table in schema.metadata.sorted_tables:
         assert table.name in live.tables, table.name
-        assert {c.name for c in table.columns} == {c.name for c in live.tables[table.name].columns}, table.name
+        real = live.tables[table.name]
+        assert {c.name for c in table.columns} == {c.name for c in real.columns}, table.name
+        for col in table.columns:
+            other = real.columns[col.name]
+            assert col.nullable == other.nullable, (table.name, col.name, "nullable")
+            assert type(col.type)._type_affinity == type(other.type)._type_affinity or \
+                col.type.compile(dialect=db.dialect) == other.type.compile(dialect=db.dialect), (table.name, col.name)
+        assert {i.name for i in table.indexes} <= {i.name for i in real.indexes}, table.name
+    with db.connect() as c:
+        live_index_names = {r[0] for r in c.exec_driver_sql("SELECT indexname FROM pg_indexes WHERE schemaname='public'")}
+    declared = {i.name for t in schema.metadata.sorted_tables for i in t.indexes}
+    assert declared <= live_index_names
+    assert {"uq_documents_channel_message", "ix_steps_ready"} <= declared

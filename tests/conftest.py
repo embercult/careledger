@@ -54,5 +54,11 @@ def db(_engine):
         tables = [r[0] for r in c.execute(text(
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version'"))]
         if tables:
+            # audit_events refuses TRUNCATE by trigger; tests run as superuser and switch triggers off
+            # for this session only. Application connections never do this.
+            c.execute(text("SET LOCAL session_replication_role = replica"))
             c.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+    from careledger.patients import seed_patients
+
+    seed_patients(_engine)  # the migration seeds them; truncation removed them
     return _engine

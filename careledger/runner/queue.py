@@ -133,3 +133,18 @@ def extend(engine: Engine, claim_: Claim, lease_seconds: int = 60, *, now: datet
             RETURNING id"""), {"until": now + timedelta(seconds=lease_seconds), "id": claim_.step_id,
                                "token": claim_.lease_token}).first()
     return row is not None
+
+
+def defer(engine: Engine, claim_: Claim, until: datetime, reason: str, *, now: datetime | None = None) -> bool:
+    """Put the step back until `until` without spending an attempt (quota waits). Fenced."""
+    now = _now(now)
+    with engine.begin() as c:
+        row = c.execute(text("""
+            UPDATE steps SET status = 'queued', run_after = :until, attempts = attempts - 1,
+                             deferrals = deferrals + 1, lease_token = NULL, lease_until = NULL
+            WHERE id = :id AND lease_token = :token AND status = 'running'
+            RETURNING id"""), {"until": until, "id": claim_.step_id, "token": claim_.lease_token}).first()
+        if row is None:
+            return False
+        _close_attempt(c, claim_, "error", f"deferred: {reason}", now)
+    return True
