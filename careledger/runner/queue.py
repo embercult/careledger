@@ -45,17 +45,26 @@ def enqueue(conn: Connection, document_id: uuid.UUID, step: str, *, run_after: d
                         {"doc": document_id, "step": step}).scalar_one()
 
 
-def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime | None = None) -> Claim | None:
+DEMO_SENDER = "demo"  # documents sent by the demos (step 6) are worked only by the demo that sent them
+
+
+def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime | None = None,
+          document_id=None) -> Claim | None:
+    """`document_id`: take only that document's steps (the demos). Without it, a worker never takes a demo's
+    steps, so a demo and a normal worker on the same database cannot interfere (decision 067)."""
     now = _now(now)
     token = uuid.uuid4()
+    scope = ("AND document_id = :doc" if document_id is not None else
+             "AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = steps.document_id AND d.sender = :demo)")
     with engine.begin() as c:
         while True:
-            row = c.execute(text("""
+            row = c.execute(text(f"""
                 SELECT id, status, attempts, max_attempts FROM steps
-                WHERE (status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now)
+                WHERE ((status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now))
+                {scope}
                 ORDER BY run_after, id
                 FOR UPDATE SKIP LOCKED
-                LIMIT 1"""), {"now": now}).first()
+                LIMIT 1"""), {"now": now, "doc": document_id, "demo": DEMO_SENDER}).first()
             if row is None:
                 return None
             if row.status != "running":

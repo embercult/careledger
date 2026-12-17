@@ -94,24 +94,49 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
                     "extract": lambda e, c, cl=client: handle_extract(e, c, data_dir=settings.data_dir,
                                                                       client_factory=lambda _e: cl),
                     "route": lambda e, c: handle_route(e, c)}
-        while run_once(engine, "demo", handlers=handlers):
+        while run_once(engine, "demo", handlers=handlers, document_id=doc):
             pass
         docs.append(doc)
     return docs
 
 
+class IncompleteRecording(Exception):
+    """A demo file did not finish (quota, outage); the previous pack is kept."""
+
+
+def _unfinished(engine, docs) -> list:
+    from sqlalchemy import text
+
+    with engine.connect() as c:
+        return [str(d) for d in docs if c.execute(text(
+            "SELECT count(*) FROM steps WHERE document_id = :d AND status <> 'done'"), {"d": d}).scalar()
+            or c.execute(text("SELECT status FROM documents WHERE id = :d"), {"d": d}).scalar() != "done"]
+
+
 def record(engine, settings, files: list[DemoFile], pack_path: Path, *, client_factory) -> list:
     """client_factory(engine, truths) -> a live read-A client (GeminiClient in use; a stand-in in tests)."""
+    pack_path = Path(pack_path)
+    tmp = pack_path.with_suffix(".recording")
+    tmp.unlink(missing_ok=True)
     truths: dict = {}
     live = client_factory(engine, truths)
-    rec = RecordingClient(live, pack_path)
+    rec = RecordingClient(live, tmp)
 
     def client_for(doc, f):
         truths[doc] = f.truth
         return rec
 
-    return _run(engine, settings, files, client_for)
+    docs = _run(engine, settings, files, client_for)
+    unfinished = _unfinished(engine, docs)
+    if unfinished:
+        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish; kept {pack_path}")
+    tmp.replace(pack_path)  # all or nothing: never a partial pack
+    return docs
 
 
 def load(engine, settings, files: list[DemoFile], *, client) -> list:
-    return _run(engine, settings, files, lambda doc, f: client)
+    docs = _run(engine, settings, files, lambda doc, f: client)
+    unfinished = _unfinished(engine, docs)
+    if unfinished:
+        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish (is the pack recorded?)")
+    return docs

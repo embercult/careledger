@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
+from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 from typing import Literal
 
 from careledger.pdf import PDFIUM_LOCK
@@ -43,6 +45,23 @@ def _reject(reason: str, **detail) -> Verdict:
     return Verdict(False, "none", reason, detail)
 
 
+DEMO_LIST = Path(__file__).resolve().parents[2] / "demo" / "files.sha256"
+
+
+@lru_cache(maxsize=1)
+def demo_files() -> dict[str, str]:
+    """sha256 -> file name of the committed demo PDFs (`sha256  name` per line, as sha256sum writes it). They carry
+    a QR signed with the author's secret, so on a fresh clone the QR check alone would refuse them."""
+    if not DEMO_LIST.exists():
+        return {}
+    out = {}
+    for line in DEMO_LIST.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            sha, name = line.split(maxsplit=1)
+            out[sha] = name.lstrip("*")
+    return out
+
+
 class SourceGuard:
     def __init__(self, secret: bytes, manifest: dict[str, ManifestEntry]):
         self._secret = secret
@@ -58,6 +77,8 @@ class SourceGuard:
     def check(self, data: bytes, mime: str = "") -> Verdict:
         """`mime` is informational; the type is decided from the file's own bytes."""
         sha = hashlib.sha256(data).hexdigest()
+        if sha in demo_files():  # the nine committed synthetic demo PDFs, approved by exact bytes (decision 067)
+            return Verdict(True, "synthetic", "ok", {"demo_file": demo_files()[sha], "sha256": sha})
         entry = self._manifest.get(sha)
         if entry is not None:
             if not entry.pii_checked:

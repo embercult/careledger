@@ -62,6 +62,11 @@ class BadJson(LlmError):
     outcome = "bad_json"
 
 
+class DemoMiss(LlmError):
+    """Demo mode: this page was never recorded into the demo pack (decision 067)."""
+    outcome = "demo_miss"
+
+
 class SourceNotApproved(LlmError):
     outcome = "source_not_approved"
 

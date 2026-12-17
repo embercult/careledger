@@ -91,15 +91,18 @@ Limitations are listed at the end of RESULTS.md.
 ## Demo mode and resilience demos
 
 ```powershell
-uv run python -m careledger.demo load          # the demo set with Gemini's recorded answers (no key, no quota)
+uv run python -m careledger.demo load          # the demo set with Gemini's recorded answers (no key; needs the pack, below)
 uv run python -m careledger.demo kill-worker   # a worker process killed mid-step; another resumes after its lease
 uv run python -m careledger.demo quota         # a 429 reschedules the step without spending an attempt (simulated)
 uv run python -m careledger.demo misaligned    # the model cites the next row's number; grounding catches it
 uv run python -m careledger.demo duplicate     # the same report sent twice is suppressed and linked
 ```
 
-Demo mode (`CARELEDGER_DEMO=1` for the worker) replays real Gemini answers from `demo/pack.jsonl`, keyed by
-page content, for the nine committed synthetic PDFs in `demo/files/`. A page not in the pack is dead-lettered,
+**The pack is not recorded yet** (the free-tier quota ran out on the day this was built); until it is,
+`demo load` stops with "demo pack not recorded" and nothing calls Gemini. Demo mode (`CARELEDGER_DEMO=1` for the
+worker) replays real Gemini answers from `demo/pack.jsonl`, keyed by page content, for the nine committed
+synthetic PDFs in `demo/files/`, which are approved by their exact bytes (`demo/files.sha256`), so they work
+under any `QR_SECRET`. A page not in the pack is dead-lettered,
 never sent to Gemini ([decision 067](docs/decisions/README.md)). `python -m careledger.demo record` makes the
 pack once, with a key. The resilience demos read A from the generator's ground truth; the runner, gates and
 database are the real ones.

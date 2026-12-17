@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import random
+import signal
 import subprocess
 import sys
 import time
@@ -54,8 +55,8 @@ def _handlers(settings, client):
             "route": lambda e, c: handle_route(e, c)}
 
 
-def _drain(engine, handlers, *, now=None) -> None:
-    while run_once(engine, "demo", handlers=handlers, now=now):
+def _drain(engine, handlers, doc, *, now=None) -> None:
+    while run_once(engine, "demo", handlers=handlers, now=now, document_id=doc):  # only this demo's own steps
         pass
 
 
@@ -72,13 +73,18 @@ def _attempts(engine, step_id) -> list[dict]:
 
 
 def kill_worker(engine, settings, *, database_url: str, lease_seconds: int = 5) -> dict:
+    from careledger.runner.queue import claim
+
     spec = _report(601)
     doc = _upload(engine, settings, spec, "kill")
     truths = {doc: ground_truth(spec)}
     handlers = _handlers(settings, GroundTruthClient(engine, truths))
-    run_once(engine, "demo", handlers=handlers)  # 'pages'
+    run_once(engine, "demo", handlers=handlers, document_id=doc)  # 'pages'
+    # The child works this document only: it can never pick up (or spend quota on) anything else in the database.
     env = dict(os.environ, DATABASE_URL=database_url, CARELEDGER_LEASE_SECONDS=str(lease_seconds),
-               CARELEDGER_DATA_DIR=str(settings.data_dir), CARELEDGER_DEMO_SLOW_STEP="words", CARELEDGER_DEMO_SLOW_S="120")
+               CARELEDGER_DATA_DIR=str(settings.data_dir), CARELEDGER_DEMO_SLOW_STEP="words",
+               CARELEDGER_DEMO_SLOW_S="120", CARELEDGER_ONLY_DOCUMENT=str(doc), CARELEDGER_DEMO="1",
+               GEMINI_API_KEY="")
     proc = subprocess.Popen([sys.executable, "-m", "careledger.runner.worker"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -87,27 +93,37 @@ def kill_worker(engine, settings, *, database_url: str, lease_seconds: int = 5) 
             if time.time() > deadline:
                 raise RuntimeError("the worker never claimed the step")
             time.sleep(0.2)
-        held = _step(engine, doc, "words")
+        # The worker names itself host:pid. On Windows a venv's python.exe is a launcher that starts the real
+        # interpreter as a child, so kill the process that actually holds the lease, then the launcher.
+        with engine.connect() as c:
+            holder = c.execute(text("SELECT worker FROM step_attempts WHERE step_id = :s AND ended_at IS NULL"),
+                               {"s": _step(engine, doc, "words").id}).scalar()
+        worker_pid = int(holder.rsplit(":", 1)[1])
+        os.kill(worker_pid, signal.SIGTERM)  # TerminateProcess on Windows: no clean-up, no goodbye
     finally:
-        proc.kill()  # TerminateProcess on Windows, SIGKILL elsewhere: no clean-up, no goodbye
+        proc.kill()
         proc.wait()
     killed_at = datetime.now(UTC)
+    held = _step(engine, doc, "words")  # read after the kill: no heartbeat can move the lease any more
     time.sleep(max(0.0, (held.lease_until - datetime.now(UTC)).total_seconds()) + 0.5)
-    _drain(engine, handlers)  # worker 'demo' takes over the expired lease, then finishes the document
+    taken = claim(engine, "demo", document_id=doc)  # the lease expired: another worker takes the step over
     zombie = Claim(held.id, doc, "words", held.attempts, held.lease_token)
-    rejected = complete(engine, zombie) is False
+    rejected = complete(engine, zombie) is False  # the killed worker's token, while the new holder is working
+    handlers["words"](engine, taken)
+    complete(engine, taken)
+    _drain(engine, handlers, doc)
     attempts = _attempts(engine, held.id)
     with engine.connect() as c:
         facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
                                "WHERE r.document_id = :d"), {"d": doc}).scalar()
-    return {"document_id": str(doc), "step": "words", "killed_pid": proc.pid, "attempts": attempts,
+    return {"document_id": str(doc), "step": "words", "killed_pid": worker_pid, "attempts": attempts,
             "zombie_commit_rejected": rejected, "facts": facts,
-            "story": [f"Worker process {proc.pid} claimed 'words' for document {doc} with a {lease_seconds} s lease.",
+            "story": [f"Worker process {worker_pid} claimed 'words' for document {doc} with a {lease_seconds} s lease.",
                       f"Killed it at {killed_at:%H:%M:%S} UTC, mid-step.",
                       (f"Its lease ran out at {held.lease_until:%H:%M:%S}; worker '{attempts[-1]['worker']}' "
                       f"took the step over and finished it (attempt {attempts[-1]['attempt']})."),
-                      (f"The killed worker's lease token can no longer commit: "
-                      f"{'rejected' if rejected else 'ACCEPTED (bug)'}."),
+                      ("While the new worker held the step, the killed worker's lease token tried to commit: "
+                       f"{'rejected (fenced)' if rejected else 'ACCEPTED (bug)'}."),
                       f"The document went on to {facts} extracted values. Trace: /documents/{doc}/trace"]}
 
 
@@ -128,10 +144,10 @@ def quota_wait(engine, settings) -> dict:
     spec = _report(602)
     doc = _upload(engine, settings, spec, "quota")
     handlers = _handlers(settings, _QuotaOnce(GroundTruthClient(engine, {doc: ground_truth(spec)})))
-    _drain(engine, handlers)  # pages, words, then extract is deferred
+    _drain(engine, handlers, doc)  # pages, words, then extract is deferred
     waiting = _step(engine, doc, "extract")
     deferred_for = (waiting.run_after - datetime.now(UTC)).total_seconds()
-    _drain(engine, handlers, now=waiting.run_after + timedelta(seconds=1))
+    _drain(engine, handlers, doc, now=waiting.run_after + timedelta(seconds=1))
     with engine.connect() as c:
         status = c.execute(text("SELECT status FROM documents WHERE id = :d"), {"d": doc}).scalar()
         facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
@@ -163,7 +179,7 @@ def misaligned(engine, settings) -> dict:
     spec = _report(603)
     doc = _upload(engine, settings, spec, "misaligned")
     truth = ground_truth(spec)
-    _drain(engine, _handlers(settings, _Misaligned(GroundTruthClient(engine, {doc: truth}))))
+    _drain(engine, _handlers(settings, _Misaligned(GroundTruthClient(engine, {doc: truth}))), doc)
     with engine.connect() as c:
         fact = c.execute(text("SELECT f.* FROM facts f JOIN reports r ON r.id = f.report_id WHERE r.document_id = :d "
                               "ORDER BY f.page_id, f.row_index LIMIT 1"), {"d": doc}).one()
@@ -183,11 +199,11 @@ def duplicate(engine, settings) -> dict:
     handlers = _handlers(settings, GroundTruthClient(engine, truths))
     first = _upload(engine, settings, spec, "dup1")
     truths[first] = ground_truth(spec)
-    _drain(engine, handlers)
+    _drain(engine, handlers, first)
     again = dataclasses.replace(spec, layout="dense")  # same report, different file
     second = _upload(engine, settings, again, "dup2")
     truths[second] = ground_truth(again)
-    _drain(engine, handlers)
+    _drain(engine, handlers, second)
     with engine.connect() as c:
         orig = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": first}).scalar()
         dup = c.execute(text("SELECT id, duplicate_of FROM reports WHERE document_id = :d"), {"d": second}).one()

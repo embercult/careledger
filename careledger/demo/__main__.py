@@ -39,9 +39,8 @@ def main(argv: list[str] | None = None) -> None:
 
         url = _fresh_db(settings.database_url, "careledger_demo_record")
         rec_engine = make_engine(url)
-        PACK.parent.mkdir(exist_ok=True)
-        PACK.write_text("")
         key, model = os.environ["GEMINI_API_KEY"], os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+        PACK.parent.mkdir(exist_ok=True)
         docs = pack.record(rec_engine, replace(settings, database_url=url, data_dir=Path("var/demo-record")),
                            pack.demo_files(FILES, settings.qr_secret), PACK,
                            client_factory=lambda e, truths: GeminiClient(e, model=model, api_key=key))

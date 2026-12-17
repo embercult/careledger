@@ -6,7 +6,8 @@ def test_kill_worker_scenario_resumes_after_lease(db, settings, db_url):
     out = scenarios.kill_worker(db, settings, database_url=db_url, lease_seconds=2)
     assert out["killed_pid"] and out["step"] == "words"
     assert [a["outcome"] for a in out["attempts"]] == ["lease_lost", "ok"]
-    assert out["attempts"][0]["worker"] != out["attempts"][1]["worker"]
+    assert out["attempts"][0]["worker"].endswith(f":{out['killed_pid']}")  # the killed child really held it
+    assert out["attempts"][1]["worker"] == "demo"
     assert out["zombie_commit_rejected"] is True
 
 

@@ -1,6 +1,7 @@
 # docker compose up --build   ->  http://127.0.0.1:8000  (decision 068: not yet run on the author's machine)
-# Secrets come from .env (see .env.example). With CARELEDGER_DEMO=1 the worker replays demo/pack.jsonl and
-# needs no GEMINI_API_KEY; load the demo set with:  docker compose run --rm api python -m careledger.demo load
+# Secrets come from .env (see .env.example). With CARELEDGER_DEMO=1 the worker replays demo/pack.jsonl (once
+# recorded) and needs no GEMINI_API_KEY. The `python -m careledger.demo` commands run natively, not in Compose:
+# they only run against a local database.
 x-app: &app
   build: .
   env_file: .env

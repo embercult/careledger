@@ -15,11 +15,13 @@ from pathlib import Path
 from sqlalchemy import insert, select
 
 from careledger import schema as tables
-from careledger.llm.gemini import LlmError, SourceNotApproved
-
-
-class DemoMiss(LlmError):
-    """This page was never recorded into the demo pack."""
+from careledger.llm.gemini import (
+    BadJson,
+    Blocked,
+    DemoMiss,
+    SourceNotApproved,
+    Truncated,
+)
 
 
 def pack_key(page_no: int, image_png: bytes, prompt: str, model: str, schema_version: str) -> str:
@@ -37,23 +39,31 @@ class RecordingClient:
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:
-        answer = self.inner.generate_json(document_id=document_id, page_no=page_no, image_png=image_png, prompt=prompt,
-                                          schema=schema, step_attempt_id=step_attempt_id)
         key = pack_key(page_no, image_png, prompt, self.model, self.schema_version)
+        try:
+            answer = self.inner.generate_json(document_id=document_id, page_no=page_no, image_png=image_png,
+                                              prompt=prompt, schema=schema, step_attempt_id=step_attempt_id)
+        except (Blocked, Truncated, BadJson) as exc:  # an unreadable answer replays as unreadable, retry and all
+            self._write({"key": key, "model": self.model, "error": type(exc).__name__, "message": str(exc)})
+            raise
+        self._write({"key": key, "model": self.model, "answer": answer})
+        return answer
+
+    def _write(self, row: dict) -> None:
         self.pack_path.parent.mkdir(parents=True, exist_ok=True)
         with self.pack_path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"key": key, "model": self.model, "answer": answer}, ensure_ascii=False) + "\n")
-        return answer
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 class ReplayClient:
     def __init__(self, engine, pack_path: Path, *, model: str, schema_version: str = "read_a/1"):
         self.engine, self.model, self.schema_version = engine, model, schema_version
-        self.pack: dict[str, dict] = {}
-        for line in Path(pack_path).read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                row = json.loads(line)
-                self.pack[row["key"]] = row["answer"]
+        self.pack_path, self.pack = Path(pack_path), {}
+        if self.pack_path.exists():  # a missing pack is a miss on every page, never a crash or a live call
+            for line in self.pack_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    self.pack[row["key"]] = row
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:
@@ -62,12 +72,16 @@ class ReplayClient:
                             .where(tables.documents.c.id == document_id)).first()
         if doc is None or not doc.source_ok or doc.source not in ("synthetic", "public_dataset"):
             raise SourceNotApproved(f"document {document_id} is not from an approved source")
-        answer = self.pack.get(pack_key(page_no, image_png, prompt, self.model, self.schema_version))
+        row = self.pack.get(pack_key(page_no, image_png, prompt, self.model, self.schema_version))
+        why = (None if row is not None else "not in the demo pack" if self.pack_path.exists()
+               else f"demo pack not recorded ({self.pack_path})")
         with self.engine.begin() as c:
             c.execute(insert(tables.llm_calls).values(
                 step_attempt_id=step_attempt_id, document_id=document_id, page_no=page_no, model=self.model,
-                cache_hit=True, outcome="ok" if answer is not None else "demo_miss",
-                error=None if answer is not None else "not in the demo pack"))
-        if answer is None:
-            raise DemoMiss(f"page {page_no} of document {document_id} is not in the demo pack")
-        return answer
+                cache_hit=True, outcome="demo_miss" if row is None else ("ok" if "answer" in row else "replayed_error"),
+                error=why or row.get("error")))
+        if row is None:
+            raise DemoMiss(f"page {page_no} of document {document_id}: {why}")
+        if "error" in row:
+            raise {"Blocked": Blocked, "Truncated": Truncated, "BadJson": BadJson}[row["error"]](row["message"])
+        return row["answer"]

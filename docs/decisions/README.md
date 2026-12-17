@@ -490,6 +490,15 @@ A test printed more than once on a report (glucose fasting and PP both "Glucose"
 **Context.** The design asks for a demo mode that "replays from a warmed cache". The Gemini cache key includes the document id (decision 040), so a warmed cache cannot replay into a fresh database. The free tier also runs out or goes busy (it did, twice, during step 4 and 5 eval runs).
 **Decision.** A separate pack, `demo/pack.jsonl`, holds recorded read-A answers keyed by page number, page-image hash, prompt hash, model and schema version, never by document id. It covers only the nine committed synthetic demo PDFs, which are committed because the keys hash their rendered pages. `ReplayClient` keeps the live client's rules: the approved-source re-check, and every call logged. A miss dead-letters the step with "not in the demo pack" and never calls Gemini. The resilience demos (`kill-worker`, `quota`, `misaligned`, `duplicate`) read A from the generator's ground truth, and say so. Each runs the real runner, gates and database and prints a short true story. The quota error and the misread are simulated; the kill is a real process kill.
 **Trade-off accepted.** The video's replayed answers are from one recording, not a live call. That is stated on screen.
+**Amended after the independent review.** The first version had several problems:
+- The demo PDFs passed the source check only with the author's `QR_SECRET`; they are now approved by exact bytes (`demo/files.sha256`).
+- A missing pack crashed the step; it is now a clean "demo pack not recorded" miss.
+- `record` could leave a partial pack; it now writes it all or nothing.
+- Unreadable answers were not recorded; they now replay as unreadable, so the bounded retry behaves as it did live.
+- The demos shared the dev database's queue; demo documents are now worked only by the demo that sent them, and the kill-worker child works its own document with no key.
+- The kill read the lease before the kill (a race); it now kills the real worker process (not the venv launcher) and tries the stale token while the new worker holds the step.
+
+**Status.** The pack is not recorded yet; the README says so.
 
 ## 068 Docker Compose: written, not yet run
 **Decision.** `compose.yaml` runs `postgres:16`, a one-shot `migrate`, `api` and `worker` from one multi-stage image. The first stage builds the UI; the second is Python with uv, with the OCR models baked in. Secrets come from `.env` and never enter the image, which `.dockerignore` and a test pin.

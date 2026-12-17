@@ -16,9 +16,8 @@ from sqlalchemy.engine import Engine
 
 from careledger import schema
 from careledger.audit import append as audit, write_anchor
-from careledger.demo.replay import DemoMiss
 from careledger.grounding import RowCheck, check_row, row_slopes
-from careledger.llm.gemini import (BadJson, Blocked, GeminiClient, RateLimited, SourceNotApproved, Truncated)
+from careledger.llm.gemini import BadJson, Blocked, DemoMiss, GeminiClient, RateLimited, SourceNotApproved, Truncated
 from careledger.llm.read_a import READ_A_SCHEMA, build_prompt
 from careledger.pipeline.words import load_words
 from careledger.runner.fencing import StepHandled, fenced

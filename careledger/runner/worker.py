@@ -29,9 +29,9 @@ def _heartbeat(engine: Engine, c: Claim, lease_seconds: int, stop: threading.Eve
 
 
 def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLERS, *,
-             now: datetime | None = None, lease_seconds: int = 60) -> bool:
-    """Claim and process one step. Returns False when nothing was ready."""
-    c = claim(engine, worker, lease_seconds=lease_seconds, now=now)
+             now: datetime | None = None, lease_seconds: int = 60, document_id=None) -> bool:
+    """Claim and process one step (of `document_id` only, if given). Returns False when nothing was ready."""
+    c = claim(engine, worker, lease_seconds=lease_seconds, now=now, document_id=document_id)
     if c is None:
         return False
     handler = handlers.get(c.step)
@@ -62,11 +62,11 @@ def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLER
 
 
 def run_forever(engine: Engine, worker: str, poll_seconds: float = 1.0, stop: threading.Event | None = None,
-                handlers: dict[str, Handler] = HANDLERS, lease_seconds: int = 60) -> None:
+                handlers: dict[str, Handler] = HANDLERS, lease_seconds: int = 60, document_id=None) -> None:
     stop = stop or threading.Event()
     while not stop.is_set():
         try:
-            busy = run_once(engine, worker, handlers, lease_seconds=lease_seconds)
+            busy = run_once(engine, worker, handlers, lease_seconds=lease_seconds, document_id=document_id)
         except Exception:  # noqa: BLE001 - e.g. Postgres restarting; keep the worker alive
             log.exception("worker loop error; retrying in %s s", poll_seconds)
             busy = False
@@ -90,8 +90,9 @@ def main() -> None:
     engine = make_engine(resolve_database_url())
     handlers = _test_handlers() if os.environ.get("CARELEDGER_TEST_HANDLERS") == "1" else HANDLERS
     worker = f"{socket.gethostname()}:{os.getpid()}"
-    run_forever(engine, worker, handlers=handlers,
-                lease_seconds=int(os.environ.get("CARELEDGER_LEASE_SECONDS", "60")))
+    only = os.environ.get("CARELEDGER_ONLY_DOCUMENT")  # the kill-worker demo's own worker process
+    run_forever(engine, worker, handlers=handlers, lease_seconds=int(os.environ.get("CARELEDGER_LEASE_SECONDS", "60")),
+                document_id=__import__("uuid").UUID(only) if only else None)
 
 
 if __name__ == "__main__":
