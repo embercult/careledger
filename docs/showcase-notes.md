@@ -75,6 +75,13 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **AI labels, stated** (decision 058). The S.I.-unit lines the labels omitted showed up as "duplicates" until traced to their cause.
 - [ ] 3.8 Flash comparison sample: not reported (first run: timeouts until the daily quota ran out; second: the model was "experiencing high demand"). Rerun later with `--slices none`-style sample only.
 
+### Captured in step 5
+- [x] **The governance story continues:** the parent is chosen from the header only when the name is the whole patient field, unique and printed; otherwise the app asks. Grouping check: 40 right, 0 wrong, 5 asked.
+- [x] **Demo for the video:** `devseed --grouping-demo` produces a resent report (suppressed, with an Inbox note), an amended one ("changed from X in the report of …") and a report in two files ("Same report?" with both pages, Y/N, Enter does nothing).
+- [x] **Self-awareness gold, again:** the independent review found "Patient Name: Anita Rao · Ref. By: Dr. Ramesh Kumar" would have put the report under Ramesh Kumar, and two parents' same-day reports with unread names could hide each other's values. Fixed with a test each; decisions 063/065 carry "amended after review" notes.
+- [x] **Found by the eval tooling:** a run that hit the daily quota overwrote RESULTS.md with empty tables. Incomplete runs now go to RESULTS.partial.md.
+- [ ] Rerun slices A–C on step 5 code after the quota resets.
+
 ## Open items
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.

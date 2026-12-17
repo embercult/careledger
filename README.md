@@ -77,6 +77,12 @@ faults planted in the page's stored words, which both reads then see, 4 escaped:
 gates catch such a fault only if it breaks plausibility, a flag or the printed range. A pixel-level third read is the
 planned answer ([decision 062](docs/decisions/README.md)).
 
+**Grouping (step 5, measured with a ground-truth read, no quota).** 25 of 25 cases handled: two reports in one PDF
+split, resent reports suppressed, amendments linked, reports sent as two files asked about, unknown names left to a
+person. 40 parents chosen from the header, **0 wrong**, 5 left to a person. The independent review of step 5 found
+ways a misread name could reach the wrong parent and ways suppression could hide a value. All are fixed with tests
+(decisions [063](docs/decisions/README.md) and [065](docs/decisions/README.md)).
+
 **The first run caught a real bug.** On photos, the app showed OCR's garbled unit ("7p/6" for g/dL) on verified
 values. Now a disputed unit must be chosen by the reviewer ([decision 061](docs/decisions/README.md)). The
 independent review then found the first fault run tested only 1 of 20 faults. Both are in the decision log.
