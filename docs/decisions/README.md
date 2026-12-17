@@ -63,6 +63,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [055](#055-read-b-header-driven-and-independent) | Read B: header-driven and independent of read A | Accepted | 2026-12-17 |
 | [056](#056-loinc-verified-via-nlm-units-by-hand-written-table) | LOINC verified via NLM; units by a hand-written table | Accepted | 2026-12-17 |
 | [057](#057-routing-re-runs-and-a-rejection-revokes-trust) | Routing re-runs; a rejection revokes trust | Accepted | 2026-12-17 |
+| [058](#058-the-real-slice-is-labelled-by-an-ai-stated) | The real slice is labelled by an AI (stated) | Accepted | 2026-12-17 |
 
 ---
 
@@ -412,3 +413,9 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Decision.** Routing runs after extract and again when a patient is chosen or a layout becomes trusted; it never touches verified, rejected or superseded facts and is idempotent. Any correction *or rejection* on a layout revokes its trust and sends every value it auto-accepted back to review. A `dates_valid` gate joins the design's list (validators include dates).
 **Why.** Trust must be lost as easily as it is earned; a rejected row is an extraction error on that layout too.
 **Trade-off accepted.** Trust is lost more often (the safe direction).
+
+## 058 The real slice is labelled by an AI (stated)
+**Context.** Design §9 asks for 30–50 real EkaCare reports "hand-labelled blind (single labeller)". The author decided (2026-12-17): "You label it."
+**Decision.** Claude labels slice C. The labeller is a separate agent with a fresh context that sees only the images and the label schema, never the pipeline's output (blind); it also records the residual-PII check for each image. RESULTS.md, the README and the video say "labels by an AI (Claude), not a person".
+**Trade-off accepted.** An AI grading an AI pipeline is weaker evidence than a person's labels: shared blind spots (e.g. both misreading the same blurred digit) would hide errors. Mitigations: a different model family from the extractor (Claude vs Gemini), blind labelling, and every label file committed so anyone can audit it.
+**What would change my mind.** If a spot check by the author finds label errors, slice C is relabelled by a person before the video.
