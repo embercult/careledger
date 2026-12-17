@@ -47,7 +47,8 @@ def _anchor(engine: Engine, anchor: Path | None) -> None:
 
 
 def fact_view(c: Connection, fact_id) -> dict:
-    row = c.execute(select(f, p.c.page_no).select_from(f.join(p, f.c.page_id == p.c.id)).where(f.c.id == fact_id)).first()
+    row = c.execute(select(f, p.c.page_no, p.c.width_px, p.c.height_px).select_from(f.join(p, f.c.page_id == p.c.id))
+                    .where(f.c.id == fact_id)).first()
     if row is None:
         raise NotFound(str(fact_id))
     bbox = (row.provenance or {}).get("bbox")
@@ -59,7 +60,10 @@ def fact_view(c: Connection, fact_id) -> dict:
                                     .order_by(schema.words.c.x0))
                  if cy0 - 5 <= (w.y0 + w.y1) / 2 <= cy1 + 5]
     return {"id": str(row.id), "report_id": str(row.report_id), "page_id": row.page_id, "page_no": row.page_no,
-            "page_image_url": f"/api/pages/{row.page_id}/image", "label_raw": row.label_raw,
+            "page_image_url": f"/api/pages/{row.page_id}/image", "page_width_px": row.width_px,
+            "page_height_px": row.height_px,
+            "cited_word_ids": [i for ids in ((row.provenance or {}).get("word_ids") or {}).values() for i in ids],
+            "label_raw": row.label_raw,
             "label_text": row.label_text, "value_raw": row.value_raw, "unit_raw": row.unit_raw,
             "unit_text": row.unit_text, "range_raw": row.range_raw, "flag_raw": row.flag_raw, "bbox": bbox,
             "row_words": words, "gates": row.gates, "status": row.status, "version": row.version}
@@ -78,7 +82,9 @@ def next_item(engine: Engine) -> dict | None:
         out = {"item_id": item.id, "kind": item.kind, "reason": item.reason,
                "report_id": str(item.report_id) if item.report_id else None}
         if item.kind == "page" and item.page_id is not None:
-            out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image"}
+            size = c.execute(select(p.c.width_px, p.c.height_px).where(p.c.id == item.page_id)).one()
+            out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image",
+                           "page_width_px": size.width_px, "page_height_px": size.height_px}
         if item.fact_id is not None:
             out["fact"] = fact_view(c, item.fact_id)
         return out

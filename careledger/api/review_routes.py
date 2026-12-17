@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from careledger import review, schema
+from careledger.api import models as m
 
 
 class VerifyBody(BaseModel):
@@ -45,29 +46,30 @@ def make_router(engine, settings, current_user) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @router.get("/review/next")
+    @router.get("/review/next", response_model=m.ReviewItem | None)
     def next_item():
         return review.next_item(engine)
 
-    @router.get("/facts/{fact_id}")
+    @router.get("/facts/{fact_id}", response_model=m.FactView)
     def get_fact(fact_id: uuid.UUID):
         with engine.connect() as c:
             return _call(review.fact_view, c, fact_id)
 
-    @router.post("/facts/{fact_id}/verify")
+    @router.post("/facts/{fact_id}/verify", response_model=m.VerifyResult)
     def verify(fact_id: uuid.UUID, body: VerifyBody, user: dict = Depends(current_user)):
         return _call(review.verify, engine, fact_id, user["id"], version=body.version, value=body.value,
                      unit=body.unit, anchor=anchor)
 
-    @router.post("/facts/{fact_id}/reject")
+    @router.post("/facts/{fact_id}/reject", response_model=m.RejectResult)
     def reject(fact_id: uuid.UUID, body: RejectBody, user: dict = Depends(current_user)):
         return _call(review.reject, engine, fact_id, user["id"], version=body.version, reason=body.reason, anchor=anchor)
 
-    @router.post("/review/{item_id}/dismiss")
+    @router.post("/review/{item_id}/dismiss", response_model=m.DismissResult)
     def dismiss(item_id: int, body: DismissBody, user: dict = Depends(current_user)):
         return _call(review.dismiss, engine, item_id, user["id"], reason=body.reason, anchor=anchor)
 
-    @router.get("/pages/{page_id}/image")
+    @router.get("/pages/{page_id}/image", response_class=FileResponse,
+                responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}})
     def page_image(page_id: int):
         with engine.connect() as c:
             ref = c.execute(select(schema.pages.c.image_ref).where(schema.pages.c.id == page_id)).scalar()
@@ -75,21 +77,21 @@ def make_router(engine, settings, current_user) -> APIRouter:
             raise HTTPException(404, "no such page")
         return FileResponse(Path(settings.data_dir) / ref, media_type="image/png")
 
-    @router.get("/patients")
+    @router.get("/patients", response_model=list[m.Patient])
     def patients():
         with engine.connect() as c:
             return [{"id": x.id, "display_name": x.display_name, "sex": x.sex, "birth_year": x.birth_year}
                     for x in c.execute(select(schema.patients).order_by(schema.patients.c.id))]
 
-    @router.post("/reports/{report_id}/patient")
+    @router.post("/reports/{report_id}/patient", response_model=m.AssignResult)
     def assign(report_id: uuid.UUID, body: PatientBody, user: dict = Depends(current_user)):
         return _call(review.assign_patient, engine, report_id, body.patient_id, user["id"], anchor=anchor)
 
-    @router.get("/patients/{patient_id}/timeline")
+    @router.get("/patients/{patient_id}/timeline", response_model=list[m.TimelinePoint])
     def timeline(patient_id: int):
         return review.timeline(engine, patient_id)
 
-    @router.get("/patients/{patient_id}/brief")
+    @router.get("/patients/{patient_id}/brief", response_model=m.Brief)
     def brief(patient_id: int):
         return _call(review.doctor_brief, engine, patient_id)
 

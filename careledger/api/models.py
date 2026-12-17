@@ -1,0 +1,149 @@
+"""Response models: they give the OpenAPI schema real types, from which the UI's TypeScript types are generated."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+
+class User(BaseModel):
+    id: int
+    name: str
+
+
+class Me(BaseModel):
+    user: User
+
+
+class Ok(BaseModel):
+    ok: bool
+
+
+class UploadResult(BaseModel):
+    document_id: str
+    status: str
+    duplicate_of: str | None
+    reason: str | None
+
+
+class Refused(BaseModel):
+    reason: Literal["empty_file", "too_large", "unsupported_type"]
+
+
+class DocumentRow(BaseModel):
+    id: str
+    status: str
+    source: str
+    reject_reason: str | None
+    duplicate_of: str | None
+    received_at: str
+    uploaded_by: str | None
+
+
+class RowWord(BaseModel):
+    id: str
+    text: str
+    box: list[float]
+
+
+class FactView(BaseModel):
+    id: str
+    report_id: str
+    page_id: int
+    page_no: int
+    page_image_url: str
+    page_width_px: int
+    page_height_px: int
+    label_raw: str
+    label_text: str | None
+    value_raw: str
+    unit_raw: str | None
+    unit_text: str | None
+    range_raw: str | None
+    flag_raw: str | None
+    bbox: list[float] | None
+    cited_word_ids: list[str]
+    row_words: list[RowWord]
+    gates: dict[str, Any]
+    status: str
+    version: int
+
+
+class PageRef(BaseModel):
+    page_id: int
+    page_image_url: str
+    page_width_px: int
+    page_height_px: int
+
+
+class ReviewItem(BaseModel):
+    item_id: int
+    kind: Literal["fact", "patient", "page"]
+    reason: str
+    report_id: str | None
+    fact: FactView | None = None
+    page: PageRef | None = None
+
+
+class VerifyResult(BaseModel):
+    fact_id: str
+    status: str
+    corrected: bool
+
+
+class RejectResult(BaseModel):
+    fact_id: str
+    status: str
+
+
+class DismissResult(BaseModel):
+    item_id: int
+    status: str
+
+
+class Patient(BaseModel):
+    id: int
+    display_name: str
+    sex: str | None
+    birth_year: int | None
+
+
+class AssignResult(BaseModel):
+    report_id: str
+    patient_id: int
+
+
+class TimelinePoint(BaseModel):
+    fact_id: str
+    label: str
+    value: str
+    unit: str | None
+    collection_date: str | None
+    status: str
+    human_verified: bool
+
+
+class BriefValue(BaseModel):
+    fact_id: str
+    value: str
+    unit: str | None
+    collection_date: str | None
+    document_id: str
+    page_no: int
+    reviewed_by: str | None
+
+
+class BriefAnalyte(BaseModel):
+    label: str
+    values: list[BriefValue]
+
+
+class BriefPatient(BaseModel):
+    id: int
+    display_name: str
+
+
+class Brief(BaseModel):
+    patient: BriefPatient
+    analytes: list[BriefAnalyte]
+    note: str

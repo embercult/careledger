@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
@@ -10,6 +11,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from careledger import schema
+from careledger.api import models as m
 from careledger.api.upload_gate import UploadGate
 from careledger.db import make_engine
 from careledger.intake import MAX_UPLOAD_BYTES, ingest, precheck
@@ -17,6 +19,9 @@ from careledger.settings import Settings, load_settings
 from careledger.sources.guard import SourceGuard
 from careledger.sources.manifest import ManifestEntry, load_manifest
 from careledger.users import verify_login
+
+
+UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
 
 
 class Login(BaseModel):
@@ -49,7 +54,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
             raise HTTPException(401, "login required")
         return {"id": row.id, "name": row.name}
 
-    @app.post("/api/login")
+    @app.post("/api/login", response_model=m.Me)
     def login(body: Login, request: Request):
         uid = verify_login(engine, body.name, body.password)
         if uid is None:
@@ -58,16 +63,17 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         request.session["user_id"] = uid
         return {"user": {"id": uid, "name": body.name}}
 
-    @app.post("/api/logout")
+    @app.post("/api/logout", response_model=m.Ok)
     def logout(request: Request):
         request.session.clear()
         return {"ok": True}
 
-    @app.get("/api/me")
+    @app.get("/api/me", response_model=m.Me)
     def me(user: dict = Depends(current_user)):
         return {"user": user}
 
-    @app.post("/api/documents", status_code=201)
+    @app.post("/api/documents", status_code=201, response_model=m.UploadResult,
+              responses={422: {"model": m.UploadResult}, 400: {"model": m.Refused}, 413: {"model": m.Refused}})
     def upload(file: UploadFile, user: dict = Depends(current_user)):
         # Sync on purpose: FastAPI runs it in a worker thread, so rendering pages for the guard does not
         # block other requests. PDFium use is serialised by careledger.pdf.PDFIUM_LOCK.
@@ -85,7 +91,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
 
     app.include_router(make_router(engine, settings, current_user))
 
-    @app.get("/api/documents")
+    @app.get("/api/documents", response_model=list[m.DocumentRow])
     def list_documents(user: dict = Depends(current_user)):
         d, u = schema.documents, schema.users
         with engine.connect() as c:
@@ -97,4 +103,24 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                  "duplicate_of": str(r.duplicate_of) if r.duplicate_of else None,
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by} for r in rows]
 
+    _mount_ui(app)
     return app
+
+
+def _mount_ui(app: FastAPI) -> None:
+    """Serve the built UI (ui/dist) with an SPA fallback, if it has been built. /api paths are never shadowed."""
+    from fastapi.responses import FileResponse as _File
+
+    index = UI_DIST / "index.html"
+    if not index.exists():
+        return
+    root = UI_DIST.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(404, "not found")
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and root in candidate.parents:
+            return _File(candidate)
+        return _File(index)
