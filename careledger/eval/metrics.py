@@ -23,6 +23,7 @@ class FactOutcome:
     read_b: str  # pass | fail | n/a
     image_page: bool
     detail: str = ""
+    truth_row: int | None = None  # index of the ground-truth row it was matched to
 
 
 @dataclass
@@ -40,6 +41,17 @@ def norm_label(s: str | None) -> str:
     return " ".join(re.sub(r"[^\w%/.]+", " ", (s or "").casefold()).split())
 
 
+_GLYPHS = str.maketrans({"\u03bc": "u", "\u00b5": "u", "\u00b3": "3", "\u00b2": "2"})
+
+
+def same_unit(a: str | None, b: str | None) -> bool:
+    """Same printed unit, ignoring case, spacing and glyph variants (μ/µ, ³). 'IU/I' vs 'IU/l' stays different
+    (casefold keeps I and l apart): that is a misread letter, which the reviewer is expected to fix."""
+    def key(u: str | None) -> str:
+        return "".join((u or "").translate(_GLYPHS).split()).replace("^", "").casefold()
+    return key(a) == key(b)
+
+
 def same_value(a: str | None, b: str | None) -> bool:
     x, y = normalise_token(a or ""), normalise_token(b or "")
     if x == y:
@@ -54,7 +66,8 @@ def summarise(docs: list[DocOutcome]) -> dict:
     facts = [f for d in docs for f in d.facts]
     shown = [f for f in facts if f.shown]
     extracted = len(facts)
-    tp = sum(1 for f in facts if f.matched and f.value_ok)
+    # A truth row counts once however many times it was extracted: a duplicate is an extra, not a hit.
+    tp = len({(f.doc_id, f.truth_row) for f in facts if f.matched and f.value_ok and f.truth_row is not None})
     truth = sum(d.truth_rows for d in docs)
     text_facts = [f for f in facts if not f.image_page]
     return {

@@ -12,14 +12,14 @@ import datetime as _dt
 from sqlalchemy import select
 
 from careledger import review, schema
-from careledger.eval.metrics import norm_label, same_value
+from careledger.eval.metrics import norm_label, same_unit, same_value
 
 
 def match_truth(fact, truth_rows: list[dict]) -> dict | None:
     if fact.analyte_key:
         same = [t for t in truth_rows if t.get("analyte_key") == fact.analyte_key]
-        if same:
-            return same[0]
+        if same:  # a page may print one analyte twice (mg/dl and mmol/l): prefer the row with this value
+            return next((t for t in same if same_value(t["value"], fact.value_raw)), same[0])
     label = norm_label(fact.label_text or fact.label_raw)
     same = [t for t in truth_rows if norm_label(t["label"]) == label]
     if len(same) > 1:
@@ -28,6 +28,16 @@ def match_truth(fact, truth_rows: list[dict]) -> dict | None:
         return same[0]
     by_value = [t for t in truth_rows if same_value(t["value"], fact.value_raw)]
     return by_value[0] if len(by_value) == 1 else None
+
+
+def decide(fact, truth: dict | None) -> tuple[str, str | None, str | None]:
+    """What the reviewer does with one shown fact: ('verify'|'correct'|'reject', new value, new unit)."""
+    if truth is None:
+        return "reject", None, None
+    value = None if same_value(truth["value"], fact.value_raw) else truth["value"]
+    shown_unit = fact.unit_text if fact.unit_text is not None else fact.unit_raw
+    unit = truth["unit"] if truth.get("unit") and not same_unit(shown_unit, truth["unit"]) else None
+    return ("verify", None, None) if value is None and unit is None else ("correct", value, unit)
 
 
 def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
@@ -55,11 +65,9 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
                 c.execute(schema.review_items.update().where(schema.review_items.c.id == item.id)
                           .values(resolved_by=user_id, resolved_at=_dt.datetime.now(_dt.timezone.utc)))
             continue
-        truth = match_truth(fact, truth_rows)
-        if truth is None:
+        action, value, unit = decide(fact, match_truth(fact, truth_rows))
+        if action == "reject":
             review.reject(engine, fact.id, user_id, version=fact.version, reason="Not a test result")
-        elif same_value(truth["value"], fact.value_raw):
-            review.verify(engine, fact.id, user_id, version=fact.version)
         else:
-            review.verify(engine, fact.id, user_id, version=fact.version, value=truth["value"])
+            review.verify(engine, fact.id, user_id, version=fact.version, value=value, unit=unit)
     raise RuntimeError(f"review of report {report_id} did not converge")

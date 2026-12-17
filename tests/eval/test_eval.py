@@ -6,10 +6,14 @@ from careledger.eval.metrics import DocOutcome, FactOutcome, bootstrap_ci, summa
 from careledger.eval.report import format_rate, render
 from careledger.eval.run import IncompleteRun, run_slice
 
+_rows = iter(range(10**6))
 
-def _fact(doc, shown=True, critical=False, matched=True, value_ok=True, routed="needs_review", final="verified"):
+
+def _fact(doc, shown=True, critical=False, matched=True, value_ok=True, routed="needs_review", final="verified",
+          truth_row=None):
     return FactOutcome(doc_id=doc, routed_status=routed, final_status=final, matched=matched, value_ok=value_ok,
-                       shown=shown, critical=critical, read_b="pass", image_page=False)
+                       shown=shown, critical=critical, read_b="pass", image_page=False,
+                       truth_row=next(_rows) if truth_row is None and matched else truth_row)
 
 
 def test_missed_rows_count_in_recall_not_errors():
@@ -18,6 +22,14 @@ def test_missed_rows_count_in_recall_not_errors():
     s = summarise([doc])
     assert s["critical_errors"] == 0 and s["shown"] == 3
     assert s["recall"] == pytest.approx(3 / 5) and s["precision"] == 1.0
+
+
+def test_a_row_extracted_twice_counts_once_in_recall():
+    # Real images: recall came out at 103 % because duplicate extractions of one row were counted twice.
+    doc = DocOutcome(doc_id="d1", slice="C", capture="digital", truth_rows=2,
+                     facts=[_fact("d1", truth_row=0), _fact("d1", truth_row=0), _fact("d1", truth_row=1)])
+    s = summarise([doc])
+    assert s["recall"] == 1.0 and s["precision"] == pytest.approx(2 / 3)
 
 
 def test_bootstrap_resamples_documents():
@@ -53,13 +65,12 @@ def test_reviewer_never_touches_auto_accepted(db, settings):
 
 
 def test_incomplete_run_is_not_reported(db, settings):
-    from tests.llm.fakes import FakeSdk, quota_error
-
     from careledger.llm.gemini import GeminiClient
+    from tests.llm.fakes import FakeSdk, quota_error
 
     cases = synthetic_cases(["basic"], n=1, seed=3, secret=settings.qr_secret)
     sdk = FakeSdk(quota_error(per_day=True, retry_delay=None))
-    with pytest.raises(IncompleteRun, match="quota"):
+    with pytest.raises(IncompleteRun, match="still waiting.*rate limited \\(per day\\)"):
         run_slice(db, settings, cases, slice_name="A",
                   client_factory=lambda e, truths: GeminiClient(e, model="m", api_key="x", sdk_client=sdk))
 

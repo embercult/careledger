@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from careledger import schema
 from careledger.eval.cases import Case
-from careledger.eval.metrics import SHOWN, DocOutcome, FactOutcome, norm_label, same_value
+from careledger.eval.metrics import SHOWN, DocOutcome, FactOutcome, same_unit, same_value
 from careledger.eval.review_sim import choose_patient, match_truth, review_report
 from careledger.intake import ingest
 from careledger.pipeline.extract import handle_extract
@@ -52,7 +52,10 @@ def _drain(engine, handlers) -> None:
         if revive_transient(engine, budget):
             continue
         with engine.connect() as c:
-            waiting = c.execute(text("SELECT step, run_after, last_error FROM steps WHERE status IN ('queued','running')")).all()
+            # A deferral (quota) leaves last_error empty; its reason is on the step's latest attempt.
+            waiting = c.execute(text("""SELECT s.step, s.run_after, COALESCE(s.last_error,
+                    (SELECT a.error FROM step_attempts a WHERE a.step_id = s.id ORDER BY a.attempt DESC, a.ended_at DESC NULLS LAST LIMIT 1)) AS last_error
+                FROM steps s WHERE s.status IN ('queued','running')""")).all()
             dead = c.execute(text("SELECT step, last_error FROM steps WHERE status = 'dead'")).all()
         if dead:
             raise IncompleteRun(f"step dead-lettered: {dead[0].step}: {dead[0].last_error}")
@@ -60,7 +63,7 @@ def _drain(engine, handlers) -> None:
             return
         soonest = min(w.run_after for w in waiting)
         if soonest > datetime.now(timezone.utc) + timedelta(minutes=10):
-            raise IncompleteRun(f"quota: next attempt at {soonest:%Y-%m-%d %H:%M} UTC ({waiting[0].last_error})")
+            raise IncompleteRun(f"still waiting: next attempt at {soonest:%Y-%m-%d %H:%M} UTC after {waiting[0].last_error}")
         import time
 
         time.sleep(min(30.0, max(1.0, (soonest - datetime.now(timezone.utc)).total_seconds())))
@@ -94,12 +97,13 @@ def _score(engine, document_id, case: Case, routed: dict) -> list[FactOutcome]:
             elif t2.get("analyte_key") and final.analyte_key and final.analyte_key != t2["analyte_key"]:
                 critical, detail = True, f"analyte {final.analyte_key} vs {t2['analyte_key']}"
             elif t2.get("unit") and (final.unit_text or final.unit_raw) and \
-                    norm_label(final.unit_text or final.unit_raw) != norm_label(t2["unit"]):
+                    not same_unit(final.unit_text or final.unit_raw, t2["unit"]):
                 critical, detail = True, f"unit {final.unit_text or final.unit_raw} vs truth {t2['unit']}"
         gates = f.gates or {}
         out.append(FactOutcome(str(document_id), routed.get(f.id, f.status), final.status, truth is not None, value_ok,
                                shown, critical, (gates.get("read_b_agrees") or {}).get("result", "n/a"),
-                               f.word_source != "text_layer", detail))
+                               f.word_source != "text_layer", detail,
+                               next((i for i, t in enumerate(case.truth_rows) if t is truth), None)))
     return out
 
 

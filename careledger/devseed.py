@@ -40,9 +40,12 @@ class GroundTruthClient:
             page_id = c.execute(select(schema_pages.c.id).where(schema_pages.c.document_id == document_id,
                                                                 schema_pages.c.page_no == page_no)).scalar_one()
             words = c.execute(select(schema_words).where(schema_words.c.page_id == page_id)).all()
-        rows = []
+        rows, used = [], set()
+        words = sorted(words, key=lambda w: (w.y0, w.x0))
         for r in (r for r in truth["rows"] if r["page_no"] == page_no):
-            value = next(w for w in words if w.text == r["value_text"])
+            # Rows are in page order; two rows can print the same value, so never cite a value word twice.
+            value = next(w for w in words if w.text == r["value_text"] and w.word_id not in used)
+            used.add(value.word_id)
             band = [w for w in words if abs((w.y0 + w.y1) / 2 - (value.y0 + value.y1) / 2) < 8]
             label = sorted((w for w in band if w.x1 < value.x0 - 20 and w.x0 < 700), key=lambda w: w.x0)
             unit = [w for w in band if w.text == r["unit"] and w.x0 > value.x1][:1]
