@@ -1,0 +1,170 @@
+"""Routing (design §5 step 12, §7): compute every gate for every open fact and decide.
+
+A fact is auto-accepted only when every gate passes and no always-review condition holds; otherwise it goes
+to review with the failing gates named. Verified, rejected and superseded facts are never touched. Routing
+is idempotent and re-runs when a patient is assigned or a layout's trust changes.
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from functools import lru_cache
+from typing import Literal
+
+from sqlalchemy import insert, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import Connection
+
+from careledger import schema
+from careledger.audit import append as audit
+from careledger.data import Analyte, load_analytes
+from careledger.normalise import load_units, normalise
+from careledger.pipeline.words import load_words
+from careledger.readb import agree, parse_table, table_header
+from careledger.validate import abnormal, date_ok, flag_consistent, plausible
+
+GATES = ("approved_source", "grounded", "read_b_agrees", "exact_alias_loinc", "unit_valid", "value_plausible",
+         "flag_consistent", "dates_valid", "layout_trusted", "patient_resolved", "grouping_certain", "text_layer_page")
+ALWAYS_REVIEW = ("image_page", "abnormal", "censored_or_qualitative", "low_ocr_confidence")
+OPEN = ("extracted", "needs_review", "auto_accepted")
+LOW_OCR = 0.85
+f, r, p, ri = schema.facts, schema.reports, schema.pages, schema.review_items
+
+
+@dataclass
+class RouteSummary:
+    auto_accepted: int = 0
+    needs_review: int = 0
+    changed: int = 0
+
+
+@lru_cache(maxsize=1)
+def _tables() -> tuple[dict[str, Analyte], list[Analyte], dict]:
+    analytes = load_analytes()
+    return {a.key: a for a in analytes}, analytes, load_units()
+
+
+def decide(gates: dict, always: dict) -> Literal["auto_accepted", "needs_review"]:
+    if all(gates.get(g, {}).get("result") == "pass" for g in GATES) and not any(always.values()):
+        return "auto_accepted"
+    return "needs_review"
+
+
+def layout_fingerprint(words, lab_name: str | None, page_width: int) -> str | None:
+    header = table_header(list(words))
+    if header is None:
+        return None
+    texts, cols = header
+    bands = sorted((c, round(x / page_width * 50)) for c, x in cols.items())  # 2 % of page width
+    key = "|".join([(lab_name or "").strip().casefold(), " ".join(t.casefold() for t in texts), repr(bands)])
+    return hashlib.sha256(key.encode()).hexdigest()[:32]
+
+
+def _g(result: str, detail: str = "") -> dict:
+    return {"result": result, "detail": detail}
+
+
+def route_report(conn: Connection, report_id) -> RouteSummary:
+    by_key, analytes, units = _tables()
+    rep = conn.execute(select(r).where(r.c.id == report_id)).one()
+    doc = conn.execute(select(schema.documents.c.source_ok).where(schema.documents.c.id == rep.document_id)).one()
+    pages = {pg.id: pg for pg in conn.execute(select(p).where(p.c.document_id == rep.document_id))}
+    words = {pid: load_words(conn, pid) for pid in pages}
+    read_b = {pid: parse_table(list(words[pid].values()), page_width=pg.width_px)
+              for pid, pg in pages.items() if pg.word_source == "text_layer"}
+
+    fingerprint = rep.layout_fingerprint
+    if fingerprint is None:
+        for pid in sorted(pages, key=lambda i: pages[i].page_no):
+            fingerprint = layout_fingerprint(words[pid].values(), rep.lab_name, pages[pid].width_px)
+            if fingerprint:
+                break
+        if fingerprint:
+            conn.execute(update(r).where(r.c.id == report_id).values(layout_fingerprint=fingerprint))
+            conn.execute(pg_insert(schema.layouts).values(fingerprint=fingerprint, lab_name=rep.lab_name)
+                         .on_conflict_do_nothing(index_elements=["fingerprint"]))
+    trusted = bool(fingerprint and conn.execute(select(schema.layouts.c.trusted)
+                                                .where(schema.layouts.c.fingerprint == fingerprint)).scalar())
+    dates = date_ok(rep.collection_date, rep.report_date)
+    summary = RouteSummary()
+
+    for fact in conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.in_(OPEN))).all():
+        page = pages[fact.page_id]
+        text_page = page.word_source == "text_layer"
+        n = normalise(fact.label_text or fact.label_raw, fact.value_raw, fact.unit_text or fact.unit_raw, analytes, units)
+        analyte = by_key.get(n.analyte_key) if n.analyte_key else None
+        row = {"label_text": fact.label_text, "label_raw": fact.label_raw, "value_raw": fact.value_raw,
+               "unit_text": fact.unit_text, "unit_raw": fact.unit_raw}
+        if text_page:
+            agrees, why = agree(row, read_b.get(fact.page_id, []))
+            rb_gate = _g("pass" if agrees else "fail", why)
+        else:
+            rb_gate = _g("n/a", "photo: no second read (decision 027)")
+        cited = [w for ids in ((fact.provenance or {}).get("word_ids") or {}).values() for w in ids]
+        confs = [words[fact.page_id][w].confidence for w in cited if w in words[fact.page_id]]
+        low_ocr = any(c is not None and c < LOW_OCR for c in confs)
+        flag_check = flag_consistent(n.value_num, fact.flag_raw, fact.range_raw)
+        gates = dict(fact.gates or {})
+        gates.update({
+            "approved_source": _g("pass" if doc.source_ok else "fail"),
+            "grounded": gates.get("grounded") or _g("fail", "not grounded"),
+            "read_b_agrees": rb_gate,
+            "exact_alias_loinc": _g("pass" if n.loinc else "fail", ", ".join(n.reasons)),
+            "unit_valid": _g("pass" if n.unit_canonical else "fail", "" if n.unit_canonical else "unit not in the unit table"),
+            "value_plausible": plausible(n, analyte).as_gate(),
+            "flag_consistent": flag_check.as_gate(),
+            "dates_valid": dates.as_gate(),
+            "layout_trusted": _g("pass" if trusted else "fail", "" if trusted else "layout not yet trusted (k=3)"),
+            "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "parent not chosen"),
+            "grouping_certain": _g("pass", "one report per document (decision 047)"),
+            "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
+        })
+        always = {"image_page": not text_page,
+                  "abnormal": abnormal(n.value_num, fact.range_raw, fact.flag_raw),
+                  "censored_or_qualitative": n.value_type in ("censored", "qualitative"),
+                  "low_ocr_confidence": low_ocr}
+        gates["always_review"] = always
+        status = decide(gates, always)
+        failing = [g for g in GATES if gates[g].get("result") != "pass"] + [k for k, v in always.items() if v]
+
+        changed = status != fact.status
+        conn.execute(update(f).where(f.c.id == fact.id).values(
+            gates=gates, read_b=rb_gate, analyte_key=n.analyte_key, loinc=n.loinc, value_type=n.value_type,
+            value_num=n.value_num, unit_canonical=n.unit_canonical, value_canonical=n.value_canonical, status=status,
+            version=f.c.version + 1 if changed else f.c.version))
+        open_item = conn.execute(select(ri.c.id).where(ri.c.fact_id == fact.id, ri.c.resolved_at.is_(None))).scalar()
+        if status == "needs_review":
+            reason = "gates: " + ", ".join(failing)
+            if open_item:
+                conn.execute(update(ri).where(ri.c.id == open_item).values(reason=reason))
+            else:
+                conn.execute(insert(ri).values(kind="fact", fact_id=fact.id, report_id=report_id, reason=reason))
+            summary.needs_review += 1
+        else:
+            if open_item:
+                conn.execute(update(ri).where(ri.c.id == open_item).values(resolved_at=datetime.now(timezone.utc)))
+            summary.auto_accepted += 1
+        if changed or "layout_trusted" not in (fact.gates or {}):
+            summary.changed += 1
+            audit(conn, actor="worker:route", action="fact.routed", entity_ref=f"fact:{fact.id}",
+                  document_id=rep.document_id, reason=f"{status}; failing: {', '.join(failing) or 'none'}")
+    return summary
+
+
+def handle_route(engine, claim) -> str:
+    from careledger.runner.fencing import fenced
+
+    with fenced(engine, claim) as c:
+        report_id = c.execute(select(r.c.id).where(r.c.document_id == claim.document_id)).scalar()
+        if report_id is None:
+            return "no report"
+        s = route_report(c, report_id)
+    return f"{s.auto_accepted} auto-accepted, {s.needs_review} to review"
+
+
+def reroute(conn: Connection, report_ids) -> None:
+    for rid in report_ids:
+        route_report(conn, rid)
+
+

@@ -186,6 +186,9 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                 n_facts += 1
                 n_grounded += chk.grounded
         c.execute(update(schema.documents).where(schema.documents.c.id == claim.document_id).values(status="done"))
+        from careledger.runner.queue import enqueue
+
+        enqueue(c, claim.document_id, "route")
         audit(c, actor="worker:extract", action="pipeline.extract", entity_ref=f"document:{claim.document_id}",
               document_id=claim.document_id, reason=f"{n_facts} facts, {n_grounded} grounded")
     write_anchor(engine, data_dir / "audit_anchor")

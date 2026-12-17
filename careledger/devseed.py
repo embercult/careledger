@@ -22,6 +22,7 @@ from careledger.intake import ingest
 from careledger.pipeline.extract import handle_extract
 from careledger.pipeline.pages import handle_pages
 from careledger.pipeline.words import handle_words
+from careledger.route import handle_route
 from careledger.runner.worker import run_once
 from careledger.settings import Settings
 from careledger.sources.guard import SourceGuard
@@ -77,6 +78,7 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1) -> li
         "pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
         "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
         "extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=lambda _e: client),
+        "route": lambda e, c: handle_route(e, c),
     }
     while run_once(engine, "devseed", handlers=handlers):
         pass

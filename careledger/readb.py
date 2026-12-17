@@ -121,3 +121,12 @@ def agree(read_a_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
     if unit_a != _norm_text(r.unit):
         return False, f"unit differs: read B '{r.unit}'"
     return True, ""
+
+
+def table_header(words: list[Word]) -> tuple[list[str], dict[str, float]] | None:
+    """The header line's words and column starts (used for layout fingerprints), or None."""
+    for line in _lines(words):
+        cols = _header_columns(line)
+        if cols:
+            return [w.text for w in line], cols
+    return None

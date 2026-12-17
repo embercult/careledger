@@ -49,4 +49,10 @@ def extract(engine: Engine, claim: Claim) -> str | None:
     return handle_extract(engine, claim, data_dir=_data_dir(), client_factory=_gemini_client)
 
 
-HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages, "words": words, "extract": extract}
+def route(engine: Engine, claim: Claim) -> str | None:
+    from careledger.route import handle_route
+
+    return handle_route(engine, claim)
+
+
+HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages, "words": words, "extract": extract, "route": route}

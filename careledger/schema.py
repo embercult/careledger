@@ -122,6 +122,8 @@ reports = Table(
     Column("collection_date", Date),
     Column("report_date", Date),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("layout_fingerprint", Text),
+    Index("ix_reports_layout", "layout_fingerprint"),
 )
 
 report_pages = Table(
@@ -154,6 +156,13 @@ facts = Table(
     Column("reviewed_at", DateTime(timezone=True)),
     Column("version", Integer, nullable=False, server_default="1"),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("analyte_key", Text),
+    Column("loinc", Text),
+    Column("value_type", Text),
+    Column("value_num", Float),
+    Column("unit_canonical", Text),
+    Column("value_canonical", Float),
+    Column("read_b", JSONB),
 )
 
 review_items = Table(
@@ -208,4 +217,14 @@ llm_calls = Table(
     Column("outcome", Text, nullable=False),
     Column("error", Text),
     Column("ts", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+layouts = Table(
+    "layouts", metadata,
+    Column("fingerprint", Text, primary_key=True),
+    Column("lab_name", Text),
+    Column("clean_verified_reports", Integer, nullable=False, server_default="0"),
+    Column("trusted", Boolean, nullable=False, server_default="false"),
+    Column("trusted_at", DateTime(timezone=True)),
+    Column("revoked_at", DateTime(timezone=True)),
 )
