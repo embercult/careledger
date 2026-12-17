@@ -89,3 +89,27 @@ def test_503_exhausted_records_error_and_continues():
     summary = run_pages([(IMG, WORDS), (IMG, WORDS)], client, model="m", sleep=lambda s: None)
     assert len(summary.results) == 2 and all(r["result"] is None for r in summary.results)
     assert summary.stopped_on_429 is False
+
+
+class RecordingClient(FakeClient):
+    def generate_content(self, **kwargs):
+        self.kwargs = kwargs
+        return super().generate_content(**kwargs)
+
+
+def test_request_has_a_timeout():
+    """Without a timeout one stuck call hung the spike run for 8 hours."""
+    client = RecordingClient(_response('{"doc_type": "lab_report", "rows": []}', "STOP"))
+    read_page(IMG, WORDS, True, client=client, model="m")
+    timeout_ms = client.kwargs["config"].http_options.timeout
+    assert timeout_ms is not None and 0 < timeout_ms <= 300_000
+
+
+def test_timeout_is_retried_then_recorded_and_run_continues():
+    import httpx
+
+    client = FakeClient(error=httpx.ReadTimeout("stuck"))
+    summary = run_pages([(IMG, WORDS), (IMG, WORDS)], client, model="m", sleep=lambda s: None)
+    assert client.calls == 8  # 4 attempts per page, both pages tried
+    assert [r["result"] for r in summary.results] == [None, None]
+    assert "timeout" in summary.results[0]["error"].lower()

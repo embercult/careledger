@@ -11,6 +11,8 @@ from pathlib import Path
 
 from spike.words import Word
 
+REQUEST_TIMEOUT_MS = 180_000  # a stuck call once hung a run for 8 h; dense pages take ~60-130 s
+
 ID_LIST = {"type": "array", "items": {"type": "string"}}
 SCHEMA = {
     "type": "object",
@@ -80,6 +82,7 @@ def read_page(image_path: str, words: list[Word], source_ok: bool, client=None, 
         response_mime_type="application/json",
         response_json_schema=SCHEMA,
         max_output_tokens=32768,
+        http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
     )
     start = time.perf_counter()
     response = client.models.generate_content(model=model, contents=contents, config=config)

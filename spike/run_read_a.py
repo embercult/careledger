@@ -10,6 +10,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import httpx
 from google.genai import errors
 
 from spike.grounding import check_row, normalise_token, summarise
@@ -39,6 +40,7 @@ def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | Non
     """429 stops the whole run (quota is gone); 503 is retried with backoff, then recorded and skipped."""
     summary = RunSummary()
     for image_path, words in pages:
+        print(f"reading {Path(image_path).name}", flush=True)
         result, error = None, None
         for attempt in range(len(RETRY_WAITS) + 1):
             summary.calls_made += 1
@@ -52,9 +54,11 @@ def run_pages(pages: list[tuple[str, list[Word]]], client=None, model: str | Non
                     return summary
                 error = str(exc)
                 break
-            except errors.ServerError as exc:
-                _log(log_path, {"image": image_path, "attempt": attempt + 1, "error": f"{exc.code}: {exc}"})
-                error = str(exc)
+            except (errors.ServerError, httpx.TimeoutException) as exc:
+                kind = f"{exc.code}: {exc}" if isinstance(exc, errors.ServerError) else f"timeout: {exc}"
+                _log(log_path, {"image": image_path, "attempt": attempt + 1, "error": kind})
+                print(f"  {Path(image_path).name} attempt {attempt + 1} failed: {kind}", flush=True)
+                error = kind
                 if attempt < len(RETRY_WAITS):
                     sleep(RETRY_WAITS[attempt])
         if result is None:
@@ -76,7 +80,9 @@ def main() -> None:
     gt = json.loads(Path("spike/synth/ground_truth.json").read_text(encoding="utf-8"))
     pages: list[tuple[str, list[Word]]] = []
     truths: dict[str, list[dict]] = {}
-    for name in ("synth_basic", "synth_dense"):
+    import os
+    synth = () if os.environ.get("SKIP_SYNTH") else ("synth_basic", "synth_dense")
+    for name in synth:
         page = load_pages(OUT / f"{name}_words.json")[0]
         pages.append((page.image_path, page.words))
         truths[page.image_path] = gt[f"{name}.pdf"]
@@ -88,8 +94,10 @@ def main() -> None:
             page = load_pages(OUT / "eka_ocr" / f"{stem}_rapidocr.json")[0]
             pages.append((page.image_path, page.words))
 
+    import os
+    suffix = os.environ.get("RESULTS_SUFFIX", "")  # e.g. "_lite" when GEMINI_MODEL is overridden for a comparison run
     summary = run_pages(pages, log_path=OUT / "gemini_calls.jsonl")
-    lines = ["# Read A results (spike)\n",
+    lines = [f"# Read A results (spike) — model {os.environ.get('GEMINI_MODEL', '?')}\n",
              "| Page | Complete JSON | finish_reason | Rows | Recall vs truth | Grounded | Value exact | Same row | "
              "Latency s | In tokens | Out tokens |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -106,10 +114,10 @@ def main() -> None:
             f"| {Path(item['image']).name} | {r.ok} | {r.finish_reason} | {len(rows)} | "
             f"{_recall(rows, truth) if truth else 'n/a (hand-label)'} | {s['grounded_rate']} | {s['value_ok_rate']} | "
             f"{s['same_row_rate']} | {r.latency_s} | {r.input_tokens} | {r.output_tokens} |")
-        (OUT / f"read_a_{Path(item['image']).stem}.json").write_text(
+        (OUT / f"read_a_{Path(item['image']).stem}{suffix}.json").write_text(
             json.dumps(r.data, ensure_ascii=False, indent=1), encoding="utf-8")
     lines.append(f"\nCalls made: {summary.calls_made}. Stopped on 429: {summary.stopped_on_429}.")
-    (OUT / "read_a_results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT / f"read_a_results{suffix}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
 
