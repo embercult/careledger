@@ -73,7 +73,7 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **The eval caught a real product bug:** the first run showed 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app preferred it. Now a disputed unit on a photo needs an explicit choice (decision 061).
 - [x] **Held-out:** read B never agreed on new layouts, so trust did not transfer. The model kept "*" in 21 values on one layout and review caught all. Only the unit display changed after the freeze, and it is stated.
 - [x] **AI labels, stated** (decision 058). The S.I.-unit lines the labels omitted showed up as "duplicates" until traced to their cause.
-- [ ] 3.8 Flash comparison sample: not reported (per-day quota); rerun after the reset.
+- [ ] 3.8 Flash comparison sample: not reported (first run: timeouts until the daily quota ran out; second: the model was "experiencing high demand"). Rerun later with `--slices none`-style sample only.
 
 ## Open items
 - Your personal story for the opening (the moment it hurt).
