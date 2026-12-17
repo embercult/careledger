@@ -53,13 +53,21 @@ def render_html(spec: "ReportSpec", secret: bytes) -> str:
             f"<style>{BASE_CSS}{layout.extra_css}</style></head><body>{''.join(pages)}</body></html>")
 
 
-def render_pdf(spec: "ReportSpec", out_path: Path, secret: bytes, browser=None) -> Path:
-    """Render one report. Pass an open Playwright browser to render many without relaunching Chromium."""
+def render_multi_html(specs: "list[ReportSpec]", secret: bytes) -> str:
+    """Several reports of one (non-held-out) layout in one file, as a lab or a family member might send them."""
+    docs = [render_html(s, secret) for s in specs]
+    head = docs[0].split("<body>", 1)[0]
+    return head + "<body>" + "".join(d.split("<body>", 1)[1].rsplit("</body>", 1)[0] for d in docs) + "</body></html>"
+
+
+def render_pdf(spec: "ReportSpec | list[ReportSpec]", out_path: Path, secret: bytes, browser=None) -> Path:
+    """Render one report (or several, one after another, into one PDF). Pass an open Playwright browser to render
+    many without relaunching Chromium."""
     from playwright.sync_api import sync_playwright
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    html = render_html(spec, secret)
+    html = render_multi_html(spec, secret) if isinstance(spec, list) else render_html(spec, secret)
 
     def _print(b):
         page = b.new_page()

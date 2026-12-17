@@ -119,3 +119,24 @@ def ground_truth(spec: ReportSpec) -> dict:
                   "unit": r.unit, "range_text": r.range_text, "flag": r.flag, "page_no": i // per_page + 1}
                  for i, r in enumerate(spec.rows)],
     }
+
+
+def ground_truth_multi(specs: list[ReportSpec]) -> dict:
+    """Ground truth for several reports rendered into one file: rows carry the file's page numbers, and each page
+    carries its own header (lab, dates, patient) and the report it belongs to."""
+    out = {"reports": [], "rows": [], "page_headers": {}}
+    offset = 0
+    for s in specs:
+        t = ground_truth(s)
+        pages = max((r["page_no"] for r in t["rows"]), default=1)
+        for r in t["rows"]:
+            out["rows"].append({**r, "page_no": r["page_no"] + offset, "report_id": s.report_id})
+        for p in range(1, pages + 1):
+            out["page_headers"][offset + p] = {"lab_name": t["lab_name"], "collection_date": t["collection_date"],
+                                               "report_date": t["report_date"], "patient": t["patient"],
+                                               "report_id": s.report_id}
+        out["reports"].append(t)
+        offset += pages
+    first = out["reports"][0]
+    return {**out, "lab_name": first["lab_name"], "collection_date": first["collection_date"],
+            "report_date": first["report_date"], "patient": first["patient"], "report_id": first["report_id"]}

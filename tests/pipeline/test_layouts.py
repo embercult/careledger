@@ -5,9 +5,9 @@ from careledger.devseed import seed
 from careledger.users import seed_users
 
 
-def _setup(db, settings, n, start=1):
+def _setup(db, settings, n, start=1, **kw):
     seed_users(db, "pw")
-    return seed(db, settings, n=n, seed=start)
+    return seed(db, settings, n=n, seed=start, **kw)
 
 
 def _facts(db, document_id=None):
@@ -52,7 +52,7 @@ def test_one_correction_blocks_the_count(db, settings):
 
 
 def test_correction_revokes_trust_and_requeues(db, settings):
-    docs = _setup(db, settings, 4, start=11)
+    docs = _setup(db, settings, 4, start=11, unknown_parent=True)  # nobody named on the header: a person chooses
     for d in docs[:3]:
         _verify_all(db, d["document_id"])
     assert _layout(db).trusted
@@ -74,7 +74,7 @@ def test_correction_revokes_trust_and_requeues(db, settings):
 
 
 def test_assign_patient_reroutes(db, settings):
-    docs = _setup(db, settings, 4, start=11)
+    docs = _setup(db, settings, 4, start=11, unknown_parent=True)  # nobody named on the header: a person chooses
     for d in docs[:3]:
         _verify_all(db, d["document_id"])
     fourth = docs[3]["document_id"]

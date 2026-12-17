@@ -120,6 +120,7 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
         current = c.execute(select(f).where(f.c.id == fact_id)).first()
         if current is None:
             raise NotFound(str(fact_id))
+        retire = _amended_values(c, current)  # locked now, before the audit lock (routing's lock order)
         # A human correction is a real change of what the page says; '' and NULL units are the same "no unit".
         shown_unit = current.unit_text if current.unit_text is not None else current.unit_raw
         corrected = (value is not None and value != current.value_raw) or \
@@ -159,6 +160,11 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
             audit(c, actor=f"user:{name}", action="fact.verified", entity_ref=f"fact:{fact_id}", document_id=doc,
                   after={"value": current.value_raw, "unit": current.unit_raw})
         _resolve_items(c, user_id, fact_id=fact_id)
+        for old in retire:  # this report amends an earlier one: its value for this test is replaced
+            c.execute(update(f).where(f.c.id == old.id).values(status="superseded", version=f.c.version + 1))
+            _resolve_items(c, user_id, fact_id=old.id)
+            audit(c, actor=f"user:{name}", action="fact.superseded_by_amendment", entity_ref=f"fact:{old.id}",
+                  document_id=doc, before={"value": old.value_raw}, reason=f"amended value verified as fact:{result_id}")
         from careledger import layouts
 
         if corrected:
@@ -167,6 +173,17 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
             layouts.record_review_outcome(c, current.report_id, f"user:{name}")
     _anchor(engine, anchor)
     return {"fact_id": str(result_id), "status": "verified", "corrected": corrected}
+
+
+def _amended_values(c, fact) -> list:
+    """The amended report's live facts for the same test, if this fact's report amends one (locked)."""
+    amends = c.execute(select(schema.reports.c.amends).where(schema.reports.c.id == fact.report_id)).scalar()
+    if amends is None:
+        return []
+    label = " ".join((fact.label_text or fact.label_raw or "").casefold().split())
+    rows = c.execute(select(f).where(f.c.report_id == amends, f.c.status.in_(("needs_review", "auto_accepted", "verified")))
+                     .order_by(f.c.id).with_for_update()).all()
+    return [x for x in rows if " ".join((x.label_text or x.label_raw or "").casefold().split()) == label]
 
 
 def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:

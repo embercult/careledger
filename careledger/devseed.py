@@ -66,8 +66,10 @@ class GroundTruthClient:
             rows.append({"label_raw": r["label"], "value_raw": r["value_text"], "unit_raw": r["unit"],
                          "range_raw": r["range_text"], "flag_raw": r["flag"], "label_ids": [w.word_id for w in label],
                          "value_ids": [value.word_id], "unit_ids": [w.word_id for w in unit], "range_ids": []})
-        return {"doc_type": "lab_report", "lab_name": truth["lab_name"], "collection_date": truth["collection_date"],
-                "report_date": truth["report_date"], "patient": {"name": ""}, "rows": rows}
+        head = (truth.get("page_headers") or {}).get(page_no) or truth
+        return {"doc_type": "lab_report", "lab_name": head["lab_name"], "collection_date": head["collection_date"],
+                "report_date": head["report_date"], "patient": {"name": (head.get("patient") or {}).get("name", "")},
+                "rows": rows}
 
 
 schema_pages, schema_words = schema.pages, schema.words
@@ -77,7 +79,9 @@ def _local(url: str) -> bool:
     return make_url(url).host in ("127.0.0.1", "localhost", "::1")
 
 
-def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1) -> list[dict]:
+def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1, unknown_parent: bool = False) -> list[dict]:
+    """`unknown_parent`: the stand-in reads no patient name, so a person must choose the parent (step 5 otherwise
+    chooses it from the header)."""
     if not _local(settings.database_url):
         raise SystemExit("devseed only runs against a local database")
     rng, analytes = random.Random(seed), load_analytes()
@@ -90,6 +94,8 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1) -> li
         result = ingest(engine, settings, guard, data=pdf, filename=f"{spec.report_id}.pdf", mime="application/pdf",
                         channel="upload", channel_message_id=None, sender="devseed", user_id=None)
         truths[result.document_id] = ground_truth(spec)
+        if unknown_parent:
+            truths[result.document_id]["patient"] = {"name": ""}
     client = GroundTruthClient(engine, truths)
     handlers = {
         "pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),

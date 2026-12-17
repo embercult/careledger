@@ -143,6 +143,12 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
 
     n_facts = n_grounded = 0
     with fenced(engine, claim) as c:
+        for pid, res in results.items():  # each page's own header: step 5 groups pages into reports by it
+            a = res["answer"] or {}
+            head = {"lab_name": a.get("lab_name") or "", "collection_date": a.get("collection_date") or "",
+                    "report_date": a.get("report_date") or "", "patient_name": (a.get("patient") or {}).get("name") or ""}
+            c.execute(update(schema.pages).where(schema.pages.c.id == pid)
+                      .values(header=head if res["answer"] and any(head.values()) else None))
         if report_id is None:
             header = next((r["answer"] for r in results.values() if r["answer"]), {}) or {}
             report_id = uuid.uuid4()

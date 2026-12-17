@@ -41,7 +41,7 @@ def test_all_gates_recorded(db, settings):
 
 
 def test_untrusted_layout_and_no_patient_mean_review(db, settings):
-    _seed(db, settings)
+    _seed(db, settings, unknown_parent=True)
     f = _facts(db)[0]
     assert f.gates["layout_trusted"]["result"] == "fail" and f.gates["patient_resolved"]["result"] == "fail"
 

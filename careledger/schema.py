@@ -14,7 +14,7 @@ OUTCOME = Enum("ok", "error", "lease_lost", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
 FACT_STATUS = Enum("extracted", "auto_accepted", "needs_review", "verified", "rejected", "superseded",
                    "suppressed_duplicate", name="fact_status")
-REVIEW_KIND = Enum("fact", "patient", "page", name="review_kind")
+REVIEW_KIND = Enum("fact", "patient", "page", "grouping", name="review_kind")
 
 users = Table(
     "users", metadata,
@@ -85,6 +85,7 @@ pages = Table(
     Column("rotation", Integer, nullable=False, server_default="0"),
     Column("word_source", WORD_SOURCE),
     Column("text_layer_ok", Boolean),
+    Column("header", JSONB),  # read A's page header (lab, dates, patient name); null if the model read nothing
     UniqueConstraint("document_id", "page_no", name="uq_pages_document_page"),
 )
 
@@ -124,7 +125,14 @@ reports = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("layout_fingerprint", Text),
     Column("trust_counted", Boolean, nullable=False, server_default="false"),
+    Column("header_name", Text),  # the patient name read A found in the header
+    Column("content_signature", Text),
+    Column("duplicate_of", UUID(as_uuid=True), ForeignKey("reports.id")),
+    Column("amends", UUID(as_uuid=True), ForeignKey("reports.id")),
+    Column("grouped", Boolean, nullable=False, server_default="false"),  # the group step has run (idempotence)
     Index("ix_reports_layout", "layout_fingerprint"),
+    Index("ix_reports_document", "document_id"),
+    Index("ix_reports_signature", "content_signature"),
 )
 
 report_pages = Table(
@@ -173,6 +181,7 @@ review_items = Table(
     Column("fact_id", UUID(as_uuid=True), ForeignKey("facts.id")),
     Column("report_id", UUID(as_uuid=True), ForeignKey("reports.id")),
     Column("page_id", BigInteger, ForeignKey("pages.id")),
+    Column("other_report_id", UUID(as_uuid=True), ForeignKey("reports.id")),  # "same report as this one?"
     Column("reason", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("resolved_by", Integer, ForeignKey("users.id")),

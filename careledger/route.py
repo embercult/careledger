@@ -19,6 +19,7 @@ from sqlalchemy.engine import Connection
 from careledger import schema
 from careledger.audit import append as audit
 from careledger.data import Analyte, load_analytes
+from careledger.grounding import normalise_token
 from careledger.normalise import load_units, normalise
 from careledger.pipeline.words import load_words
 from careledger.readb import agree, match_row, parse_table, table_header
@@ -72,8 +73,11 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     # so a reviewer's concurrent verify/reject either waits for routing or routing sees its result.
     open_facts = conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.in_(OPEN))
                               .order_by(f.c.id).with_for_update()).all()
-    doc = conn.execute(select(schema.documents.c.source_ok).where(schema.documents.c.id == rep.document_id)).one()
-    pages = {pg.id: pg for pg in conn.execute(select(p).where(p.c.document_id == rep.document_id))}
+    # A report's own pages (step 5: a document may hold several reports, and a report may span documents).
+    pages = {pg.id: pg for pg in conn.execute(select(p).join(schema.report_pages, schema.report_pages.c.page_id == p.c.id)
+                                                  .where(schema.report_pages.c.report_id == report_id))}
+    doc_ids = {pg.document_id for pg in pages.values()} or {rep.document_id}
+    source_ok = all(conn.execute(select(schema.documents.c.source_ok).where(schema.documents.c.id.in_(doc_ids))).scalars())
     words = {pid: load_words(conn, pid) for pid in pages}
     read_b = {pid: parse_table(list(words[pid].values()), page_width=pg.width_px)
               for pid, pg in pages.items() if pg.word_source == "text_layer"}
@@ -111,6 +115,25 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             analyte_key=nd.analyte_key, loinc=nd.loinc, value_type=nd.value_type, value_num=nd.value_num,
             unit_canonical=nd.unit_canonical, value_canonical=nd.value_canonical))
 
+    grouping_open = conn.execute(select(schema.review_items.c.id).where(
+        schema.review_items.c.report_id == report_id, schema.review_items.c.kind == "grouping",
+        schema.review_items.c.resolved_at.is_(None))).first() is not None
+    amended, amended_date = {}, None
+    if rep.amends is not None:
+        from careledger.pipeline.group import _values
+
+        amended = _values(conn, rep.amends)
+        amended_date = conn.execute(select(r.c.collection_date).where(r.c.id == rep.amends)).scalar()
+
+    def grouping_gate(fact) -> dict:
+        if grouping_open:
+            return _g("fail", "waiting for the answer to 'same report?'")
+        old = amended.get(" ".join((fact.label_text or fact.label_raw or "").casefold().split()))
+        if old is not None and normalise_token(fact.value_raw) != old[1]:
+            when = f" of {amended_date:%d/%m/%Y}" if amended_date else ""
+            return _g("fail", f"changed from {old[0]} in the report{when} it amends")
+        return _g("pass")
+
     for fact in open_facts:
         page = pages[fact.page_id]
         text_page = page.word_source == "text_layer"
@@ -134,7 +157,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             flag_check = flag_consistent(n.value_num, rb_row.flag, rb_row.range)
         gates = dict(fact.gates or {})
         gates.update({
-            "approved_source": _g("pass" if doc.source_ok else "fail"),
+            "approved_source": _g("pass" if source_ok else "fail"),
             "grounded": gates.get("grounded") or _g("fail", "not grounded"),
             "unit_matches_evidence": gates.get("unit_matches_evidence") or _g("fail", "not checked"),
             "read_b_agrees": rb_gate,
@@ -145,7 +168,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             "dates_valid": dates.as_gate(),
             "layout_trusted": _g("pass" if trusted else "fail", layout_detail),
             "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "parent not chosen"),
-            "grouping_certain": _g("pass", "one report per document (decision 047)"),
+            "grouping_certain": grouping_gate(fact),
             "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
         })
         always = {"image_page": not text_page,
@@ -185,12 +208,18 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
 def handle_route(engine, claim) -> str:
     from careledger.runner.fencing import fenced
 
+    from careledger.pipeline.group import group_document
+
     with fenced(engine, claim) as c:
-        report_id = c.execute(select(r.c.id).where(r.c.document_id == claim.document_id)).scalar()
-        if report_id is None:
+        report_ids = group_document(c, claim.document_id)  # step 5: form reports first (idempotent)
+        if not report_ids:
             return "no report"
-        s = route_report(c, report_id)
-    return f"{s.auto_accepted} auto-accepted, {s.needs_review} to review"
+        total = RouteSummary()
+        for rid in report_ids:
+            s = route_report(c, rid)
+            total.auto_accepted += s.auto_accepted
+            total.needs_review += s.needs_review
+    return f"{len(report_ids)} report(s): {total.auto_accepted} auto-accepted, {total.needs_review} to review"
 
 
 def reroute(conn: Connection, report_ids) -> None:
