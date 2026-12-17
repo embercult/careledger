@@ -1,0 +1,13 @@
+The files in this data/ folder (not the code in the rest of the repository) are licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+They are adapted from:
+- EkaCare NidaanKosha-100k (ekacare/NidaanKosha-100k-V1.0 on Hugging Face), CC BY-SA 4.0: analyte names,
+  units and value distributions in analytes.csv are derived from its statistics.
+- LOINC codes (https://loinc.org): "This material contains content from LOINC (http://loinc.org). LOINC is
+  copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)
+  Committee and is available at no cost under the license at http://loinc.org/license."
+
+eka_manifest.json lists SHA-256 hashes and review notes for images from ekacare/medical_records_parsing_validation_set
+(MIT); the images themselves are not in this repository.
