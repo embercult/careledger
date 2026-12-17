@@ -7,6 +7,8 @@ Extract writes one provisional report per document. The group step, run at the s
 3. compares each new report's content with earlier reports: an exact match (same lab, collection date, parent and
    every label/value pair) is a duplicate and is suppressed; the same lab, date and parent with some values changed
    is an amendment: its unchanged values are suppressed (already shown) and its changed values go to review;
+4. otherwise, if an earlier report from another document has the same lab, collection date and parent, arrived
+   within 72 h and shares no test with it, asks a person "same report?" (e.g. a report sent as two photos).
 Every automatic decision is audited as worker:group, and a person can override it. The step is idempotent:
 a report it has formed is marked `grouped` and never formed twice.
 """
@@ -116,6 +118,7 @@ def _resolve_patient(conn, report_id, pages, patients, document_id) -> None:
 
 
 GONE = ("rejected", "superseded", "suppressed_duplicate")
+SAME_REPORT_WINDOW_S = 72 * 3600
 
 
 def _norm(s: str | None) -> str:
@@ -184,4 +187,15 @@ def _link_copies(conn, report_id, document_id) -> None:
         conn.execute(update(r).where(r.c.id == report_id).values(amends=e.id))
         audit(conn, actor=ACTOR, action="report.amends", entity_ref=f"report:{report_id}", document_id=document_id,
               reason=f"amends report:{e.id}; changed: {', '.join(changed)}; {len(same)} unchanged values suppressed")
+        return
+    for e in candidates:
+        if (e.document_id == rep.document_id or _norm(e.lab_name) != _norm(rep.lab_name) or _who(e) != _who(rep)
+                or abs((rep.created_at - e.created_at).total_seconds()) > SAME_REPORT_WINDOW_S):
+            continue
+        if set(mine) & set(_values(conn, e.id)):
+            continue  # a test printed in both is not a continuation
+        conn.execute(insert(ri).values(kind="grouping", report_id=report_id, other_report_id=e.id,
+                                       reason="same_report: same lab, collection date and parent, no test in common"))
+        audit(conn, actor=ACTOR, action="report.grouping_asked", entity_ref=f"report:{report_id}",
+              document_id=document_id, reason=f"same report as report:{e.id}?")
         return

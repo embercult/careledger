@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import and_, insert, select, update
+from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.engine import Connection, Engine
 
 from careledger import schema
@@ -74,25 +74,19 @@ def next_item(engine: Engine) -> dict | None:
         item = c.execute(
             select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.fact_id == f.c.id))
             .where(ri.c.resolved_at.is_(None))
-            .order_by((ri.c.kind == "patient").asc(), (ri.c.kind == "page").asc(), ri.c.report_id, f.c.page_id,
+            .order_by((ri.c.kind == "grouping").desc(), (ri.c.kind == "patient").asc(), (ri.c.kind == "page").asc(),
+                      ri.c.report_id, f.c.page_id,
                       f.c.row_index, ri.c.id)
             .limit(1)).first()
         if item is None:
             return None
         out = {"item_id": item.id, "kind": item.kind, "reason": item.reason,
                "report_id": str(item.report_id) if item.report_id else None}
-        if item.kind == "patient" and item.report_id is not None:
-            first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
-                              .select_from(schema.report_pages.join(p, schema.report_pages.c.page_id == p.c.id))
-                              .where(schema.report_pages.c.report_id == item.report_id)
-                              .order_by(schema.report_pages.c.ord).limit(1)).first()
-            if first is None:  # reports created before report_pages existed for them: fall back to the document
-                first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
-                                  .select_from(p.join(r, r.c.document_id == p.c.document_id))
-                                  .where(r.c.id == item.report_id).order_by(p.c.page_no).limit(1)).first()
-            if first is not None:
-                out["page"] = {"page_id": first.id, "page_image_url": f"/api/pages/{first.id}/image",
-                               "page_width_px": first.width_px, "page_height_px": first.height_px}
+        if item.kind in ("patient", "grouping") and item.report_id is not None:
+            out["page"] = _first_page(c, item.report_id)
+        if item.kind == "grouping" and item.other_report_id is not None:
+            out["other_page"] = _first_page(c, item.other_report_id)
+            out["other_report_id"] = str(item.other_report_id)
         if item.kind == "page" and item.page_id is not None:
             size = c.execute(select(p.c.width_px, p.c.height_px).where(p.c.id == item.page_id)).one()
             out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image",
@@ -100,6 +94,21 @@ def next_item(engine: Engine) -> dict | None:
         if item.fact_id is not None:
             out["fact"] = fact_view(c, item.fact_id)
         return out
+
+
+def _first_page(c: Connection, report_id) -> dict | None:
+    first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
+                      .select_from(schema.report_pages.join(p, schema.report_pages.c.page_id == p.c.id))
+                      .where(schema.report_pages.c.report_id == report_id)
+                      .order_by(schema.report_pages.c.ord).limit(1)).first()
+    if first is None:  # reports created before report_pages existed for them: fall back to the document
+        first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
+                          .select_from(p.join(r, r.c.document_id == p.c.document_id))
+                          .where(r.c.id == report_id).order_by(p.c.page_no).limit(1)).first()
+    if first is None:
+        return None
+    return {"page_id": first.id, "page_image_url": f"/api/pages/{first.id}/image",
+            "page_width_px": first.width_px, "page_height_px": first.height_px}
 
 
 def _resolve_items(c: Connection, user_id: int, *, fact_id=None, report_id=None, kind="fact") -> None:
@@ -271,6 +280,53 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
 
 
 DISMISS_REASONS = {"page_not_a_lab_table", "page_reviewed_manually", "duplicate_page", "unreadable_scan"}
+
+
+def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, anchor: Path | None = None) -> dict:
+    """Answer "same report?". Same: the newer report's pages and facts join the earlier report, decided facts go
+    back to review (regrouping, design §6) and the newer report is removed. Different: both stay. Both re-route."""
+    from careledger.route import route_report
+
+    with engine.begin() as c:
+        item = c.execute(select(ri).where(ri.c.id == item_id).with_for_update()).first()
+        if item is None:
+            raise NotFound(str(item_id))
+        if item.kind != "grouping" or item.resolved_at is not None:
+            raise Conflict("this question was already answered")
+        new, old = item.report_id, item.other_report_id
+        # Routing's lock order: facts first, then the audit lock.
+        c.execute(select(f.c.id).where(f.c.report_id.in_([new, old])).order_by(f.c.id).with_for_update())
+        name = _user_name(c, user_id)
+        doc = c.execute(select(r.c.document_id).where(r.c.id == new)).scalar()
+        c.execute(update(ri).where(ri.c.id == item_id).values(resolved_by=user_id, resolved_at=_now()))
+        if not same:
+            audit(c, actor=f"user:{name}", action="report.grouping_answered", entity_ref=f"report:{new}",
+                  document_id=doc, reason=f"not the same report as report:{old}")
+            route_report(c, new)
+            result = {"item_id": item_id, "merged": False}
+        else:
+            n_pages = c.execute(select(func.count()).select_from(schema.report_pages)
+                                .where(schema.report_pages.c.report_id == old)).scalar()
+            c.execute(update(schema.report_pages).where(schema.report_pages.c.report_id == new)
+                      .values(report_id=old, ord=schema.report_pages.c.ord + n_pages))
+            reopened = c.execute(update(f).where(f.c.report_id == new, f.c.status.in_(("verified", "auto_accepted")))
+                                 .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
+            for fid in reopened:
+                c.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=old, reason="regrouped"))
+            c.execute(update(f).where(f.c.report_id == new).values(report_id=old))
+            c.execute(update(ri).where(ri.c.report_id == new, ri.c.kind == "patient", ri.c.resolved_at.is_(None))
+                      .values(resolved_by=user_id, resolved_at=_now()))
+            c.execute(update(ri).where(ri.c.other_report_id == new).values(other_report_id=None))
+            c.execute(update(ri).where(ri.c.report_id == new).values(report_id=old))
+            c.execute(update(r).where(r.c.duplicate_of == new).values(duplicate_of=old))
+            c.execute(update(r).where(r.c.amends == new).values(amends=old))
+            c.execute(r.delete().where(r.c.id == new))
+            audit(c, actor=f"user:{name}", action="report.merged", entity_ref=f"report:{old}", document_id=doc,
+                  reason=f"report:{new} joined it; {len(reopened)} decided values back to review")
+            result = {"item_id": item_id, "merged": True}
+        route_report(c, old)
+    _anchor(engine, anchor)
+    return result
 
 
 def dismiss(engine: Engine, item_id: int, user_id: int, *, reason: str, anchor: Path | None = None) -> dict:

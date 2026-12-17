@@ -78,11 +78,18 @@ class PageRef(BaseModel):
 
 class ReviewItem(BaseModel):
     item_id: int
-    kind: Literal["fact", "patient", "page"]
+    kind: Literal["fact", "patient", "page", "grouping"]
     reason: str
     report_id: str | None
     fact: FactView | None = None
     page: PageRef | None = None
+    other_report_id: str | None = None  # grouping: "is this the same report as that one?"
+    other_page: PageRef | None = None
+
+
+class GroupingResult(BaseModel):
+    item_id: int
+    merged: bool
 
 
 class VerifyResult(BaseModel):

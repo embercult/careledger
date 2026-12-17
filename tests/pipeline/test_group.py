@@ -191,3 +191,68 @@ def test_verifying_an_amended_value_retires_the_old_one(db, settings, tmp_path):
     with db.connect() as c:
         why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'fact.superseded_by_amendment'")).scalar()
     assert str(new.id) in why
+
+
+def _two_parts(db, settings, tmp_path, seed=10):
+    """One report sent as two files (e.g. two WhatsApp photos): same header, different tests on each."""
+    import dataclasses
+
+    a = _spec(seed, n=12)
+    p1, p2 = dataclasses.replace(a, rows=a.rows[:6]), dataclasses.replace(a, rows=a.rows[6:])
+    truths = {}
+    d1 = _run(db, settings, _pdf(tmp_path, p1, f"p1_{seed}"), ground_truth(p1), truths)
+    d2 = _run(db, settings, _pdf(tmp_path, p2, f"p2_{seed}"), ground_truth(p2), truths)
+    return _reports(db, d1)[0], _reports(db, d2)[0]
+
+
+def _grouping_item(db):
+    with db.connect() as c:
+        return c.execute(text("SELECT * FROM review_items WHERE kind = 'grouping'")).one()
+
+
+def test_second_photo_of_a_report_asks_same_report(db, settings, tmp_path):
+    first, second = _two_parts(db, settings, tmp_path)
+    item = _grouping_item(db)
+    assert item.report_id == second.id and item.other_report_id == first.id and item.resolved_at is None
+    assert {x.gates["grouping_certain"]["result"] for x in _facts(db, second.id)} == {"fail"}
+
+
+def test_answer_same_merges_and_reroutes(db, settings, tmp_path):
+    from careledger import review
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+    first, second = _two_parts(db, settings, tmp_path, seed=11)
+    review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
+    with db.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM reports WHERE id = :r"), {"r": second.id}).scalar() == 0
+        pages = c.execute(text("SELECT count(*) FROM report_pages WHERE report_id = :r"), {"r": first.id}).scalar()
+        audited = c.execute(text("SELECT count(*) FROM audit_events WHERE action = 'report.merged'")).scalar()
+    merged = _facts(db, first.id)
+    assert pages == 2 and len(merged) == 12 and audited == 1
+    assert {x.gates["grouping_certain"]["result"] for x in merged if x.status == "needs_review"} == {"pass"}
+
+
+def test_merge_returns_decided_facts_to_review(db, settings, tmp_path):
+    from careledger import review
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+    first, second = _two_parts(db, settings, tmp_path, seed=12)
+    done = _facts(db, second.id)[0]
+    review.verify(db, done.id, 1, version=done.version)
+    review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
+    assert next(x for x in _facts(db, first.id) if x.id == done.id).status == "needs_review"
+
+
+def test_answer_different_keeps_both(db, settings, tmp_path):
+    from careledger import review
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+    first, second = _two_parts(db, settings, tmp_path, seed=13)
+    review.answer_grouping(db, _grouping_item(db).id, same=False, user_id=1)
+    assert _grouping_item(db).resolved_at is not None
+    assert {x.gates["grouping_certain"]["result"] for x in _facts(db, second.id)} == {"pass"}
+    with pytest.raises(review.Conflict):
+        review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)

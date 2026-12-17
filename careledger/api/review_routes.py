@@ -28,6 +28,10 @@ class DismissBody(BaseModel):
     reason: str
 
 
+class GroupingBody(BaseModel):
+    same: bool
+
+
 class PatientBody(BaseModel):
     patient_id: int
 
@@ -67,6 +71,10 @@ def make_router(engine, settings, current_user) -> APIRouter:
     @router.post("/review/{item_id}/dismiss", response_model=m.DismissResult)
     def dismiss(item_id: int, body: DismissBody, user: dict = Depends(current_user)):
         return _call(review.dismiss, engine, item_id, user["id"], reason=body.reason, anchor=anchor)
+
+    @router.post("/review/{item_id}/grouping", response_model=m.GroupingResult)
+    def answer_grouping(item_id: int, body: GroupingBody, user: dict = Depends(current_user)):
+        return _call(review.answer_grouping, engine, item_id, same=body.same, user_id=user["id"], anchor=anchor)
 
     @router.get("/pages/{page_id}/image", response_class=FileResponse,
                 responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}})

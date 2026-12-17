@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{item_id}/grouping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Grouping */
+        post: operations["answer_grouping_api_review__item_id__grouping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -394,6 +411,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** GroupingBody */
+        GroupingBody: {
+            /** Same */
+            same: boolean;
+        };
+        /** GroupingResult */
+        GroupingResult: {
+            /** Item Id */
+            item_id: number;
+            /** Merged */
+            merged: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -473,7 +502,10 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "fact" | "patient" | "page";
+            kind: "fact" | "patient" | "page" | "grouping";
+            other_page?: components["schemas"]["PageRef"] | null;
+            /** Other Report Id */
+            other_report_id?: string | null;
             page?: components["schemas"]["PageRef"] | null;
             /** Reason */
             reason: string;
@@ -1123,6 +1155,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DismissResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_grouping_api_review__item_id__grouping_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupingBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupingResult"];
                 };
             };
             /** @description Validation Error */

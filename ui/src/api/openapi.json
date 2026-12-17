@@ -429,6 +429,37 @@
     "title": "FactView",
     "type": "object"
    },
+   "GroupingBody": {
+    "properties": {
+     "same": {
+      "title": "Same",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "same"
+    ],
+    "title": "GroupingBody",
+    "type": "object"
+   },
+   "GroupingResult": {
+    "properties": {
+     "item_id": {
+      "title": "Item Id",
+      "type": "integer"
+     },
+     "merged": {
+      "title": "Merged",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "item_id",
+     "merged"
+    ],
+    "title": "GroupingResult",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -642,10 +673,32 @@
       "enum": [
        "fact",
        "patient",
-       "page"
+       "page",
+       "grouping"
       ],
       "title": "Kind",
       "type": "string"
+     },
+     "other_page": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PageRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "other_report_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Report Id"
      },
      "page": {
       "anyOf": [
@@ -1873,6 +1926,55 @@
      }
     },
     "summary": "Dismiss"
+   }
+  },
+  "/api/review/{item_id}/grouping": {
+   "post": {
+    "operationId": "answer_grouping_api_review__item_id__grouping_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupingBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GroupingResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Answer Grouping"
    }
   }
  }

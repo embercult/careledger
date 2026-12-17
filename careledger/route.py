@@ -76,6 +76,8 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     # A report's own pages (step 5: a document may hold several reports, and a report may span documents).
     pages = {pg.id: pg for pg in conn.execute(select(p).join(schema.report_pages, schema.report_pages.c.page_id == p.c.id)
                                                   .where(schema.report_pages.c.report_id == report_id))}
+    if not pages:  # reports made before report_pages rows existed for them: the document's pages
+        pages = {pg.id: pg for pg in conn.execute(select(p).where(p.c.document_id == rep.document_id))}
     doc_ids = {pg.document_id for pg in pages.values()} or {rep.document_id}
     source_ok = all(conn.execute(select(schema.documents.c.source_ok).where(schema.documents.c.id.in_(doc_ids))).scalars())
     words = {pid: load_words(conn, pid) for pid in pages}
