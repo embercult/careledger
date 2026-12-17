@@ -117,7 +117,10 @@ def main(argv: list[str] | None = None) -> None:
               "- Slice B has 3 held-out layouts, written by a separate agent after the parser was frozen.",
               "- Slice C is small (single labeller) and its labels are AI-made: shared blind spots would hide errors.",
               "- The simulated reviewer always fixes what it is shown; real reviewers make mistakes (not measured).",
-              "- Photos never auto-accept by design, so slice C measures extraction and review load, not auto-accept."]
+              "- Photos never auto-accept by design, so slice C measures extraction and review load, not auto-accept.",
+              "- Where nothing auto-accepts (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.",
+              "- Gemini calls count failed attempts too; a run during a 503 outage shows more calls.",
+              "- One run per slice: run-to-run variance of the model is not measured."]
     md = render(reported, meta, extra=faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / "RESULTS.md").write_text(md, encoding="utf-8")
     with (OUT / "facts.csv").open("w", newline="", encoding="utf-8") as fh:

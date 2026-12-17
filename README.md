@@ -3,7 +3,7 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
-**Status:** steps 0–3 are built (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
+**Status:** steps 0–4 are built (step 4: the evaluation, below) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
 (one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
 Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
 printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
@@ -54,6 +54,22 @@ For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API o
 | Review | Doctor brief |
 |---|---|
 | ![Review screen](docs/img/review.png) | ![Doctor brief](docs/img/brief.png) |
+
+## Results
+
+Full tables, every critical error and every escaped fault: [`eval/RESULTS.md`](eval/RESULTS.md) (regenerate with
+`uv run python -m careledger.eval`; needs a Gemini key). Model: gemini-3.5-flash-lite, free tier.
+
+| Slice | What | Shown values | Critical errors among them | Auto-accepted |
+|---|---|---|---|---|
+| A | 24 synthetic reports, the two layouts built against | 282 | 0 (≤ 1.1 %) | 43 %, 0 errors |
+| B | 12 reports in 3 layouts written after the parser was frozen | 154 | 0 (≤ 1.9 %) | none — read B never agreed, so all went to review |
+| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | 199 | 0 (≤ 1.5 %) | none — images never auto-accept |
+
+Read A on its own: 100 % / 86 % / 93 % F1 on A / B / C. Fault injection: 20 of 20 corrupted values caught.
+Where nothing auto-accepts, zero means nothing slipped past review. The first run found one way something did:
+on photos the app showed OCR's garbled unit ("7p/6" for g/dL) on values people verified, now fixed
+([decision 061](docs/decisions/README.md)). Limitations are listed at the end of RESULTS.md.
 
 ## Tests
 

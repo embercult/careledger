@@ -66,6 +66,13 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
+### Captured in step 4 ([results](../eval/RESULTS.md))
+- [x] **Headline:** 0 critical errors among 282 / 154 / 199 shown values (synthetic, held-out layouts, real images); 43 % auto-accepted on known layouts with 0 errors; 20 of 20 injected faults caught.
+- [x] **Held-out honesty:** a separate agent described 3 new layouts after the `parser-frozen` tag. Read B never agreed on them, so trust did not transfer and everything went to review (safe, but no time saved). The model kept "*" in 21 values on one layout; review caught all, and I chose not to tune after the freeze.
+- [x] **The eval caught a real bug (best video moment):** first run, 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app showed OCR text in preference, so a verified value would show "14.2 7p/6" to a doctor. The fix (decision 061) shows the model's unit with the OCR text as evidence. The same run exposed my own harness bugs: a reviewer that never checked units, and recall of 103 %.
+- [x] **AI labels, stated:** slice C was labelled blind by Claude on the author's delegation (decision 058).
+- [ ] 3.8 Flash comparison sample: not reported (per-day quota); rerun after the reset.
+
 ## Open items
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
