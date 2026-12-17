@@ -1,6 +1,8 @@
 """Step handlers: name -> function(engine, claim) returning an output reference (or None)."""
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Callable
 
 from sqlalchemy.engine import Engine
@@ -10,13 +12,21 @@ from careledger.runner.queue import Claim
 Handler = Callable[[Engine, Claim], "str | None"]
 
 
+def _data_dir() -> Path:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(".env"))
+    return Path(os.environ.get("CARELEDGER_DATA_DIR", "var"))
+
+
 def noop(engine: Engine, claim: Claim) -> None:
     return None
 
 
-def pages(engine: Engine, claim: Claim) -> None:
-    # Queued by intake in step 1 so the pipeline's entry point exists; the work itself is step 2.
-    raise NotImplementedError("pages: step 2")
+def pages(engine: Engine, claim: Claim) -> str | None:
+    from careledger.pipeline.pages import handle_pages
+
+    return handle_pages(engine, claim, data_dir=_data_dir())
 
 
 HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages}
