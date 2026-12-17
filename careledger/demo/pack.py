@@ -1,0 +1,117 @@
+"""The demo set and its replay pack (decision 067).
+
+`demo_files` renders a fixed set of synthetic reports, the ones the video walks through:
+- four reports of one layout (three earn its trust, the fourth is auto-checked);
+- the first one sent again as another file;
+- an amended version of it;
+- two reports in one PDF;
+- one report sent as two files.
+
+`record` runs them through the real pipeline with a live read A, wrapped so every answer lands in the pack. `load`
+runs them again with any client, normally the ReplayClient, so a fresh machine shows Gemini's real answers without
+a key.
+"""
+from __future__ import annotations
+
+import dataclasses
+import random
+from dataclasses import dataclass
+from pathlib import Path
+
+from careledger.data import load_analytes
+from careledger.demo.replay import RecordingClient
+from careledger.generator import (
+    PATIENTS,
+    ground_truth,
+    ground_truth_multi,
+    make_report,
+    render_pdf,
+)
+from careledger.intake import ingest
+from careledger.pipeline.extract import handle_extract
+from careledger.pipeline.pages import handle_pages
+from careledger.pipeline.words import handle_words
+from careledger.route import handle_route
+from careledger.runner.worker import run_once
+from careledger.sources.guard import SourceGuard
+
+
+@dataclass
+class DemoFile:
+    name: str
+    path: Path
+    truth: dict
+
+
+def _specs() -> list[tuple[str, object, dict]]:
+    analytes = load_analytes()
+
+    def rep(seed, patient=0, n=8):
+        return make_report(random.Random(seed), analytes, "basic", PATIENTS[patient], n_rows=n)
+
+    basic = [rep(700 + i, patient=0) for i in range(4)]
+    resent = dataclasses.replace(basic[0], layout="dense")
+    row = basic[0].rows[0]
+    bumped = dataclasses.replace(row, value_text=_bump(row.value_text))
+    amended = dataclasses.replace(basic[0], report_id=basic[0].report_id + "-R", layout="dense",
+                                  rows=(bumped, *basic[0].rows[1:]))
+    a, b = rep(710, patient=0), rep(711, patient=1)
+    whole = rep(712, patient=1, n=12)
+    p1, p2 = dataclasses.replace(whole, rows=whole.rows[:6]), dataclasses.replace(whole, rows=whole.rows[6:])
+    out = [(f"basic_{i + 1}", s, ground_truth(s)) for i, s in enumerate(basic)]
+    out += [("resent", resent, ground_truth(resent)), ("amended", amended, ground_truth(amended)),
+            ("two_reports", [a, b], ground_truth_multi([a, b])),
+            ("part_1", p1, ground_truth(p1)), ("part_2", p2, ground_truth(p2))]
+    return out
+
+
+def _bump(value_text: str) -> str:
+    from careledger.eval.grouping import _bump as bump
+
+    return bump(value_text)
+
+
+def demo_files(out_dir: Path, secret: bytes, only: list[str] | None = None) -> list[DemoFile]:
+    out = []
+    for name, spec, truth in _specs():
+        if only and name not in only:
+            continue
+        path = Path(out_dir) / f"{name}.pdf"
+        if not path.exists():
+            render_pdf(spec, path, secret)
+        out.append(DemoFile(name, path, truth))
+    return out
+
+
+def _run(engine, settings, files: list[DemoFile], client_for) -> list:
+    guard, docs = SourceGuard(settings.qr_secret, {}), []
+    for f in files:
+        doc = ingest(engine, settings, guard, data=f.path.read_bytes(), filename=f.path.name, mime="application/pdf",
+                     channel="upload", channel_message_id=None, sender="demo", user_id=None).document_id
+        client = client_for(doc, f)
+        handlers = {"pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
+                    "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
+                    "extract": lambda e, c, cl=client: handle_extract(e, c, data_dir=settings.data_dir,
+                                                                      client_factory=lambda _e: cl),
+                    "route": lambda e, c: handle_route(e, c)}
+        while run_once(engine, "demo", handlers=handlers):
+            pass
+        docs.append(doc)
+    return docs
+
+
+def record(engine, settings, files: list[DemoFile], pack_path: Path, *, client_factory) -> list:
+    """client_factory(engine, truths) -> a live read-A client (GeminiClient in use; a stand-in in tests)."""
+    truths: dict = {}
+    live = client_factory(engine, truths)
+    rec = RecordingClient(live, pack_path)
+
+    def client_for(doc, f):
+        truths[doc] = f.truth
+        return rec
+
+    return _run(engine, settings, files, client_for)
+
+
+def load(engine, settings, files: list[DemoFile], *, client) -> list:
+    return _run(engine, settings, files, lambda doc, f: client)

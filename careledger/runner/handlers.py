@@ -29,8 +29,18 @@ def pages(engine: Engine, claim: Claim) -> str | None:
     return handle_pages(engine, claim, data_dir=_data_dir())
 
 
+def _demo_slow(step: str) -> None:
+    """Resilience demo only: hold a step open long enough to kill the worker mid-step (decision 067)."""
+    if os.environ.get("CARELEDGER_DEMO_SLOW_STEP") == step:
+        import time
+
+        time.sleep(float(os.environ.get("CARELEDGER_DEMO_SLOW_S", "60")))
+
+
 def words(engine: Engine, claim: Claim) -> str | None:
     from careledger.pipeline.words import handle_words
+
+    _demo_slow("words")
 
     return handle_words(engine, claim, data_dir=_data_dir())
 
@@ -39,6 +49,11 @@ def _gemini_client(engine: Engine):
     from careledger.llm.gemini import GeminiClient
 
     _data_dir()  # loads .env
+    if os.environ.get("CARELEDGER_DEMO") == "1":  # demo mode: replay recorded answers, never call Gemini (067)
+        from careledger.demo.replay import ReplayClient
+
+        return ReplayClient(engine, Path(os.environ.get("CARELEDGER_DEMO_PACK") or "demo/pack.jsonl"),
+                            model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite")
     return GeminiClient(engine, model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                         api_key=os.environ["GEMINI_API_KEY"])
 

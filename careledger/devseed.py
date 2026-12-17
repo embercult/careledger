@@ -47,6 +47,8 @@ def value_word(words, label: str, value_text: str, used: set):
 class GroundTruthClient:
     """Answers read A from the generator's ground truth, citing the page's real word ids."""
 
+    model, schema_version = "ground-truth", "read_a/1"
+
     def __init__(self, engine: Engine, truths: dict[uuid.UUID, dict]):
         self.engine, self.truths = engine, truths
 

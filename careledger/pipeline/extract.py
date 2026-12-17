@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 
 from careledger import schema
 from careledger.audit import append as audit, write_anchor
+from careledger.demo.replay import DemoMiss
 from careledger.grounding import RowCheck, check_row, row_slopes
 from careledger.llm.gemini import (BadJson, Blocked, GeminiClient, RateLimited, SourceNotApproved, Truncated)
 from careledger.llm.read_a import READ_A_SCHEMA, build_prompt
@@ -140,6 +141,9 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
     except SourceNotApproved as exc:
         dead_letter(engine, claim, f"source_not_approved: {exc}")
         raise StepHandled("source not approved") from exc
+    except DemoMiss as exc:  # demo mode never falls back to a live call (decision 067)
+        dead_letter(engine, claim, f"demo: {exc}")
+        raise StepHandled("not in the demo pack") from exc
 
     n_facts = n_grounded = 0
     with fenced(engine, claim) as c:

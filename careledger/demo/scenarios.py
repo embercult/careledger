@@ -1,0 +1,199 @@
+"""Resilience you can demo (design §2 goal 8, §8; decision 067). Each scenario runs the real pipeline on a fresh
+synthetic report and returns what happened, with a `story` of plain lines for the video:
+
+- kill_worker: a real worker process is killed mid-step; after its lease expires another worker resumes the step;
+  the killed worker's lease token can no longer commit (fencing).
+- quota_wait: a per-minute 429 (simulated, and said so) reschedules the step without spending an attempt.
+- misaligned: the model cites the next row's number; grounding catches it and the value goes to review.
+- duplicate: the same report sent again is suppressed and linked.
+
+Read A comes from the generator's ground truth (no Gemini, no quota) unless stated; the pipeline, the runner, the
+gates and the database are the real ones.
+"""
+from __future__ import annotations
+
+import dataclasses
+import os
+import random
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import text
+
+from careledger.data import load_analytes
+from careledger.devseed import GroundTruthClient
+from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
+from careledger.intake import ingest
+from careledger.llm.gemini import RateLimited
+from careledger.pipeline.extract import handle_extract
+from careledger.pipeline.pages import handle_pages
+from careledger.pipeline.words import handle_words
+from careledger.route import handle_route
+from careledger.runner.queue import Claim, complete
+from careledger.runner.worker import run_once
+from careledger.sources.guard import SourceGuard
+
+
+def _report(seed: int, n: int = 8):
+    return make_report(random.Random(seed), load_analytes(), "basic", PATIENTS[seed % 2], n_rows=n)
+
+
+def _upload(engine, settings, spec, name: str):
+    pdf = render_pdf(spec, settings.data_dir / "demo" / f"{name}.pdf", settings.qr_secret).read_bytes()
+    return ingest(engine, settings, SourceGuard(settings.qr_secret, {}), data=pdf, filename=f"{name}.pdf",
+                  mime="application/pdf", channel="upload", channel_message_id=None, sender="demo",
+                  user_id=None).document_id
+
+
+def _handlers(settings, client):
+    return {"pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
+            "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
+            "extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=lambda _e: client),
+            "route": lambda e, c: handle_route(e, c)}
+
+
+def _drain(engine, handlers, *, now=None) -> None:
+    while run_once(engine, "demo", handlers=handlers, now=now):
+        pass
+
+
+def _step(engine, doc, step):
+    with engine.connect() as c:
+        return c.execute(text("SELECT * FROM steps WHERE document_id = :d AND step = :s"), {"d": doc, "s": step}).one()
+
+
+def _attempts(engine, step_id) -> list[dict]:
+    with engine.connect() as c:
+        rows = c.execute(text("SELECT attempt, worker, outcome, error FROM step_attempts WHERE step_id = :s "
+                              "ORDER BY attempt"), {"s": step_id}).all()
+    return [dict(r._mapping) for r in rows]
+
+
+def kill_worker(engine, settings, *, database_url: str, lease_seconds: int = 5) -> dict:
+    spec = _report(601)
+    doc = _upload(engine, settings, spec, "kill")
+    truths = {doc: ground_truth(spec)}
+    handlers = _handlers(settings, GroundTruthClient(engine, truths))
+    run_once(engine, "demo", handlers=handlers)  # 'pages'
+    env = dict(os.environ, DATABASE_URL=database_url, CARELEDGER_LEASE_SECONDS=str(lease_seconds),
+               CARELEDGER_DATA_DIR=str(settings.data_dir), CARELEDGER_DEMO_SLOW_STEP="words", CARELEDGER_DEMO_SLOW_S="120")
+    proc = subprocess.Popen([sys.executable, "-m", "careledger.runner.worker"], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + 60
+        while _step(engine, doc, "words").status != "running":
+            if time.time() > deadline:
+                raise RuntimeError("the worker never claimed the step")
+            time.sleep(0.2)
+        held = _step(engine, doc, "words")
+    finally:
+        proc.kill()  # TerminateProcess on Windows, SIGKILL elsewhere: no clean-up, no goodbye
+        proc.wait()
+    killed_at = datetime.now(UTC)
+    time.sleep(max(0.0, (held.lease_until - datetime.now(UTC)).total_seconds()) + 0.5)
+    _drain(engine, handlers)  # worker 'demo' takes over the expired lease, then finishes the document
+    zombie = Claim(held.id, doc, "words", held.attempts, held.lease_token)
+    rejected = complete(engine, zombie) is False
+    attempts = _attempts(engine, held.id)
+    with engine.connect() as c:
+        facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
+                               "WHERE r.document_id = :d"), {"d": doc}).scalar()
+    return {"document_id": str(doc), "step": "words", "killed_pid": proc.pid, "attempts": attempts,
+            "zombie_commit_rejected": rejected, "facts": facts,
+            "story": [f"Worker process {proc.pid} claimed 'words' for document {doc} with a {lease_seconds} s lease.",
+                      f"Killed it at {killed_at:%H:%M:%S} UTC, mid-step.",
+                      (f"Its lease ran out at {held.lease_until:%H:%M:%S}; worker '{attempts[-1]['worker']}' "
+                      f"took the step over and finished it (attempt {attempts[-1]['attempt']})."),
+                      (f"The killed worker's lease token can no longer commit: "
+                      f"{'rejected' if rejected else 'ACCEPTED (bug)'}."),
+                      f"The document went on to {facts} extracted values. Trace: /documents/{doc}/trace"]}
+
+
+class _QuotaOnce:
+    """The first call gets a per-minute 429 (simulated); later calls answer from the ground truth."""
+
+    def __init__(self, inner):
+        self.inner, self.raised = inner, False
+
+    def generate_json(self, **kw):
+        if not self.raised:
+            self.raised = True
+            raise RateLimited(timedelta(seconds=37), per_day=False, message="simulated per-minute quota")
+        return self.inner.generate_json(**kw)
+
+
+def quota_wait(engine, settings) -> dict:
+    spec = _report(602)
+    doc = _upload(engine, settings, spec, "quota")
+    handlers = _handlers(settings, _QuotaOnce(GroundTruthClient(engine, {doc: ground_truth(spec)})))
+    _drain(engine, handlers)  # pages, words, then extract is deferred
+    waiting = _step(engine, doc, "extract")
+    deferred_for = (waiting.run_after - datetime.now(UTC)).total_seconds()
+    _drain(engine, handlers, now=waiting.run_after + timedelta(seconds=1))
+    with engine.connect() as c:
+        status = c.execute(text("SELECT status FROM documents WHERE id = :d"), {"d": doc}).scalar()
+        facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
+                               "WHERE r.document_id = :d"), {"d": doc}).scalar()
+    return {"document_id": str(doc), "deferred_for_s": round(deferred_for), "attempts_after_deferral": waiting.attempts,
+            "final_status": status, "facts": facts,
+            "story": [f"Gemini answered 429 (per-minute quota; simulated for this demo) for document {doc}.",
+                      (f"The extract step was rescheduled {round(deferred_for)} s later; attempts used: "
+                      f"{waiting.attempts} (a quota wait is not a failure)."),
+                      (f"When it ran again it finished: document {status}, {facts} values. "
+                      f"Trace: /documents/{doc}/trace")]}
+
+
+class _Misaligned:
+    """Read A cites the NEXT row's value word and number for the first row: the classic table misread."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def generate_json(self, **kw):
+        answer = self.inner.generate_json(**kw)
+        rows = answer["rows"]
+        if len(rows) > 1:
+            rows[0] = {**rows[0], "value_raw": rows[1]["value_raw"], "value_ids": rows[1]["value_ids"]}
+        return answer
+
+
+def misaligned(engine, settings) -> dict:
+    spec = _report(603)
+    doc = _upload(engine, settings, spec, "misaligned")
+    truth = ground_truth(spec)
+    _drain(engine, _handlers(settings, _Misaligned(GroundTruthClient(engine, {doc: truth}))))
+    with engine.connect() as c:
+        fact = c.execute(text("SELECT f.* FROM facts f JOIN reports r ON r.id = f.report_id WHERE r.document_id = :d "
+                              "ORDER BY f.page_id, f.row_index LIMIT 1"), {"d": doc}).one()
+    first = truth["rows"][0]
+    reasons = (fact.gates.get("grounded") or {}).get("reasons") or []
+    return {"document_id": str(doc), "label": first["label"], "printed": first["value_text"],
+            "claimed": fact.value_raw, "status": fact.status, "reasons": reasons,
+            "story": [f"The page prints {first['label']} = {first['value_text']}.",
+                      f"The model (simulated misread) claimed {fact.value_raw}, citing the next row's number.",
+                      f"Grounding: {', '.join(reasons) or 'passed'} -> {fact.status}; one bounded retry did not fix it.",
+                      f"It waits for a person with the crop highlighted. Trace: /documents/{doc}/trace"]}
+
+
+def duplicate(engine, settings) -> dict:
+    spec = _report(604)
+    truths: dict = {}
+    handlers = _handlers(settings, GroundTruthClient(engine, truths))
+    first = _upload(engine, settings, spec, "dup1")
+    truths[first] = ground_truth(spec)
+    _drain(engine, handlers)
+    again = dataclasses.replace(spec, layout="dense")  # same report, different file
+    second = _upload(engine, settings, again, "dup2")
+    truths[second] = ground_truth(again)
+    _drain(engine, handlers)
+    with engine.connect() as c:
+        orig = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": first}).scalar()
+        dup = c.execute(text("SELECT id, duplicate_of FROM reports WHERE document_id = :d"), {"d": second}).one()
+        counts = c.execute(text("SELECT count(*), count(*) FILTER (WHERE status = 'suppressed_duplicate') FROM facts "
+                                "WHERE report_id = :r"), {"r": dup.id}).one()
+    return {"original_report": orig, "duplicate_of": dup.duplicate_of, "values": counts[0], "suppressed": counts[1],
+            "story": [f"The same report arrived twice, as two different files ({first} and {second}).",
+                      (f"Same lab, date, parent and all {counts[0]} values: the second is linked to the first and its "
+                      f"{counts[1]} values are not shown again. The Inbox says so.")]}
