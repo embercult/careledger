@@ -10,6 +10,7 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.engine import Engine
 
 from careledger import schema
+from careledger.audit import append as audit, write_anchor
 from careledger.blobs import store
 from careledger.runner.queue import enqueue
 from careledger.settings import Settings
@@ -50,6 +51,9 @@ def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: byte
         with engine.begin() as c:  # keep a trail of the rejection, but never the file
             c.execute(insert(schema.documents).values(**base, source="none", source_ok=False, status="rejected",
                                                       reject_reason=verdict.reason))
+            audit(c, actor="system", action="document.rejected", entity_ref=f"document:{doc_id}",
+                  document_id=doc_id, reason=verdict.reason)
+        write_anchor(engine, settings.data_dir / "audit_anchor")
         return IntakeResult(doc_id, "rejected", None, verdict.reason)
 
     blob_ref = store(settings.data_dir, data)
@@ -66,4 +70,8 @@ def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: byte
                                                   duplicate_of=original))
         if original is None:
             enqueue(c, doc_id, FIRST_STEP)
+        audit(c, actor="system", action="document.duplicate" if original else "document.received",
+              entity_ref=f"document:{doc_id}", document_id=doc_id,
+              reason=f"duplicate of {original}" if original else f"source={verdict.source}")
+    write_anchor(engine, settings.data_dir / "audit_anchor")
     return IntakeResult(doc_id, "received", original, None)

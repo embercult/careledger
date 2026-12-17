@@ -1,0 +1,116 @@
+"""Append-only, hash-chained audit log (design §7, decisions 009, 018, 025).
+
+- Each row's hash covers the previous row's hash and the row's own fields, so editing or removing a row
+  in the middle breaks every later link; verify_chain() names the first broken one.
+- Values are never stored: before/after are HMAC(document key, canonical JSON). Deleting a document's key
+  (erasure) makes its values unrecoverable without touching the chain.
+- Appends take one advisory lock, in the caller's transaction, so the chain stays linear under concurrency.
+- The database refuses UPDATE/DELETE/TRUNCATE by trigger. A superuser can still bypass that, and the head
+  anchor lives on the same disk: tamper-evident, not tamper-proof (stated in the design).
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import tempfile
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import insert, select, text
+from sqlalchemy.engine import Connection, Engine
+
+from careledger import schema
+
+GENESIS = "0" * 64
+_LOCK_KEY = 7243001
+
+
+def _canonical(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode()
+
+
+def value_hmac(key: bytes | None, value: object) -> str | None:
+    if value is None or key is None:
+        return None
+    return hmac.new(key, _canonical(value), hashlib.sha256).hexdigest()
+
+
+def _ts(ts: datetime) -> str:
+    return ts.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _row_hash(prev_hash: str, ts: datetime, actor: str, action: str, entity_ref: str, document_id,
+              before_hmac, after_hmac, reason) -> str:
+    payload = [prev_hash, _ts(ts), actor, action, entity_ref, str(document_id) if document_id else None,
+               before_hmac, after_hmac, reason]
+    return hashlib.sha256(_canonical(payload)).hexdigest()
+
+
+def append(conn: Connection, *, actor: str, action: str, entity_ref: str, document_id: uuid.UUID | None = None,
+           before: object = None, after: object = None, reason: str | None = None) -> int:
+    """Append one event in the caller's transaction. Returns the new row id."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
+    last = conn.execute(select(schema.audit_events.c.hash).order_by(schema.audit_events.c.id.desc()).limit(1)).scalar()
+    prev = last or GENESIS
+    key = None
+    if document_id is not None:
+        key = conn.execute(select(schema.documents.c.hmac_key).where(schema.documents.c.id == document_id)).scalar()
+    ts = datetime.now(timezone.utc)
+    b, a = value_hmac(key, before), value_hmac(key, after)
+    h = _row_hash(prev, ts, actor, action, entity_ref, document_id, b, a, reason)
+    return conn.execute(insert(schema.audit_events).values(
+        ts=ts, actor=actor, action=action, entity_ref=entity_ref, document_id=document_id, before_hmac=b,
+        after_hmac=a, reason=reason, prev_hash=prev, hash=h).returning(schema.audit_events.c.id)).scalar_one()
+
+
+def write_anchor(engine: Engine, path: Path) -> None:
+    """Record the current head (`<id> <hash>`) in a file. Call after commits; atomic replace."""
+    with engine.connect() as c:
+        head = c.execute(select(schema.audit_events.c.id, schema.audit_events.c.hash)
+                         .order_by(schema.audit_events.c.id.desc()).limit(1)).first()
+    if head is None:
+        return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".anchor-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(f"{head.id} {head.hash}\n")
+    os.replace(tmp, path)
+
+
+@dataclass(frozen=True)
+class ChainReport:
+    ok: bool
+    rows: int
+    first_bad_id: int | None
+    anchor_ok: bool | None
+    detail: str
+
+
+def verify_chain(engine: Engine, anchor_path: Path | None = None) -> ChainReport:
+    prev, n, bad, detail = GENESIS, 0, None, "ok"
+    by_id: dict[int, str] = {}
+    with engine.connect() as c:
+        for r in c.execute(select(schema.audit_events).order_by(schema.audit_events.c.id)):
+            n += 1
+            by_id[r.id] = r.hash
+            if bad is not None:
+                continue
+            expected = _row_hash(prev, r.ts, r.actor, r.action, r.entity_ref, r.document_id, r.before_hmac,
+                                 r.after_hmac, r.reason)
+            if r.prev_hash != prev:
+                bad, detail = r.id, f"row {r.id}: prev_hash does not match row before it"
+            elif r.hash != expected:
+                bad, detail = r.id, f"row {r.id}: contents do not match its hash"
+            prev = r.hash
+    anchor_ok = None
+    if anchor_path is not None and Path(anchor_path).exists():
+        anchored_id, anchored_hash = Path(anchor_path).read_text(encoding="utf-8").split()
+        anchor_ok = by_id.get(int(anchored_id)) == anchored_hash
+        if not anchor_ok and bad is None:
+            detail = f"anchor {anchored_id} does not match the stored chain (row changed or tail removed)"
+    return ChainReport(bad is None, n, bad, anchor_ok, detail)

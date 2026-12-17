@@ -132,3 +132,17 @@ def test_oversized_body_refused_before_parsing(client, logged_in):
 def test_upload_without_session_refused_before_parsing(client, synthetic_pdf):
     r = client.post("/api/documents", files={"file": ("r.pdf", synthetic_pdf, "application/pdf")})
     assert r.status_code == 401
+
+
+def test_every_upload_outcome_is_audited(logged_in, db, settings, synthetic_pdf):
+    from careledger.audit import verify_chain
+
+    _upload(logged_in, synthetic_pdf)
+    _upload(logged_in, synthetic_pdf)
+    buf = BytesIO()
+    Image.new("RGB", (300, 300), "white").save(buf, format="PNG")
+    _upload(logged_in, buf.getvalue(), "p.png", "image/png")
+    actions = [r.action for r in _rows(db, schema.audit_events)]
+    assert actions == ["document.received", "document.duplicate", "document.rejected"]
+    report = verify_chain(db, settings.data_dir / "audit_anchor")
+    assert report.ok and report.anchor_ok is True
