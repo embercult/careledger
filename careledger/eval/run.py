@@ -69,13 +69,13 @@ def _drain(engine, handlers) -> None:
         time.sleep(min(30.0, max(1.0, (soonest - datetime.now(timezone.utc)).total_seconds())))
 
 
-def _score(engine, document_id, case: Case, routed: dict) -> list[FactOutcome]:
+def _score(engine, document_id, case: Case, routed: dict, wrong_parent: set = frozenset()) -> list[FactOutcome]:
     with engine.connect() as c:
         facts = c.execute(select(schema.facts, schema.pages.c.word_source)
                           .join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
                           .join(schema.pages, schema.facts.c.page_id == schema.pages.c.id)
                           .where(schema.reports.c.document_id == document_id)).all()
-    return score_facts(facts, case.truth_rows, routed, doc_id=str(document_id))
+    return score_facts(facts, case.truth_rows, routed, doc_id=str(document_id), wrong_parent=wrong_parent)
 
 
 def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
@@ -93,7 +93,8 @@ def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
     return False, ""
 
 
-def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str) -> list[FactOutcome]:
+def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_parent: set = frozenset()
+                ) -> list[FactOutcome]:
     """`routed`: fact id -> the row as routing left it, before the simulated reviewer acted. An auto-accepted value
     is judged on that snapshot: a later correction (after a revocation) does not undo what a user saw meanwhile."""
     out = []
@@ -110,6 +111,8 @@ def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str) -> 
         else:
             shown = final.status in SHOWN
             critical, detail = _judge(final, truth_rows) if shown else (False, "")
+        if shown and not critical and f.report_id in wrong_parent:
+            critical, detail = True, "shown under the wrong parent"
         gates = f.gates or {}
         out.append(FactOutcome(doc_id, routed_status, final.status, truth is not None, value_ok, shown, critical,
                                (gates.get("read_b_agrees") or {}).get("result", "n/a"), f.word_source != "text_layer",
@@ -141,19 +144,24 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
         truths[res.document_id] = case.truth
         client = client_factory(engine, truths)
         _drain(engine, handlers)
-        with engine.connect() as c:
-            report_id = c.execute(select(schema.reports.c.id).where(schema.reports.c.document_id == res.document_id)).scalar()
+        with engine.connect() as c:  # step 5: a document may hold several reports
+            report_ids = list(c.execute(select(schema.reports.c.id).where(
+                schema.reports.c.document_id == res.document_id).order_by(schema.reports.c.created_at)).scalars())
         patient_id = patient_ids[case.patient_index % len(patient_ids)]
-        if report_id is not None:
-            choose_patient(engine, report_id, patient_id, user_id)  # first question; re-routes the report
+        for rid in report_ids:
+            choose_patient(engine, rid, patient_id, user_id)  # first question (if asked); re-routes the report
         with engine.connect() as c:
-            routed = {r.id: r for r in c.execute(select(schema.facts).where(schema.facts.c.report_id == report_id))} \
-                if report_id else {}
+            # Chosen from the header but not the case's parent: every value shown there is a critical error.
+            wrong_parent = set(c.execute(select(schema.reports.c.id).where(
+                schema.reports.c.id.in_(report_ids), schema.reports.c.patient_id != patient_id)).scalars()) \
+                if report_ids else set()
+            routed = {r.id: r for r in c.execute(select(schema.facts).where(schema.facts.c.report_id.in_(report_ids)))} \
+                if report_ids else {}
             calls = c.execute(text("SELECT count(*), coalesce(sum(latency_s), 0) FROM llm_calls WHERE document_id = :d "
                                    "AND NOT cache_hit"), {"d": res.document_id}).one()
-        if report_id is not None:
-            review_report(engine, report_id, case.truth_rows, patient_id, user_id)
+        for rid in report_ids:
+            review_report(engine, rid, case.truth_rows, patient_id, user_id)
         outcomes.append(DocOutcome(case.name, slice_name, case.capture, len(case.truth_rows),
-                                   _score(engine, res.document_id, case, routed) if report_id else [],
+                                   _score(engine, res.document_id, case, routed, wrong_parent) if report_ids else [],
                                    int(calls[0]), float(calls[1])))
     return outcomes

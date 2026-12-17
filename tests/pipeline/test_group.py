@@ -280,3 +280,137 @@ def test_changing_the_parent_returns_decided_values_to_review(db, settings, tmp_
     with db.connect() as c:
         why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.patient_changed'")).scalar()
     assert "back to review" in why
+
+
+# --- independent review fixes (step 5) ---
+
+def _users(db):
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+
+
+def test_unread_parent_names_never_link_two_reports(db, settings, tmp_path):
+    # Mother and father tested at one lab on one day, names unread: the second must not hide the first's values.
+    a = _spec(20)
+    b, _, _ = _amended(a)
+    ta, tb = ground_truth(a), ground_truth(b)
+    ta["patient"] = tb["patient"] = {"name": ""}
+    truths = {}
+    _run(db, settings, _pdf(tmp_path, a, "m"), ta, truths)
+    second = _run(db, settings, _pdf(tmp_path, b, "f"), tb, truths)
+    [rep] = _reports(db, second)
+    assert rep.amends is None and rep.duplicate_of is None
+    assert "suppressed_duplicate" not in {x.status for x in _facts(db, rep.id)}
+
+
+def test_a_test_printed_twice_is_never_matched_by_name(db, settings, tmp_path):
+    import dataclasses
+
+    a = _spec(21)
+    twin = dataclasses.replace(a.rows[1], label=a.rows[0].label)  # e.g. 'Glucose' fasting and PP
+    a = dataclasses.replace(a, rows=(a.rows[0], twin, *a.rows[2:]))
+    b, _, _ = _amended(a, i=1)  # the second 'Glucose' changes
+    truths = {}
+    _run(db, settings, _pdf(tmp_path, a, "t1"), ground_truth(a), truths)
+    second = _run(db, settings, _pdf(tmp_path, b, "t2"), ground_truth(b), truths)
+    [rep] = _reports(db, second)
+    assert rep.duplicate_of is None
+    label = " ".join(a.rows[0].label.casefold().split())
+    twins = [x for x in _facts(db, rep.id) if " ".join((x.label_text or x.label_raw).casefold().split()) == label]
+    assert len(twins) == 2 and all(x.status == "needs_review" for x in twins)
+    assert all("printed more than once" in x.gates["grouping_certain"]["detail"] for x in twins)
+
+
+def test_changing_the_parent_of_a_suppressed_copy_brings_its_values_back(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(22)
+    truths = {}
+    _run(db, settings, _pdf(tmp_path, a, "c1"), ground_truth(a), truths)
+    second = _run(db, settings, _pdf(tmp_path, _resent(a), "c2"), ground_truth(_resent(a)), truths)
+    [dup] = _reports(db, second)
+    review.assign_patient(db, dup.id, 2, 1)  # it was the other parent's report after all
+    [dup] = _reports(db, second)
+    assert dup.duplicate_of is None
+    assert "suppressed_duplicate" not in {x.status for x in _facts(db, dup.id)}
+
+
+def test_rejecting_the_originals_value_brings_back_the_hidden_copy(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(23)
+    truths = {}
+    first = _run(db, settings, _pdf(tmp_path, a, "r1"), ground_truth(a), truths)
+    second = _run(db, settings, _pdf(tmp_path, _resent(a), "r2"), ground_truth(_resent(a)), truths)
+    [orig], [dup] = _reports(db, first), _reports(db, second)
+    target = _facts(db, orig.id)[0]
+    review.reject(db, target.id, 1, version=target.version, reason="Unreadable")
+    back = [x for x in _facts(db, dup.id) if x.label_raw == target.label_raw]
+    assert back and back[0].status == "needs_review"
+
+
+def test_a_resend_of_a_report_whose_values_were_all_rejected_is_not_hidden(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(24)
+    truths = {}
+    first = _run(db, settings, _pdf(tmp_path, a, "z1"), ground_truth(a), truths)
+    for x in _facts(db, _reports(db, first)[0].id):
+        review.reject(db, x.id, 1, version=x.version, reason="Unreadable")
+    second = _run(db, settings, _pdf(tmp_path, _resent(a), "z2"), ground_truth(_resent(a)), truths)
+    assert _reports(db, second)[0].duplicate_of is None
+
+
+def test_a_regrouped_value_waits_for_a_person_even_on_a_trusted_layout(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    first, second = _two_parts(db, settings, tmp_path, seed=25)
+    done = _facts(db, second.id)[0]
+    review.verify(db, done.id, 1, version=done.version)
+    with db.begin() as c:
+        c.execute(text("UPDATE layouts SET trusted = true, clean_verified_reports = 3"))
+    review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
+    assert next(x for x in _facts(db, first.id) if x.id == done.id).status == "needs_review"
+
+
+def test_merge_repoints_other_questions_about_the_merged_report(db, settings, tmp_path):
+    import dataclasses
+
+    from careledger import review
+
+    _users(db)
+    first, second = _two_parts(db, settings, tmp_path, seed=26)
+    c3 = _spec(27)
+    c3 = dataclasses.replace(c3, collection_date="01/01/2020")
+    third = _reports(db, _run(db, settings, _pdf(tmp_path, c3, "third"), ground_truth(c3), {}))[0]
+    with db.begin() as c:
+        c.execute(text("INSERT INTO review_items (kind, report_id, other_report_id, reason) "
+                       "VALUES ('grouping', :t, :s, 'same_report: test')"), {"t": third.id, "s": second.id})
+        item = c.execute(text("SELECT id FROM review_items WHERE kind = 'grouping' AND report_id = :s"),
+                         {"s": second.id}).scalar()
+    review.answer_grouping(db, item, same=True, user_id=1)
+    with db.connect() as c:
+        other = c.execute(text("SELECT other_report_id FROM review_items WHERE report_id = :t AND kind = 'grouping'"),
+                          {"t": third.id}).scalar()
+    assert other == first.id
+
+
+def test_an_amendment_does_not_count_towards_layout_trust(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(28)
+    b, _, _ = _amended(a)
+    truths = {}
+    _run(db, settings, _pdf(tmp_path, a, "l1"), ground_truth(a), truths)
+    [amend] = _reports(db, _run(db, settings, _pdf(tmp_path, b, "l2"), ground_truth(b), truths))
+    for x in _facts(db, amend.id):
+        if x.status == "needs_review":
+            review.verify(db, x.id, 1, version=x.version)
+    [amend] = [r for r in _reports(db, amend.document_id)]
+    assert amend.trust_counted is False

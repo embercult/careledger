@@ -190,9 +190,16 @@ def _amended_values(c, fact) -> list:
     if amends is None:
         return []
     label = " ".join((fact.label_text or fact.label_raw or "").casefold().split())
+    def lbl(x):
+        return " ".join((x.label_text or x.label_raw or "").casefold().split())
+
     rows = c.execute(select(f).where(f.c.report_id == amends, f.c.status.in_(("needs_review", "auto_accepted", "verified")))
                      .order_by(f.c.id).with_for_update()).all()
-    return [x for x in rows if " ".join((x.label_text or x.label_raw or "").casefold().split()) == label]
+    mine = c.execute(select(f).where(f.c.report_id == fact.report_id,
+                                     f.c.status.notin_(("rejected", "superseded", "suppressed_duplicate")))).all()
+    hits = [x for x in rows if lbl(x) == label]
+    # Retire only a one-to-one match: a test printed twice on either report is never retired by name.
+    return hits if len(hits) == 1 and sum(lbl(x) == label for x in mine) == 1 else []
 
 
 def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
@@ -211,6 +218,14 @@ def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, 
 
         report_id = c.execute(select(f.c.report_id).where(f.c.id == fact_id)).scalar()
         layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of fact {fact_id}")
+        from careledger.pipeline.group import unsuppress_label
+        from careledger.route import route_report
+
+        rejected = c.execute(select(f.c.label_text, f.c.label_raw).where(f.c.id == fact_id)).one()
+        label = " ".join((rejected.label_text or rejected.label_raw or "").casefold().split())
+        for rid in set(unsuppress_label(c, report_id, label, f"user:{_user_name(c, user_id)}",
+                                        f"the value it copied (fact:{fact_id}) was rejected")):
+            route_report(c, rid)
     _anchor(engine, anchor)
     return {"fact_id": str(fact_id), "status": "rejected"}
 
@@ -218,6 +233,8 @@ def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, 
 def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anchor: Path | None = None) -> dict:
     with engine.begin() as c:
         exists = c.execute(select(schema.patients.c.id).where(schema.patients.c.id == patient_id)).first()
+        # Lock order: the report's facts first (as routing and verify do), then the report row.
+        c.execute(select(f.c.id).where(f.c.report_id == report_id).order_by(f.c.id).with_for_update())
         report = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
         if exists is None or report is None:
             raise NotFound("patient or report")
@@ -232,7 +249,14 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
         _resolve_items(c, user_id, report_id=report_id, kind="patient")
         from careledger.route import route_report
 
-        route_report(c, report_id)  # the patient gate changed; locks facts before the audit lock below
+        touched = [report_id]
+        if changed:  # copies linked under the old parent are no longer copies: their hidden values come back
+            from careledger.pipeline.group import _link_copies, unlink_copies
+
+            touched = unlink_copies(c, report_id, f"user:{_user_name(c, user_id)}", "the report's parent changed")
+            _link_copies(c, report_id, report.document_id)  # and it may be a copy of the new parent's report
+        for rid in dict.fromkeys(touched):
+            route_report(c, rid)  # the patient gate changed; locks facts before the audit lock below
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_changed" if changed else "report.patient_assigned",
               entity_ref=f"report:{report_id}", document_id=report.document_id,
               before={"patient_id": report.patient_id}, after={"patient_id": patient_id},
@@ -313,22 +337,37 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
             route_report(c, new)
             result = {"item_id": item_id, "merged": False}
         else:
-            n_pages = c.execute(select(func.count()).select_from(schema.report_pages)
-                                .where(schema.report_pages.c.report_id == old)).scalar()
+            last = c.execute(select(func.coalesce(func.max(schema.report_pages.c.ord), 0))
+                             .where(schema.report_pages.c.report_id == old)).scalar()
             c.execute(update(schema.report_pages).where(schema.report_pages.c.report_id == new)
-                      .values(report_id=old, ord=schema.report_pages.c.ord + n_pages))
+                      .values(report_id=old, ord=schema.report_pages.c.ord + last))
             reopened = c.execute(update(f).where(f.c.report_id == new, f.c.status.in_(("verified", "auto_accepted")))
                                  .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
             for fid in reopened:
                 c.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=old, reason="regrouped"))
+                audit(c, actor=f"user:{name}", action="fact.regrouped", entity_ref=f"fact:{fid}", document_id=doc,
+                      reason=f"joined report:{old}; checked again")
             c.execute(update(f).where(f.c.report_id == new).values(report_id=old))
             c.execute(update(ri).where(ri.c.report_id == new, ri.c.kind == "patient", ri.c.resolved_at.is_(None))
                       .values(resolved_by=user_id, resolved_at=_now()))
-            c.execute(update(ri).where(ri.c.other_report_id == new).values(other_report_id=None))
+            # Other questions about the merged report now ask about the report it joined; a question that would
+            # now compare the report with itself is closed.
+            c.execute(update(ri).where(ri.c.other_report_id == new).values(other_report_id=old))
             c.execute(update(ri).where(ri.c.report_id == new).values(report_id=old))
+            c.execute(update(ri).where(ri.c.kind == "grouping", ri.c.report_id == old, ri.c.other_report_id == old,
+                                       ri.c.resolved_at.is_(None)).values(resolved_by=user_id, resolved_at=_now()))
+            gone = c.execute(select(r).where(r.c.id == new)).one()
+            if gone.trust_counted and gone.layout_fingerprint:  # its pages now count under the report they joined
+                c.execute(update(schema.layouts).where(schema.layouts.c.fingerprint == gone.layout_fingerprint)
+                          .values(clean_verified_reports=func.greatest(schema.layouts.c.clean_verified_reports - 1, 0)))
             c.execute(update(r).where(r.c.duplicate_of == new).values(duplicate_of=old))
             c.execute(update(r).where(r.c.amends == new).values(amends=old))
             c.execute(r.delete().where(r.c.id == new))
+            from careledger.pipeline.group import _identity, _pairs, _who, content_signature
+
+            kept = c.execute(select(r).where(r.c.id == old)).one()
+            c.execute(update(r).where(r.c.id == old).values(content_signature=content_signature(
+                kept.lab_name, kept.collection_date, _who(kept), _pairs(c, old)) if _identity(kept) else None))
             audit(c, actor=f"user:{name}", action="report.merged", entity_ref=f"report:{old}", document_id=doc,
                   reason=f"report:{new} joined it; {len(reopened)} decided values back to review")
             result = {"item_id": item_id, "merged": True}

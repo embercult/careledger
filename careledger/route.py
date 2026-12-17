@@ -117,20 +117,27 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             analyte_key=nd.analyte_key, loinc=nd.loinc, value_type=nd.value_type, value_num=nd.value_num,
             unit_canonical=nd.unit_canonical, value_canonical=nd.value_canonical))
 
+    regrouped = set(conn.execute(select(schema.review_items.c.fact_id).where(
+        schema.review_items.c.report_id == report_id, schema.review_items.c.resolved_at.is_(None),
+        schema.review_items.c.reason.in_(("regrouped", "unlinked")))).scalars())
     grouping_open = conn.execute(select(schema.review_items.c.id).where(
         schema.review_items.c.report_id == report_id, schema.review_items.c.kind == "grouping",
         schema.review_items.c.resolved_at.is_(None))).first() is not None
-    amended, amended_date = {}, None
+    amended, repeated, amended_date = {}, set(), None
     if rep.amends is not None:
         from careledger.pipeline.group import _values
 
-        amended = _values(conn, rep.amends)
+        amended, theirs_rep = _values(conn, rep.amends)
+        repeated = theirs_rep | _values(conn, report_id)[1]
         amended_date = conn.execute(select(r.c.collection_date).where(r.c.id == rep.amends)).scalar()
 
     def grouping_gate(fact) -> dict:
         if grouping_open:
             return _g("fail", "waiting for the answer to 'same report?'")
-        old = amended.get(" ".join((fact.label_text or fact.label_raw or "").casefold().split()))
+        label = " ".join((fact.label_text or fact.label_raw or "").casefold().split())
+        if label in repeated:
+            return _g("fail", "this test is printed more than once; compare it with the report this one amends")
+        old = amended.get(label)
         if old is not None and normalise_token(fact.value_raw) != old[1]:
             when = f" of {amended_date:%d/%m/%Y}" if amended_date else ""
             return _g("fail", f"changed from {old[0]} in the report{when} it amends")
@@ -174,6 +181,8 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
         })
         always = {"image_page": not text_page,
+                  # moved to another report or parent, or un-hidden: a person looks again before it shows
+                  "regrouped": fact.id in regrouped,
                   # abnormal if EITHER read says so: one model misread must not hide a lab's flag
                   "abnormal": abnormal(n.value_num, fact.range_raw, fact.flag_raw)
                   or (rb_row is not None and abnormal(n.value_num, rb_row.range, rb_row.flag)),

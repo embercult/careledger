@@ -135,3 +135,16 @@ def test_headline_bounds_auto_accepts_by_document_and_gives_reviewed_values_no_b
     md = render({"A": docs}, meta={"model": "m", "labels": "l"})
     assert "0 of 30 auto-accepted values wrong; 0 of 30 documents (≤ 10.0 %, rule of three over documents)" in md
     assert "| A | 31 | 30 | 0 | 1 |" in md  # reviewed: shown, wrong after review, duplicates rejected — no bound
+
+
+def test_a_value_shown_under_the_wrong_parent_is_critical():
+    from types import SimpleNamespace
+
+    from careledger.eval.run import score_facts
+
+    truth = [{"analyte_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
+    fact = SimpleNamespace(id=1, report_id="r", supersedes=None, status="verified", analyte_key="ldl", label_text="LDL",
+                           label_raw="LDL", value_raw="156", unit_text="mg/dL", unit_raw="mg/dL", gates={},
+                           word_source="text_layer")
+    [out] = score_facts([fact], truth, routed={}, doc_id="d", wrong_parent={"r"})
+    assert out.critical and out.detail == "shown under the wrong parent"

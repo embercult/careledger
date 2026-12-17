@@ -43,3 +43,23 @@ def test_name_inside_referred_by_line_does_not_count():
     # The parent's name printed as a referrer (or anywhere but the patient line) does not ground the header name.
     words = _line(100, "Patient", "Name:", "Anita", "Rao") + _line(130, "Referred", "by:", "Ramesh", "Kumar")
     assert match_patient("Ramesh Kumar", words, PATIENTS) == (None, "header name 'Ramesh Kumar' is not on the page")
+
+
+import pytest
+
+
+@pytest.mark.parametrize("lines, header", [
+    ([("Patient", "Name:", "Anita", "Rao", "Ref.", "By:", "Dr.", "Ramesh", "Kumar")], "Ramesh Kumar"),  # two columns
+    ([("Patient", "Name:", "Anita", "Rao"), ("Doctor", "Name:", "Dr.", "Ramesh", "Kumar")], "Ramesh Kumar"),
+    ([("Patient", "Name:", "B/O", "Sushila", "Devi")], "Sushila Devi"),  # a newborn's report
+    ([("Patient", "Name:", "Sushila", "Devi", "Sharma")], "Sushila Devi"),  # header read truncated
+    ([("Name:", "Master", "Ramesh", "Kumar", "Age:", "4")], "Ramesh Kumar"),  # a grandchild
+])
+def test_name_must_be_the_whole_patient_field(lines, header):
+    words = [w for i, line in enumerate(lines) for w in _line(100 + 30 * i, *line)]
+    assert match_patient(header, words, PATIENTS)[0] is None
+
+
+def test_patient_field_ends_at_the_next_label():
+    words = _line(100, "Patient", "Name:", "Mrs.", "Sushila", "Devi", "Age/Sex:", "68", "Y/F")
+    assert match_patient("Sushila Devi", words, PATIENTS)[0] == 1
