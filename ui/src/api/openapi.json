@@ -237,6 +237,17 @@
       ],
       "title": "Reject Reason"
      },
+     "reports_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reports Note"
+     },
      "source": {
       "title": "Source",
       "type": "string"

@@ -68,3 +68,9 @@ test("polls while processing and stops when done", async () => {
   await new Promise((r) => setTimeout(r, 300));
   await waitFor(() => expect(server.calls.filter((c) => c.path === "/api/documents").length).toBe(before));
 });
+
+test("a file whose report was already received says its values are not repeated", async () => {
+  setup([doc({ reports_note: "same report as an earlier upload; its values are not repeated" })]);
+  renderApp("/");
+  expect(await screen.findByText(/same report as an earlier upload/i)).toBeInTheDocument();
+});

@@ -27,3 +27,15 @@ def test_answer_grouping_then_409_on_a_second_answer(logged_in, db, settings):
     assert logged_in.post(f"/api/review/{item}/grouping", json={"same": True}).status_code == 409
     with db.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports")).scalar() == 2
+
+
+def test_documents_list_says_duplicate_or_amendment(logged_in, db, settings):
+    _, old, _, _ = seed_report(db, settings, patient=1)
+    dup_doc, dup, _, _ = seed_report(db, settings, patient=1)
+    amend_doc, amend, _, _ = seed_report(db, settings, patient=1)
+    with db.begin() as c:
+        c.execute(text("UPDATE reports SET duplicate_of = :o WHERE id = :d"), {"o": old, "d": dup})
+        c.execute(text("UPDATE reports SET amends = :o WHERE id = :d"), {"o": old, "d": amend})
+    notes = {r["id"]: r["reports_note"] for r in logged_in.get("/api/documents").json()}
+    assert notes[str(dup_doc)] == "same report as an earlier upload; its values are not repeated"
+    assert notes[str(amend_doc)] == "amends an earlier report; changed values need a check"

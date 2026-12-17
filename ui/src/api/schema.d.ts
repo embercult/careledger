@@ -359,6 +359,8 @@ export interface components {
             received_at: string;
             /** Reject Reason */
             reject_reason: string | null;
+            /** Reports Note */
+            reports_note?: string | null;
             /** Source */
             source: string;
             /** Status */

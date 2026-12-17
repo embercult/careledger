@@ -73,8 +73,10 @@ export const ALWAYS_TEXT: Record<string, string> = {
 export function whyReview(gates: Record<string, unknown>): string[] {
   const out: string[] = [];
   for (const [name, text] of Object.entries(GATE_TEXT)) {
-    const g = gates[name] as { result?: string } | undefined;
-    if (name !== "grounded" && g && g.result !== "pass") out.push(text);
+    const g = gates[name] as { result?: string; detail?: string } | undefined;
+    if (name === "grouping_certain" && g?.detail && g.result !== "pass") {
+      out.push(g!.detail!);  // the specific reason: "changed from 6.1 in the report of …", "waiting for …"
+    } else if (name !== "grounded" && g && g.result !== "pass") out.push(text);
   }
   const always = (gates["always_review"] ?? {}) as Record<string, boolean>;
   for (const [name, on] of Object.entries(always)) if (on && ALWAYS_TEXT[name]) out.push(ALWAYS_TEXT[name]!);

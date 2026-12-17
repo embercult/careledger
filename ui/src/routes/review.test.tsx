@@ -106,6 +106,30 @@ test("a disputed photo unit needs an explicit choice: Enter does not verify", as
   await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, unit: "mmol/L" }));
 });
 
+test("same-report question: Y merges, Enter does nothing", async () => {
+  const page = (id: number) => ({ page_id: id, page_image_url: `/api/pages/${id}/image`, page_width_px: 1000, page_height_px: 1400 });
+  const server = setup({ item_id: 7, kind: "grouping", reason: "same_report: test", report_id: "r2", fact: null,
+                         page: page(2), other_report_id: "r1", other_page: page(1) });
+  server.on("POST /api/review/7/grouping", () => {
+    server.on("GET /api/review/next", null);
+    return json({ item_id: 7, merged: true });
+  });
+  renderApp("/review");
+  expect(await screen.findByText(/same report\?/i)).toBeInTheDocument();
+  await settle();
+  await userEvent.keyboard("{Enter}");
+  expect(posted(server, "/grouping")).toHaveLength(0);
+  await userEvent.keyboard("y");
+  await waitFor(() => expect(posted(server, "/grouping")[0]!.body).toEqual({ same: true }));
+});
+
+test("an amended value says what it changed from", async () => {
+  setup(factItem({ gates: { grounded: { result: "pass" },
+                            grouping_certain: { result: "fail", detail: "changed from 6.1 in the report of 12/08/2026 it amends" } } }));
+  renderApp("/review");
+  expect(await screen.findByText(/changed from 6\.1 in the report of 12\/08\/2026/i)).toBeInTheDocument();
+});
+
 test("patient item assigns with key 1", async () => {
   const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null, page: null });
   server.on("POST /api/reports/r1/patient", () => {

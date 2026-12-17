@@ -25,3 +25,8 @@ rect.crop { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray
 .toast { padding: 0.45rem 0.8rem; border-radius: 8px; margin: 0 0 0.8rem; }
 .toast.status { background: #e8f4ee; color: var(--ok); }
 .toast.alert { background: #fdecea; color: var(--bad); }
+
+/* "Same report?": the earlier and the new page side by side */
+.grouping-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grouping-page { margin: 0; }
+.grouping-page figcaption { margin-bottom: 4px; }

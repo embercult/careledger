@@ -99,12 +99,29 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                                     d.c.received_at, u.c.name.label("uploaded_by"))
                              .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id))
                              .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
+            reps = c.execute(select(schema.reports.c.document_id, schema.reports.c.duplicate_of, schema.reports.c.amends)
+                             .where(schema.reports.c.document_id.in_([r.id for r in rows]))).all() if rows else []
+        by_doc: dict = {}
+        for x in reps:
+            by_doc.setdefault(x.document_id, []).append(x)
         return [{"id": str(r.id), "status": r.status, "source": r.source, "reject_reason": r.reject_reason,
                  "duplicate_of": str(r.duplicate_of) if r.duplicate_of else None,
-                 "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by} for r in rows]
+                 "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
+                 "reports_note": _reports_note(by_doc.get(r.id, []))} for r in rows]
 
     _mount_ui(app)
     return app
+
+
+def _reports_note(reports) -> str | None:
+    """What step 5 did with this file's reports, in plain words for the Inbox."""
+    if reports and all(x.duplicate_of for x in reports):
+        return "same report as an earlier upload; its values are not repeated"
+    if any(x.amends for x in reports):
+        return "amends an earlier report; changed values need a check"
+    if len(reports) > 1:
+        return f"{len(reports)} reports in this file"
+    return None
 
 
 def _mount_ui(app: FastAPI) -> None:

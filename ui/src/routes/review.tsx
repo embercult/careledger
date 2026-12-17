@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { api, ApiError, unwrap } from "../api/client";
 import { type Change, FactPanel } from "../review/FactPanel";
 import { PageCrop } from "../review/PageCrop";
+import { GroupingPanel } from "../review/GroupingPanel";
 import { PageItem } from "../review/PageItem";
 import { PatientPicker } from "../review/PatientPicker";
 import "./review.css";
@@ -55,6 +56,12 @@ export function ReviewPage() {
       { onSuccess: () => setMsg({ kind: "status", text: "Page item closed." }) });
   }, [item, act]);
 
+  const answerGrouping = useCallback((same: boolean) => {
+    if (!item) return;
+    act.mutate(() => api.POST("/api/review/{item_id}/grouping", { params: { path: { item_id: item.item_id } }, body: { same } }),
+      { onSuccess: () => setMsg({ kind: "status", text: same ? "Joined into one report." : "Kept as two reports." }) });
+  }, [item, act]);
+
   const skip = useCallback(() => {
     if (item) setSkipped((s) => [...s, item.item_id]);
     setMsg({ kind: "status", text: "Skipped for now; it stays in the queue." });
@@ -97,6 +104,7 @@ export function ReviewPage() {
       {((item.kind === "fact" && !fact) || (item.kind === "page" && !item.page)) && (
         <p role="alert" className="toast alert">This review item is incomplete; reload the page.</p>
       )}
+      {item.kind === "grouping" && <GroupingPanel item={item} busy={act.isPending} onAnswer={answerGrouping} />}
       {item.kind === "page" && item.page && <PageItem item={item} busy={act.isPending} onDismiss={dismiss} />}
     </section>
   );

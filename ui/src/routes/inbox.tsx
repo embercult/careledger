@@ -83,6 +83,7 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
             <td>
               {DOC_STATUS[d.status] ?? d.status}
               {d.duplicate_of && <span className="muted"> · duplicate of an earlier upload</span>}
+              {d.reports_note && <span className="muted"> · {d.reports_note}</span>}
               {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
             </td>
             <td>{d.uploaded_by ?? "—"}</td>

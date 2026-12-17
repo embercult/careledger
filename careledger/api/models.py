@@ -38,6 +38,7 @@ class DocumentRow(BaseModel):
     duplicate_of: str | None
     received_at: str
     uploaded_by: str | None
+    reports_note: str | None = None
 
 
 class RowWord(BaseModel):
