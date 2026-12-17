@@ -4,8 +4,8 @@
     "dataset_index": 1,
     "sha256": "9605adc704fe4c7fb042c6bb7abc8d60ef11dcf2bd41691ba40c8ab7eb715dd4",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "name, IDs, address, client code, tel, CIN, referrer, DOB, age, sex redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_002.png",
@@ -13,7 +13,7 @@
     "sha256": "5467d0c9ecdf46e11cff84513e8732eb2a1deb4c272b917526c3e108deb42b52",
     "document_type": "Lab-report",
     "pii_checked": true,
-    "pii_notes": "Phone photo of a printed CBC report. Patient name, IDs, lab header and signatures redacted (grey/red boxes). Visible: specimen date only. No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
+    "pii_notes": "header, patient details, test request ID, signatories, footer redacted with grey/red boxes; only specimen date visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_003.png",
@@ -21,7 +21,7 @@
     "sha256": "b1203cf0366dc64cd87779515a156bfc6d0afa83ed84467d382dbdef51a31697",
     "document_type": "Lab-report",
     "pii_checked": false,
-    "pii_notes": ""
+    "pii_notes": "ORDER NO. 26841951 readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_004.png",
@@ -29,7 +29,7 @@
     "sha256": "3d965f7c96a82a65aec1eb15b37cc7945837e766b945f40824f480b947ee10e3",
     "document_type": "Lab-report",
     "pii_checked": true,
-    "pii_notes": "Digital HbA1c report. Name, UHID, age, gender and staff names redacted. Visible: dates only. No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
+    "pii_notes": "name, UHID, gender, age, lab header, authorising/releasing persons, office address/tel/email/CIN redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_005.png",
@@ -37,46 +37,326 @@
     "sha256": "a597d7a480e13e0cc296876503e9f352d896292e87584b0850d6a9f194a9975f",
     "document_type": "Lab-report",
     "pii_checked": true,
-    "pii_notes": "Digital cumulative LFT table (5 dates). Name, age, IDs, doctor, centre redacted. Visible: hospital chain name and 'Chemo DayCare Screening Profile' (not personal data). No personal details found. Checked by Claude on the author's delegation (2026-12-17)."
+    "pii_notes": "name, age, MaxID/Lab ID, OP/IP/UHID, ref doctor, centre, lab header/footer contacts redacted with grey boxes; only gender 'F' and dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_006.png",
     "dataset_index": 6,
     "sha256": "a84dd63dcd51c96a7404d5eaca00615f8b2fb78b25bf429cae0abc5d84695a3b",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "photo, candidate name, DOB, sex, nationality, profession, lab header, signatures/stamps redacted with grey boxes; height/weight/marital status and dates visible but no direct identifiers Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_007.png",
     "dataset_index": 7,
     "sha256": "e74c8ef71b7b7d9cd49a0205a1abd69bb529059c6bca7388d528f07a428fdb8a",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "patient name, age/sex, referrer, branch, SID no., lab logo redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_008.png",
     "dataset_index": 8,
     "sha256": "f4ae748fbe9bd5d93994c59b7cc40323fcdc21c32873e43be7afec432b9b31b5",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "name, UHID, gender, age, doctor, authoriser, specimen no., hotline/email redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_009.png",
     "dataset_index": 9,
     "sha256": "0c97affaa5f919949f7a05e5d0b26cf816fece5d90dbf287a8e97f582c58f275",
     "document_type": "Lab-report",
-    "pii_checked": false,
-    "pii_notes": ""
+    "pii_checked": true,
+    "pii_notes": "name, ref by, corp name, age/sex, lab ref no. redacted with grey boxes; only reg date visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_012.png",
     "dataset_index": 12,
     "sha256": "838e5a0e9aaead63ebf2c7c8081cc61abcec5814be47804703210d429a5bbbde",
     "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "order no., name, HH no., age, sex, referrer, phone, header, signature redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_013.png",
+    "dataset_index": 13,
+    "sha256": "86e22028544e8684c3e66c8017c0b936352948c628bec71890fdb6f4f0b2b69f",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "order no., name, HH no., age, sex, referrer, phone, header, signature redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_014.png",
+    "dataset_index": 14,
+    "sha256": "e1912d151581e1cac442cc38d247e7bf3a5556190e17c5d5814de34b2d24ad56",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, UHID, gender, DOB, lab header, signatories, office contacts redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_015.png",
+    "dataset_index": 15,
+    "sha256": "d97a6c328097e16d54cb75c3b97e79ac5c3be2e819305af2afb9d539d65cbb83",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, age/gender, MaxID/Lab ID, UHID, ref doctor, centre, QR code, footer contacts redacted with grey boxes; only dates and 'Test Performed at :585' lab-site code visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_016.png",
+    "dataset_index": 16,
+    "sha256": "e32ff459ab5d301c6d4d5b97e45809b2b7953128788d0d92b14fc69b83c6eb96",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "referring doctor names redacted with grey boxes; no patient identifiers on page; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_017.png",
+    "dataset_index": 17,
+    "sha256": "195c2a117f49e5042314520eff15303257d1c5399efa80c70a53947b05e0f9db",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "order no., name, HH no., age, sex, ref by, sample coll date, phone, header, signatures, digital-signer name redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_019.png",
+    "dataset_index": 19,
+    "sha256": "4e8accf998ba1a1630b43a83515a68f41d9a65fb4e4ee35f8926d7136d14d6a1",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, UHID, gender, DOB, lab logo, QR code, printed-by, office contacts, QR password redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_020.png",
+    "dataset_index": 20,
+    "sha256": "8dcd6dca62861c2d7896cf9bf0ec42bb428b2aac7e8ee222b492b022966b2f8d",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, IP/OP no., gender, age, vch no., sample no., referrer, locations, signatures, footer contacts redacted with grey boxes; lab number box redacted (only tops of a few characters poke out, not readable); only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_021.png",
+    "dataset_index": 21,
+    "sha256": "5106ebffd1904bbd8e193c791c48dc1ff549bfb3cd75ebf246faaee1231d45bb",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, age/gender, order id, barcode, sample dates, signatories, SIN, contacts redacted with grey boxes; only report dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_022.png",
+    "dataset_index": 22,
+    "sha256": "fdac8000e128936938b2956ebbe4450039a7480ccde41e089d9c82985b11e4d6",
+    "document_type": "Lab-report",
     "pii_checked": false,
-    "pii_notes": ""
+    "pii_notes": "front-side name, UHID, gender, age, doctor, signatories redacted with grey boxes; BUT faint unredacted bleed-through text from another page at the top appears to show a patient name, UHID and age, and a hospital logo - partially legible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_023.png",
+    "dataset_index": 23,
+    "sha256": "d7af7799ee139ea53c2158310a3b23a4c9b09829c7f40efe8512dd78df48e6e4",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, ref by, test asked, collection/processing sites, corporate office contacts, labcode, barcode, signatures redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_024.png",
+    "dataset_index": 24,
+    "sha256": "da64fc34a3b325f10e3e31630f6c16f96cc766cecf00d22923d9c5ba154bd981",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, UHID, gender, DOB, doctor, logo, printed-by, office contacts, QR code redacted with grey boxes; only dates and department 'Nephrology' visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_027.png",
+    "dataset_index": 27,
+    "sha256": "7e85ff2a8222383096ff6fc94fa3558df0c2d3bb07fa31782b25a0f7666fdce5",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, patient ID, accession no., age, sex, DOB, client code/name/address, tel, CIN, referrer redacted with grey boxes; only reported date visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_028.png",
+    "dataset_index": 28,
+    "sha256": "501020f8bab92588b2c4fd7b61535d578860957b94267aa47b2283d1625c1cee",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "name, UHID, gender, DOB, specimen no., signatories, printed-by, office contacts redacted with grey boxes; only dates visible Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_031.png",
+    "dataset_index": 31,
+    "sha256": "bd9b7a35bda885915380945541cd88ef1c2bba8fc802fb3c7bc24d1e3ff1bb71",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Name, patient ID, accession no, age, sex, DOB, client, doctor, address, tel, email redacted with grey boxes; only report date visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_033.png",
+    "dataset_index": 33,
+    "sha256": "9f920236292721c1beb93e8c8be8b4f4c4d37da88059a726cc4c47706e95398c",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Lab header/logo, patient name, age/sex, referrer, branch, SID redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_034.png",
+    "dataset_index": 34,
+    "sha256": "c23f61f94da6b70eb7ea0665c0e9a0a724ceb597c49485e3b6a70c02d6366dc0",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Name, age, order id, barcode, collection dates, lab logo, pathologist signature/name, address, phone, email redacted with grey boxes; only gender 'M' and report date visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_035.png",
+    "dataset_index": 35,
+    "sha256": "9c4077512a8d98503529192e958e1350d6390f3bb8109aa2afb746e109feeed9",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Lab header, phone, order/HH/adm numbers, name, age, sex, location, referrer and footer redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_036.png",
+    "dataset_index": 36,
+    "sha256": "cf643461402b43d7743e6d124be0970a20a88925c83be8a2e74d46aee73f8311",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Lab logo, address, email, CIN, name, accession no and basic info (age/sex) redacted with grey boxes; only test date visible. Body silhouette is a generic graphic, not a photo. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_037.png",
+    "dataset_index": 37,
+    "sha256": "9b48611f383b9b4e01951f03e37aa9537a5d6506ddbb03d75a08a7a78d4de991",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Patient name line and header blanked out with white boxes; handwritten date visible; no readable name, phone or ID. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_038.png",
+    "dataset_index": 38,
+    "sha256": "a7af5c04e00efc0c57cb0cd96de6c9f8eb7db0c5e489ddfb26684cabe57cedb4",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Header, ID no, name, age, referrer, signature/stamp, address, phone, cell, email redacted with grey boxes; only date and sex 'M' visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_039.png",
+    "dataset_index": 39,
+    "sha256": "42e330df2eb4bbe87a253ea910c76acc818296396a556270cee4364e6fb3765d",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Hospital header, phone, order/HH no, name, age, sex, referrer, collection date, signatories' names and stamps redacted with grey boxes; only dates, location 'OPD' and doctors' degree suffixes visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_040.png",
+    "dataset_index": 40,
+    "sha256": "c00dee173e3c7d5c94db56892f52aee5ec4fae866ad33b765a560acea7f754ff",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Hospital header, phone, order/HH/adm no, name, age, sex, location, referring doctor, signature and signatory name redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_042.png",
+    "dataset_index": 42,
+    "sha256": "10861127c6cff83eb0c5d67ca07afbc567879e7832630ca2ce03a620e88d0af7",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, name, gender, UHID (only a leading letter visible), DOB, doctor names, specimen no, printed-by, address, tel, fax, email, CIN redacted with grey boxes; only dates/times visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_043.png",
+    "dataset_index": 43,
+    "sha256": "84610b05649de0eb7ff85bf6adf1d6aff3abf67af6975b374b49bfb04e147eb9",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logos, name, patient ID, gender, age and footer stamp redacted with grey boxes; no dates or identifiers visible. Body silhouette is a generic graphic. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_044.png",
+    "dataset_index": 44,
+    "sha256": "da43d931a144244cb5d320487c5a30536c151231103b7256a51cf86e57727d17",
+    "document_type": "Lab-report",
+    "pii_checked": false,
+    "pii_notes": "Front-side name, UHID, age, gender, doctor, signatories, specimen no, address, tel, fax redacted with grey boxes. BUT show-through from the reverse page in the top area faintly shows a second header ('Name: Mr. ...', 'UHID: ...', 'Age: 65 years', hospital logo text) that is not redacted and may be partly readable. Flagged conservatively. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_045.png",
+    "dataset_index": 45,
+    "sha256": "79214678ca5be9bf58735d7fb14095a3aa720a7589b593b255f561e79df60e47",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, name, gender, UHID, DOB, doctor, department, signatories, specimen no, printed-by, address, fax, email, CIN redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_046.png",
+    "dataset_index": 46,
+    "sha256": "48974118d84bf34d88a896c6aa31f16d0b1f528bccf8c1d2670d7a59e09846d4",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Name, ID/mobile, lab ID, ref doctor, centre, collection/receiving dates, logo/QR, SIN, addresses, phone redacted with grey boxes; age '32 Y' and gender 'M' and reporting date visible (not identifying alone). Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_047.png",
+    "dataset_index": 47,
+    "sha256": "e44b4616276c92fe3cc736cbe6836166ed9c7e1a1a38965e429ef7fff4fe3ea7",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Hospital header, phone, order/HH no, name, age, sex, referring doctor, collection/worksheet dates, signature and signatory name redacted with grey boxes; only dates and 'OPD' visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_048.png",
+    "dataset_index": 48,
+    "sha256": "cf228407020e1243616dbd76433d516a7971dc604a375b52f7166bc004bcb867",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, name, gender, UHID, age, department, signatories, specimen no, printed-by, address, fax, email, CIN, QR password redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_049.png",
+    "dataset_index": 49,
+    "sha256": "c1e9b3aeb659fe77e56a3094707d697b2f7d2329434430e146f65b3ca2a8a082",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, name, gender, UHID, age, doctor, authoriser, specimen details, printed-by, address, tel, fax, email, CIN redacted with grey boxes; only dates and 'Internal Medicine' visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_050.png",
+    "dataset_index": 50,
+    "sha256": "0869ec555479a6b5eab9f1b6a036f337aaf914ae7729065bf3cb5aeb932a9ef6",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Lab serial no, name, age/sex, referrer, doctor, Mr no, reg/receive dates, tel/email/web, typed-by and pathologist name redacted with white boxes; reporting date visible. Note: the hospital's name is legible in the background watermark (institution, not a person). Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_054.png",
+    "dataset_index": 54,
+    "sha256": "ba8b833e84f1eecb508dc2ec412c6b2c82119caa40354df2c4fe8fea0d7c995d",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, lab address/phone/website, name, MPI, age/gender, referrer, phone no and footer redacted with grey boxes; only dates visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_055.png",
+    "dataset_index": 55,
+    "sha256": "02dcb5e9dfc132a0dd6dd518535f0f157d39207ff2589c860868876c3bae5a48",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, address, phone, patient details (red bars), reg no, PCC code, referring customer, vial ID, client address, pathologist signature/name redacted; only registration date and 'MD PATHOLOGY' visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_056.png",
+    "dataset_index": 56,
+    "sha256": "e82e7abaf07e0216a8f703aeb06e834fd7d1155c6ce78890cf51a8ec5d121ccf",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, address, phone, patient details (red bars), reg no, PCC code, referring customer, vial ID, client address, signatures and names redacted; only registration date/time visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+  },
+  {
+    "file": "eka_057.png",
+    "dataset_index": 57,
+    "sha256": "e405b8cca04365c4f181800cd0a2343b961e9b7cad0e8b01ea8b51b8e4aa8b63",
+    "document_type": "Lab-report",
+    "pii_checked": true,
+    "pii_notes": "Logo, name, gender, UHID, DOB, doctor name, printed-by, address, fax, email, CIN, QR password redacted with grey boxes; only dates and '& Team' visible. Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   }
 ]

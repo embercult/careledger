@@ -1,0 +1,1857 @@
+[
+ {
+  "file": "eka_001.png",
+  "usable": true,
+  "usable_reason": "LFT results table; HbA1c shown only as a trend chart (not transcribed as rows)",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, IDs, address, client code, tel, CIN, referrer, DOB, age, sex redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "BILIRUBIN, TOTAL",
+    "value": "0.70",
+    "unit": "mg/dL",
+    "range": "< 1.1",
+    "flag": ""
+   },
+   {
+    "label": "BILIRUBIN, DIRECT",
+    "value": "0.35",
+    "unit": "mg/dL",
+    "range": "< or = 0.30",
+    "flag": "High"
+   },
+   {
+    "label": "BILIRUBIN, INDIRECT",
+    "value": "0.35",
+    "unit": "mg/dL",
+    "range": "0.00 - 0.60",
+    "flag": ""
+   },
+   {
+    "label": "TOTAL PROTEIN",
+    "value": "7.5",
+    "unit": "g/dL",
+    "range": "6.0 - 8.0",
+    "flag": ""
+   },
+   {
+    "label": "ALBUMIN",
+    "value": "4.8",
+    "unit": "g/dL",
+    "range": "3.5 - 5.2",
+    "flag": ""
+   },
+   {
+    "label": "GLOBULIN",
+    "value": "2.7",
+    "unit": "g/dL",
+    "range": "2.0 - 3.5",
+    "flag": ""
+   },
+   {
+    "label": "ALBUMIN/GLOBULIN RATIO",
+    "value": "1.8",
+    "unit": "RATIO",
+    "range": "1.00 - 2.00",
+    "flag": ""
+   },
+   {
+    "label": "ASPARTATE AMINOTRANSFERASE (AST/SGOT)",
+    "value": "20",
+    "unit": "U/L",
+    "range": "< 40",
+    "flag": ""
+   },
+   {
+    "label": "ALANINE AMINOTRANSFERASE (ALT/SGPT)",
+    "value": "14",
+    "unit": "U/L",
+    "range": "< 41",
+    "flag": ""
+   },
+   {
+    "label": "ALKALINE PHOSPHATASE",
+    "value": "61",
+    "unit": "U/L",
+    "range": "40 - 129",
+    "flag": ""
+   },
+   {
+    "label": "GAMMA GLUTAMYL TRANSFERASE (GGT)",
+    "value": "39",
+    "unit": "U/L",
+    "range": "8 - 61",
+    "flag": ""
+   },
+   {
+    "label": "LACTATE DEHYDROGENASE",
+    "value": "239",
+    "unit": "U/L",
+    "range": "135 - 225",
+    "flag": "High"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_002.png",
+  "usable": true,
+  "usable_reason": "CBC results table",
+  "capture": "photo",
+  "pii_ok": true,
+  "pii_notes": "header, patient details, test request ID, signatories, footer redacted with grey/red boxes; only specimen date visible",
+  "rows": [
+   {
+    "label": "Haemoglobin",
+    "value": "12.4",
+    "unit": "gm/dl",
+    "range": "12.5-16.0",
+    "flag": ""
+   },
+   {
+    "label": "Total Leucocyte Count",
+    "value": "3,700",
+    "unit": "/cumm",
+    "range": "4000-11000",
+    "flag": ""
+   },
+   {
+    "label": "Neutrophil",
+    "value": "78",
+    "unit": "%",
+    "range": "40-75",
+    "flag": ""
+   },
+   {
+    "label": "Lymphocytes",
+    "value": "19",
+    "unit": "%",
+    "range": "20-40",
+    "flag": ""
+   },
+   {
+    "label": "Eosinophils",
+    "value": "0",
+    "unit": "%",
+    "range": "1-6",
+    "flag": ""
+   },
+   {
+    "label": "Monocytes",
+    "value": "3",
+    "unit": "%",
+    "range": "2-10",
+    "flag": ""
+   },
+   {
+    "label": "PCV/HCT",
+    "value": "37.3",
+    "unit": "%",
+    "range": "35-50",
+    "flag": ""
+   },
+   {
+    "label": "RBC Count",
+    "value": "4.50",
+    "unit": "Million/cmm.",
+    "range": "3.50 -5.50",
+    "flag": ""
+   },
+   {
+    "label": "Platelet Count",
+    "value": "1.26",
+    "unit": "Lakhs/cmm.",
+    "range": "1.5-4.5",
+    "flag": ""
+   },
+   {
+    "label": "MCV( Mean Corpuscular Volume)",
+    "value": "83.6",
+    "unit": "fl",
+    "range": "80-99",
+    "flag": ""
+   },
+   {
+    "label": "MCH (Mean Corpuscular Hb )",
+    "value": "27.8",
+    "unit": "Picogram",
+    "range": "27.0-31.0",
+    "flag": ""
+   },
+   {
+    "label": "MCHC( Mean Corpuscular Hb Concentration)",
+    "value": "33.2",
+    "unit": "gm/dl",
+    "range": "33.0-37.0",
+    "flag": ""
+   },
+   {
+    "label": "RDW-cv",
+    "value": "15.1",
+    "unit": "%",
+    "range": "11.5-14.5",
+    "flag": ""
+   },
+   {
+    "label": "RDW-sd",
+    "value": "45.5",
+    "unit": "fl",
+    "range": "37.0-46.0",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_003.png",
+  "usable": true,
+  "usable_reason": "Liver profile results table; each test also printed with an S.I. unit second line - only the Conventional line transcribed as the row",
+  "capture": "digital",
+  "pii_ok": false,
+  "pii_notes": "ORDER NO. 26841951 readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes",
+  "rows": [
+   {
+    "label": "Total Protein",
+    "value": "6.80",
+    "unit": "g/dl",
+    "range": "6.70 - 8.20",
+    "flag": ""
+   },
+   {
+    "label": "Albumin",
+    "value": "2.80",
+    "unit": "g/dl",
+    "range": "3.50 - 5.00",
+    "flag": "L"
+   },
+   {
+    "label": "Globulin (calculated)",
+    "value": "4.00",
+    "unit": "g/dl",
+    "range": "2.60 - 4.10",
+    "flag": ""
+   },
+   {
+    "label": "A/G Ratio (calculated)",
+    "value": "0.70",
+    "unit": "",
+    "range": "1.20 - 2.50",
+    "flag": "L"
+   },
+   {
+    "label": "Bilirubin(Total)",
+    "value": "0.80",
+    "unit": "mg/dl",
+    "range": "0.20 - 1.00",
+    "flag": ""
+   },
+   {
+    "label": "SGOT",
+    "value": "38.00",
+    "unit": "U/l",
+    "range": "9.00 - 36.00",
+    "flag": "H"
+   },
+   {
+    "label": "SGPT",
+    "value": "76.00",
+    "unit": "U/l",
+    "range": "10.00 - 40.00",
+    "flag": "H"
+   },
+   {
+    "label": "Alkaline Phosphatase",
+    "value": "128.00",
+    "unit": "U/l",
+    "range": "40.00 - 120.0",
+    "flag": "H"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_004.png",
+  "usable": true,
+  "usable_reason": "single HbA1c result in a table; unit is embedded in the label",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, age, lab header, authorising/releasing persons, office address/tel/email/CIN redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "Glycocylated Hemoglobin, %",
+    "value": "5.0",
+    "unit": "",
+    "range": "<5.7 Normal 5.7-6.4 PREDIABETES >6.4 DIABETES",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_005.png",
+  "usable": true,
+  "usable_reason": "LFT cumulative table with 5 date columns; rows give only the current (22/Dec/2023, first) column value",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, age, MaxID/Lab ID, OP/IP/UHID, ref doctor, centre, lab header/footer contacts redacted with grey boxes; only gender 'F' and dates visible",
+  "rows": [
+   {
+    "label": "Total Protein",
+    "value": "6.20",
+    "unit": "g/dL",
+    "range": "6.6 - 8.3",
+    "flag": ""
+   },
+   {
+    "label": "Albumin",
+    "value": "3.7",
+    "unit": "g/dL",
+    "range": "3.5 - 5.2",
+    "flag": ""
+   },
+   {
+    "label": "Globulin",
+    "value": "2.5",
+    "unit": "g/dl",
+    "range": "2.3 - 3.5",
+    "flag": ""
+   },
+   {
+    "label": "A.G. ratio",
+    "value": "1.5",
+    "unit": "",
+    "range": "1.2 - 1.5",
+    "flag": ""
+   },
+   {
+    "label": "Bilirubin (Total)",
+    "value": "1.26",
+    "unit": "mg/dL",
+    "range": "0.3 - 1.2",
+    "flag": ""
+   },
+   {
+    "label": "Bilirubin (Direct)",
+    "value": "0.29",
+    "unit": "mg/dL",
+    "range": "0.0 - 0.2",
+    "flag": ""
+   },
+   {
+    "label": "Bilirubin (Indirect)",
+    "value": "0.97",
+    "unit": "mg/dL",
+    "range": "0.1 - 1.0",
+    "flag": ""
+   },
+   {
+    "label": "SGOT- Aspartate Transaminase (AST)",
+    "value": "32",
+    "unit": "U/L",
+    "range": "< 50",
+    "flag": ""
+   },
+   {
+    "label": "SGPT- Alanine Transaminase (ALT)",
+    "value": "23",
+    "unit": "U/L",
+    "range": "< 35",
+    "flag": ""
+   },
+   {
+    "label": "AST/ALT Ratio",
+    "value": "1.39",
+    "unit": "Ratio",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Alkaline Phosphatase",
+    "value": "118",
+    "unit": "U/L",
+    "range": "30 - 120",
+    "flag": ""
+   },
+   {
+    "label": "GGTP (Gamma GT), Serum",
+    "value": "42.0",
+    "unit": "U/L",
+    "range": "7 - 50",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_006.png",
+  "usable": false,
+  "usable_reason": "pre-medical (employment) examination form mixing clinical exam findings with a few lab results; not a lab results table, no ranges, units fused into values (e.g. '13.6mg/dl %', '86mg%')",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "photo, candidate name, DOB, sex, nationality, profession, lab header, signatures/stamps redacted with grey boxes; height/weight/marital status and dates visible but no direct identifiers",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_007.png",
+  "usable": true,
+  "usable_reason": "mixed haematology/biochemistry/renal results table",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "patient name, age/sex, referrer, branch, SID no., lab logo redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "Macrocytosis",
+    "value": "1",
+    "unit": "%",
+    "range": "0.0-5.5",
+    "flag": ""
+   },
+   {
+    "label": "1 Hour",
+    "value": "6",
+    "unit": "mm",
+    "range": "<14",
+    "flag": ""
+   },
+   {
+    "label": "GLUCOSE (PP)",
+    "value": "442.0",
+    "unit": "mg/dl",
+    "range": "80-140",
+    "flag": ""
+   },
+   {
+    "label": "HbA1c",
+    "value": "11.40",
+    "unit": "%",
+    "range": "Non-Diabetic Level: < 5.7% Pre Diabetic :5.7-6.4% Diabetic Level :>=6.5% Goal :7.0%",
+    "flag": ""
+   },
+   {
+    "label": "Mean Blood Glucose Level",
+    "value": "280.50",
+    "unit": "mg/dl",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "GLUCOSE (F)",
+    "value": "275.0",
+    "unit": "mg/dl",
+    "range": "74-100",
+    "flag": ""
+   },
+   {
+    "label": "UREA",
+    "value": "36.0",
+    "unit": "mg/dl",
+    "range": "17-49",
+    "flag": ""
+   },
+   {
+    "label": "CREATININE",
+    "value": "0.9",
+    "unit": "mg/dl",
+    "range": "0.8 - 1.3",
+    "flag": ""
+   },
+   {
+    "label": "URIC ACID",
+    "value": "3.3",
+    "unit": "mg/dl",
+    "range": "3.5-7.2",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_008.png",
+  "usable": false,
+  "usable_reason": "narrative histopathology report (oral biopsy), no results table",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, age, doctor, authoriser, specimen no., hotline/email redacted with grey boxes; only dates visible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_009.png",
+  "usable": true,
+  "usable_reason": "lipid profile table; unit printed in the value column; reference intervals are long multi-line risk tables (joined with spaces)",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, ref by, corp name, age/sex, lab ref no. redacted with grey boxes; only reg date visible",
+  "rows": [
+   {
+    "label": "TRIGLYCERIDES (Lipase)",
+    "value": "87",
+    "unit": "mg/dL",
+    "range": "RECOMMENDED CUT OFF POINTS FOR CORONARY HEART DISEASE RISK- Normal : <150 Boderline high: 151-199 High: 200-499 Very High: >499 mg/dL",
+    "flag": ""
+   },
+   {
+    "label": "SERUM CHOLESTEROL (Cholestrol oxidase)",
+    "value": "189",
+    "unit": "mg/dL",
+    "range": "RISK-CUTOFF THRESHOLD FOR CORONARY HEART DISEASE: Adult: Desirable: <200 Borderline High: 200 - 240 High:> 240 mg/dL Child & Adolescent: Desirable:<170 mg/dL Borderline High:170-199 mg/dL High:>199 mg/dL",
+    "flag": ""
+   },
+   {
+    "label": "H D L CHOLESTEROL (Phosphotungstate/Mg)",
+    "value": "57",
+    "unit": "mg/dL",
+    "range": "Risk-cutoff threshold for Coronary Heart Disease- Females: No risk->65 Moderate risk-45-65 High risk-<45 mg/dL Males: No risk->55 Moderate risk-35-55 High risk-<35 mg/dL",
+    "flag": ""
+   },
+   {
+    "label": "LDL CHOLESTROL (Direct Estimation)",
+    "value": "115",
+    "unit": "mg/dL",
+    "range": "Levels in terms of risk for coronary heart disease- Adult levels: Optimal:<100 Near/ Above optimal:100-129 Borderline high:130-159 High:160-189 Very high:>=190 mg/dL Child & Adolescent: Desirable:<110 Borderline:110-120 High:>=130 mg/dL",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_012.png",
+  "usable": true,
+  "usable_reason": "electrolytes table; each test also printed with an S.I. second line - only the Conventional line transcribed",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "order no., name, HH no., age, sex, referrer, phone, header, signature redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "Sodium",
+    "value": "137.70",
+    "unit": "mEq /l",
+    "range": "135.00 - 147.0",
+    "flag": ""
+   },
+   {
+    "label": "Potassium",
+    "value": "5.10",
+    "unit": "mEq/l",
+    "range": "3.30 - 4.80",
+    "flag": "H"
+   },
+   {
+    "label": "Chloride",
+    "value": "100.70",
+    "unit": "mEq/l",
+    "range": "101.00 - 111.0",
+    "flag": "L"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_013.png",
+  "usable": true,
+  "usable_reason": "single CPK result; S.I. second line not transcribed",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "order no., name, HH no., age, sex, referrer, phone, header, signature redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "CPK",
+    "value": "103.00",
+    "unit": "IU/l",
+    "range": "38.00 - 174.0",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_014.png",
+  "usable": false,
+  "usable_reason": "notes/sign-off page only (Please Note, authorised by); no test results",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, DOB, lab header, signatories, office contacts redacted with grey boxes; only dates visible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_015.png",
+  "usable": true,
+  "usable_reason": "single fasting glucose in a 5-date cumulative table; row uses the current (31/Dec/2023, first) column",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, age/gender, MaxID/Lab ID, UHID, ref doctor, centre, QR code, footer contacts redacted with grey boxes; only dates and 'Test Performed at :585' lab-site code visible",
+  "rows": [
+   {
+    "label": "Glucose (Fasting)",
+    "value": "90",
+    "unit": "mg/dL",
+    "range": "74 - 99",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_016.png",
+  "usable": true,
+  "usable_reason": "tabular hospital EMR export (date/department/test/parameter/result/range); no unit column; '*' printed after abnormal values recorded as flag; comment rows (WBC: Relative neutrophilia noted., specimen type, methodology) skipped",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "referring doctor names redacted with grey boxes; no patient identifiers on page; only dates visible",
+  "rows": [
+   {
+    "label": "eGFR(Calculated)",
+    "value": "92",
+    "unit": "",
+    "range": "Healthy adults: ≥ 90 Mild Decrease: 60 – 89 Moderate Decrease: 30 – 59 Severe Decrease: 15 – 29 CKD: <15",
+    "flag": ""
+   },
+   {
+    "label": "CREATININE - SERUM / PLASMA",
+    "value": "0.9",
+    "unit": "",
+    "range": "Male(60 - 90 Years): 0.80 - 1.30",
+    "flag": ""
+   },
+   {
+    "label": "SODIUM - SERUM / PLASMA",
+    "value": "139",
+    "unit": "",
+    "range": "Adult: 136 - 145",
+    "flag": ""
+   },
+   {
+    "label": "ESR(Automated - Westergren method)",
+    "value": "104",
+    "unit": "",
+    "range": "0-15",
+    "flag": "*"
+   },
+   {
+    "label": "WBC Count(Optical/Impedance)",
+    "value": "9.31",
+    "unit": "",
+    "range": "4-11",
+    "flag": ""
+   },
+   {
+    "label": "Packed cell volume(Calculated)",
+    "value": "35",
+    "unit": "",
+    "range": "40-54",
+    "flag": "*"
+   },
+   {
+    "label": "Platelet Count(Optical/Impedance)",
+    "value": "182",
+    "unit": "",
+    "range": "150-450",
+    "flag": ""
+   },
+   {
+    "label": "Neutrophils",
+    "value": "90",
+    "unit": "",
+    "range": "40-80",
+    "flag": "*"
+   },
+   {
+    "label": "Eosinophils",
+    "value": "01",
+    "unit": "",
+    "range": "01-06",
+    "flag": "*"
+   },
+   {
+    "label": "Lymphocytes",
+    "value": "06",
+    "unit": "",
+    "range": "20-40",
+    "flag": "*"
+   },
+   {
+    "label": "Monocytes",
+    "value": "03",
+    "unit": "",
+    "range": "2-10",
+    "flag": ""
+   },
+   {
+    "label": "Hemoglobin(Optical/Impedance)",
+    "value": "11.3",
+    "unit": "",
+    "range": "13.0-18.0",
+    "flag": "*"
+   },
+   {
+    "label": "Result-",
+    "value": "POSITIVE",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_017.png",
+  "usable": true,
+  "usable_reason": "general body profile (glucose/electrolytes) table; S.I. second lines not transcribed",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "order no., name, HH no., age, sex, ref by, sample coll date, phone, header, signatures, digital-signer name redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "Random Plasma Glucose",
+    "value": "99.00",
+    "unit": "mg/dl",
+    "range": "70.00 - 200.00",
+    "flag": ""
+   },
+   {
+    "label": "Sodium",
+    "value": "125.90",
+    "unit": "mEq /l",
+    "range": "135.00 - 147.00",
+    "flag": "L"
+   },
+   {
+    "label": "Potassium",
+    "value": "3.80",
+    "unit": "mEq/l",
+    "range": "3.30 - 4.80",
+    "flag": ""
+   },
+   {
+    "label": "Chloride",
+    "value": "90.10",
+    "unit": "mEq/l",
+    "range": "101.00 - 111.00",
+    "flag": "L"
+   },
+   {
+    "label": "TCO2",
+    "value": "21.60",
+    "unit": "mmol/l",
+    "range": "21.00 - 25.00",
+    "flag": ""
+   },
+   {
+    "label": "Anion Gap (calculated)",
+    "value": "18.00",
+    "unit": "mEq/l",
+    "range": "8.00 - 12.00",
+    "flag": "H"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_019.png",
+  "usable": false,
+  "usable_reason": "results shown only as 8 trend-chart panels (value bubbles on graphs, unit in panel title), not a results table",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, DOB, lab logo, QR code, printed-by, office contacts, QR password redacted with grey boxes; only dates visible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_020.png",
+  "usable": true,
+  "usable_reason": "single serum creatinine result; scanned page with slight tilt and punch-hole marks",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, IP/OP no., gender, age, vch no., sample no., referrer, locations, signatures, footer contacts redacted with grey boxes; lab number box redacted (only tops of a few characters poke out, not readable); only dates visible",
+  "rows": [
+   {
+    "label": "CREATININE",
+    "value": "0.9",
+    "unit": "mg/dL",
+    "range": "0.50 - 0.90",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_021.png",
+  "usable": false,
+  "usable_reason": "empty results section (header then '*** End Of Report ***'); no test results",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, age/gender, order id, barcode, sample dates, signatories, SIN, contacts redacted with grey boxes; only report dates visible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_022.png",
+  "usable": false,
+  "usable_reason": "microbiology culture narrative (anaerobic blood C&S, 'No growth'), no results table",
+  "capture": "digital",
+  "pii_ok": false,
+  "pii_notes": "front-side name, UHID, gender, age, doctor, signatories redacted with grey boxes; BUT faint unredacted bleed-through text from another page at the top appears to show a patient name, UHID and age, and a hospital logo - partially legible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_023.png",
+  "usable": true,
+  "usable_reason": "single Beta HCG result; reference range printed below as a block ('Negative : < 10 mIU/ml' plus a pregnancy week-by-week range table) - only the Negative cut-off put in range",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, ref by, test asked, collection/processing sites, corporate office contacts, labcode, barcode, signatures redacted with grey boxes; only dates visible",
+  "rows": [
+   {
+    "label": "BETA HCG",
+    "value": "6731.18",
+    "unit": "mIU/ml",
+    "range": "Negative : < 10 mIU/ml",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_024.png",
+  "usable": true,
+  "usable_reason": "CBC table with two date columns (10 Sep, 11 Sep 2023) plus a 'Your Value' status column (Low/Normal); rows use the latest 11 Sep 2023 column; unit embedded in label; flag set to 'Low' from status column, 'Normal' left blank",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, DOB, doctor, logo, printed-by, office contacts, QR code redacted with grey boxes; only dates and department 'Nephrology' visible",
+  "rows": [
+   {
+    "label": "Hemoglobin, gm/dL",
+    "value": "9.5",
+    "unit": "",
+    "range": "13-17",
+    "flag": "Low"
+   },
+   {
+    "label": "WBC, 10³/µL",
+    "value": "8.89",
+    "unit": "",
+    "range": "4-10",
+    "flag": ""
+   },
+   {
+    "label": "Platelet Count, 10³/µL",
+    "value": "178",
+    "unit": "",
+    "range": "150-410",
+    "flag": ""
+   },
+   {
+    "label": "RBC Count, Miln/Cumm",
+    "value": "2.97",
+    "unit": "",
+    "range": "4.5-5.5",
+    "flag": "Low"
+   },
+   {
+    "label": "Hematocrit, Percentage",
+    "value": "27.9",
+    "unit": "",
+    "range": "40-50",
+    "flag": "Low"
+   },
+   {
+    "label": "MCV, fL",
+    "value": "93.9",
+    "unit": "",
+    "range": "83-101",
+    "flag": ""
+   },
+   {
+    "label": "MCH, pg",
+    "value": "32.0",
+    "unit": "",
+    "range": "27-32",
+    "flag": ""
+   },
+   {
+    "label": "MCHC, g/dl",
+    "value": "34.1",
+    "unit": "",
+    "range": "31.5-34.5",
+    "flag": ""
+   },
+   {
+    "label": "RDW, Percentage",
+    "value": "12.50",
+    "unit": "",
+    "range": "11.6-14",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_027.png",
+  "usable": true,
+  "usable_reason": "two table rows (BUN, creatinine); triglycerides and BUN trend charts not transcribed",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, patient ID, accession no., age, sex, DOB, client code/name/address, tel, CIN, referrer redacted with grey boxes; only reported date visible",
+  "rows": [
+   {
+    "label": "BLOOD UREA NITROGEN",
+    "value": "12",
+    "unit": "mg/dL",
+    "range": "6 - 20",
+    "flag": ""
+   },
+   {
+    "label": "CREATININE",
+    "value": "0.95",
+    "unit": "mg/dL",
+    "range": "0.70 - 1.20",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_028.png",
+  "usable": false,
+  "usable_reason": "notes/sign-off page only (Please Note, authorised by, specimen timestamps); no test results",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "name, UHID, gender, DOB, specimen no., signatories, printed-by, office contacts redacted with grey boxes; only dates visible",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_031.png",
+  "usable": true,
+  "usable_reason": "Mostly trend charts (HDL, direct LDL history) which are not results-table rows; one table result (creatinine) at bottom.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Name, patient ID, accession no, age, sex, DOB, client, doctor, address, tel, email redacted with grey boxes; only report date visible.",
+  "rows": [
+   {
+    "label": "CREATININE",
+    "value": "1.30",
+    "unit": "mg/dL",
+    "range": "0.70 - 1.20",
+    "flag": "High"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_033.png",
+  "usable": true,
+  "usable_reason": "Clean results table. Multi-line pregnancy ranges for T3/TSH: only the first (general) range line is recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Lab header/logo, patient name, age/sex, referrer, branch, SID redacted with grey boxes; only dates visible.",
+  "rows": [
+   {
+    "label": "MUCUS",
+    "value": "Absent",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "SPERMS",
+    "value": "Nil",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "OTHERS",
+    "value": "Nil",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "INSULIN (F)",
+    "value": "18.32",
+    "unit": "mU/L",
+    "range": "2.0-25.0",
+    "flag": ""
+   },
+   {
+    "label": "INSULIN RESISTANCE",
+    "value": "2.3",
+    "unit": "",
+    "range": "<3.0",
+    "flag": ""
+   },
+   {
+    "label": "BETA CELL FUNCTION.",
+    "value": "157.8",
+    "unit": "%",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "INSULIN SENSITIVITY",
+    "value": "42.40",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "HOMOCYSTEINE",
+    "value": "16.2",
+    "unit": "Umol/L",
+    "range": "5-15",
+    "flag": ""
+   },
+   {
+    "label": "Total-T3 (Triiodothyronine-T3)",
+    "value": "93.3",
+    "unit": "ng/dl",
+    "range": "70-204",
+    "flag": ""
+   },
+   {
+    "label": "Total-T4 (Thyroxine T4 )",
+    "value": "5.1",
+    "unit": "ug/dl",
+    "range": "4.6-10.5",
+    "flag": ""
+   },
+   {
+    "label": "TSH (Thyroid-stimulating hormone)",
+    "value": "4.18",
+    "unit": "uIU/ml",
+    "range": "0.4-4.50",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_034.png",
+  "usable": true,
+  "usable_reason": "Clean renal profile table.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Name, age, order id, barcode, collection dates, lab logo, pathologist signature/name, address, phone, email redacted with grey boxes; only gender 'M' and report date visible.",
+  "rows": [
+   {
+    "label": "UREA",
+    "value": "12.00",
+    "unit": "mg/dL",
+    "range": "19.0-43.0",
+    "flag": ""
+   },
+   {
+    "label": "BLOOD UREA NITROGEN",
+    "value": "5.6",
+    "unit": "mg/dL",
+    "range": "9.0 - 20.0",
+    "flag": ""
+   },
+   {
+    "label": "CREATININE",
+    "value": "0.70",
+    "unit": "mg/dL",
+    "range": "0.66 - 1.25",
+    "flag": ""
+   },
+   {
+    "label": "UREA/CREATININE RATIO",
+    "value": "17.14",
+    "unit": "Ratio",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "BUN / CREATININE RATIO",
+    "value": "8.00",
+    "unit": "Ratio",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "URIC ACID",
+    "value": "5.30",
+    "unit": "mg/dL",
+    "range": "3.5-8.5",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_035.png",
+  "usable": true,
+  "usable_reason": "Clean electrolyte/renal table. Each test printed twice (Conventional and S.I. units); only the Conventional line is recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Lab header, phone, order/HH/adm numbers, name, age, sex, location, referrer and footer redacted with grey boxes; only dates visible.",
+  "rows": [
+   {
+    "label": "Sodium",
+    "value": "136.10",
+    "unit": "mEq /l",
+    "range": "135.00 - 147.00",
+    "flag": ""
+   },
+   {
+    "label": "Potassium",
+    "value": "4.00",
+    "unit": "mEq/l",
+    "range": "3.30 - 4.80",
+    "flag": ""
+   },
+   {
+    "label": "Blood Urea Nitrogen",
+    "value": "16.00",
+    "unit": "mg/dl",
+    "range": "5.00 - 25.00",
+    "flag": ""
+   },
+   {
+    "label": "Creatinine",
+    "value": "1.60",
+    "unit": "mg/dl",
+    "range": "0.50 - 1.06",
+    "flag": "H"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_036.png",
+  "usable": true,
+  "usable_reason": "'Your Health Summary' infographic page: small 'Please Watchout' tables give test name and result only (no units, ranges or flags). Borderline - not a full results table; values are clean and readable.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Lab logo, address, email, CIN, name, accession no and basic info (age/sex) redacted with grey boxes; only test date visible. Body silhouette is a generic graphic, not a photo.",
+  "rows": [
+   {
+    "label": "MCHC",
+    "value": "35",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Cholesterol - Total",
+    "value": "223.35",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Cholesterol - HDL",
+    "value": "79.8",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Cholesterol - LDL",
+    "value": "120.15",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Glucose - Fasting",
+    "value": "162.06",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Glycosylated Hemoglobin (HbA1c)",
+    "value": "8.0",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Aspartate Transaminase (SGOT)",
+    "value": "43.24",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Gamma Glutamyltransferase (GGT)",
+    "value": "97.75",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_037.png",
+  "usable": false,
+  "usable_reason": "Pre-printed blank lab form with handwritten results (only ~3 handwritten values: Haemoglobin ~12.2, fasting glucose ~132?, serum creatinine ~0.9, partly illegible). Handwritten results -> excluded; rows left empty.",
+  "capture": "photo",
+  "pii_ok": true,
+  "pii_notes": "Patient name line and header blanked out with white boxes; handwritten date visible; no readable name, phone or ID.",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_038.png",
+  "usable": false,
+  "usable_reason": "Medical fitness certificate (weight/height, physical exam 'Normal', doctor's narrative). Not a lab test-results table; blood/urine test lines have no values.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Header, ID no, name, age, referrer, signature/stamp, address, phone, cell, email redacted with grey boxes; only date and sex 'M' visible.",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_039.png",
+  "usable": true,
+  "usable_reason": "Single-test report. Printed in Conventional and S.I. units; only the Conventional line is recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Hospital header, phone, order/HH no, name, age, sex, referrer, collection date, signatories' names and stamps redacted with grey boxes; only dates, location 'OPD' and doctors' degree suffixes visible.",
+  "rows": [
+   {
+    "label": "Random Plasma Glucose",
+    "value": "100.00",
+    "unit": "mg/dl",
+    "range": "70.00 - 200.00",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_040.png",
+  "usable": true,
+  "usable_reason": "Single-test report (scanned paper, flat, slightly noisy). Printed in Conventional and S.I. units; only the Conventional line is recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Hospital header, phone, order/HH/adm no, name, age, sex, location, referring doctor, signature and signatory name redacted with grey boxes; only dates visible.",
+  "rows": [
+   {
+    "label": "Calcium",
+    "value": "9.00",
+    "unit": "mg/dl",
+    "range": "8.00 - 10.40",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_042.png",
+  "usable": false,
+  "usable_reason": "Page 2 of a blood transfusion services report: only notes, authorisation block and specimen timestamps; no test results on this page.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, name, gender, UHID (only a leading letter visible), DOB, doctor names, specimen no, printed-by, address, tel, fax, email, CIN redacted with grey boxes; only dates/times visible.",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_043.png",
+  "usable": true,
+  "usable_reason": "'Smart Health Report' summary infographic: small tables list test name and result only (no units, ranges, flags); some tables say '+ N tests Please Watchout' (hidden). Borderline - not a full results table.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logos, name, patient ID, gender, age and footer stamp redacted with grey boxes; no dates or identifiers visible. Body silhouette is a generic graphic.",
+  "rows": [
+   {
+    "label": "RBC count",
+    "value": "5.3",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Abs. Lymphocyte Count",
+    "value": "3.71",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "LDL Cholesterol",
+    "value": "86.8",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "VLDL",
+    "value": "42.2",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "HDL : LDL ratio",
+    "value": "0.81",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Uric Acid",
+    "value": "2.4",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "TSH",
+    "value": "7.14",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Glucose in Urine",
+    "value": "Positive(+)",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Blood Sugar (Fasting)",
+    "value": "149",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "eAG (Estimated Average Glucose)",
+    "value": "197.25",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Albumin",
+    "value": "2.2",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "AST / ALT Ratio",
+    "value": "0.78",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "RDW-SD",
+    "value": "47.9",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "% Saturation Transferrin",
+    "value": "12.53",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "UIBC",
+    "value": "344",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Iron",
+    "value": "49.3",
+    "unit": "",
+    "range": "",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_044.png",
+  "usable": true,
+  "usable_reason": "Results shown as gauge widgets (not a classic table) on a scanned page with skew and heavy show-through from the reverse side; values readable. Units taken from the test title line (e.g. 'C-Reactive Protein, mg/L'); labels recorded without the unit suffix. Ferritin has sex/age ranges (Males : 17.9 - 464 ng/mL etc.) - range left blank.",
+  "capture": "digital",
+  "pii_ok": false,
+  "pii_notes": "Front-side name, UHID, age, gender, doctor, signatories, specimen no, address, tel, fax redacted with grey boxes. BUT show-through from the reverse page in the top area faintly shows a second header ('Name: Mr. ...', 'UHID: ...', 'Age: 65 years', hospital logo text) that is not redacted and may be partly readable. Flagged conservatively.",
+  "rows": [
+   {
+    "label": "C-Reactive Protein",
+    "value": "24.9",
+    "unit": "mg/L",
+    "range": "0-10",
+    "flag": "High"
+   },
+   {
+    "label": "Ferritin",
+    "value": "26.70",
+    "unit": "ng/mL",
+    "range": "",
+    "flag": ""
+   },
+   {
+    "label": "Phosphorus (Serum)",
+    "value": "10.6",
+    "unit": "mg/dL",
+    "range": "2.5-4.5",
+    "flag": "High"
+   },
+   {
+    "label": "NT pro-BNP",
+    "value": "30000",
+    "unit": "pg/mL",
+    "range": "0-125",
+    "flag": "High"
+   },
+   {
+    "label": "Magnesium (Serum)",
+    "value": "2.3",
+    "unit": "mg/dL",
+    "range": "1.6-2.3",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_045.png",
+  "usable": false,
+  "usable_reason": "Page 2 of a report: only notes, authorisation block and specimen timestamps; no test results.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, name, gender, UHID, DOB, doctor, department, signatories, specimen no, printed-by, address, fax, email, CIN redacted with grey boxes; only dates visible.",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_046.png",
+  "usable": true,
+  "usable_reason": "Clean thyroid table. The 'Comment' reference table (age/trimester ranges) is not results and is skipped.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Name, ID/mobile, lab ID, ref doctor, centre, collection/receiving dates, logo/QR, SIN, addresses, phone redacted with grey boxes; age '32 Y' and gender 'M' and reporting date visible (not identifying alone).",
+  "rows": [
+   {
+    "label": "Free Triiodothyronine (FT3)",
+    "value": "4.14",
+    "unit": "pg/mL",
+    "range": "2.6 - 4.2",
+    "flag": ""
+   },
+   {
+    "label": "Free Thyroxine (FT4)",
+    "value": "0.89",
+    "unit": "ng/dL",
+    "range": "0.58 - 1.64",
+    "flag": ""
+   },
+   {
+    "label": "Thyroid Stimulating Hormone",
+    "value": "2.01",
+    "unit": "µIU/mL",
+    "range": "0.34 - 5.6",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_047.png",
+  "usable": true,
+  "usable_reason": "Scanned paper (flat). Printed in Conventional and S.I. units; only Conventional lines recorded. LDH range printed '135.00 - 214.0' on conventional line.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Hospital header, phone, order/HH no, name, age, sex, referring doctor, collection/worksheet dates, signature and signatory name redacted with grey boxes; only dates and 'OPD' visible.",
+  "rows": [
+   {
+    "label": "Uric Acid",
+    "value": "4.30",
+    "unit": "mg/dl",
+    "range": "2.40 - 5.70",
+    "flag": ""
+   },
+   {
+    "label": "LDH",
+    "value": "124.00",
+    "unit": "U/L",
+    "range": "135.00 - 214.0",
+    "flag": "L"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_048.png",
+  "usable": true,
+  "usable_reason": "Cumulative CBC table with 3 dated columns; recorded the current-report column (09 Jun 2021). Units are embedded in the test name ('Hemoglobin, gm/dL'); split into label/unit. 'Your Value' column gives Normal/Low/High - only Low/High kept as flag.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, name, gender, UHID, age, department, signatories, specimen no, printed-by, address, fax, email, CIN, QR password redacted with grey boxes; only dates visible.",
+  "rows": [
+   {
+    "label": "Hemoglobin",
+    "value": "13.1",
+    "unit": "gm/dL",
+    "range": "13-17",
+    "flag": ""
+   },
+   {
+    "label": "WBC",
+    "value": "7.18",
+    "unit": "10³/µL",
+    "range": "4-10",
+    "flag": ""
+   },
+   {
+    "label": "Platelet Count",
+    "value": "175",
+    "unit": "10³/µL",
+    "range": "150-410",
+    "flag": ""
+   },
+   {
+    "label": "RBC Count",
+    "value": "4.20",
+    "unit": "Miln/Cumm",
+    "range": "4.5-5.5",
+    "flag": "Low"
+   },
+   {
+    "label": "Hematocrit",
+    "value": "40.9",
+    "unit": "Percentage",
+    "range": "40-50",
+    "flag": ""
+   },
+   {
+    "label": "MCV",
+    "value": "97.4",
+    "unit": "fL",
+    "range": "83-101",
+    "flag": ""
+   },
+   {
+    "label": "MCH",
+    "value": "31.2",
+    "unit": "pg",
+    "range": "27-32",
+    "flag": ""
+   },
+   {
+    "label": "MCHC",
+    "value": "32.0",
+    "unit": "g/dl",
+    "range": "31.5-34.5",
+    "flag": ""
+   },
+   {
+    "label": "RDW",
+    "value": "14.80",
+    "unit": "Percentage",
+    "range": "11.6-14",
+    "flag": "High"
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_049.png",
+  "usable": false,
+  "usable_reason": "Peripheral blood smear: narrative morphology text only (RBC/WBC/platelet descriptions), no numeric results table.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, name, gender, UHID, age, doctor, authoriser, specimen details, printed-by, address, tel, fax, email, CIN redacted with grey boxes; only dates and 'Internal Medicine' visible.",
+  "rows": [],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_050.png",
+  "usable": true,
+  "usable_reason": "Phone photo of a printed report on a desk: perspective/tilt, page fold, large watermark behind results. Values readable. Section headings 'TSH' and 'BLOOD SUGAR (R), Sodium Fluoride Pla' skipped; sub-row labels recorded.",
+  "capture": "photo",
+  "pii_ok": true,
+  "pii_notes": "Lab serial no, name, age/sex, referrer, doctor, Mr no, reg/receive dates, tel/email/web, typed-by and pathologist name redacted with white boxes; reporting date visible. Note: the hospital's name is legible in the background watermark (institution, not a person).",
+  "rows": [
+   {
+    "label": "Thyroid  TSH",
+    "value": "1.803",
+    "unit": "µIU/L",
+    "range": "0.35 - 6.1",
+    "flag": ""
+   },
+   {
+    "label": "Blood  Sugar Random",
+    "value": "69.9",
+    "unit": "mg/dl",
+    "range": "70 - 140",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_054.png",
+  "usable": true,
+  "usable_reason": "Peripheral smear narrative at top (skipped) plus clean CBC table. Ranges carry age prefixes, copied as printed. Hemoglobin range is printed on two lines ('6 Year/s to 12 Year/s :11.5 - 15.5' then '9.4 - 13'); only the first line recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, lab address/phone/website, name, MPI, age/gender, referrer, phone no and footer redacted with grey boxes; only dates visible.",
+  "rows": [
+   {
+    "label": "Hemoglobin",
+    "value": "11.7",
+    "unit": "gm/dL",
+    "range": "6 Year/s to 12 Year/s :11.5 - 15.5",
+    "flag": ""
+   },
+   {
+    "label": "RBC Count",
+    "value": "4.61",
+    "unit": "million/microlitre",
+    "range": "1 Years to 12 Years :4 - 5.2",
+    "flag": ""
+   },
+   {
+    "label": "PCV",
+    "value": "37.0",
+    "unit": "%",
+    "range": "6 Years to 12 Years :35 - 45",
+    "flag": ""
+   },
+   {
+    "label": "MCV",
+    "value": "80.3",
+    "unit": "fL",
+    "range": "6 Years to 12 Years :77 - 95",
+    "flag": ""
+   },
+   {
+    "label": "MCH",
+    "value": "25.5",
+    "unit": "Pg",
+    "range": "6 Years to 12 Years :25 - 33",
+    "flag": ""
+   },
+   {
+    "label": "MCHC",
+    "value": "31.7",
+    "unit": "%",
+    "range": "2 Years to 12 Years :31 - 37",
+    "flag": ""
+   },
+   {
+    "label": "Red Cell Distribution Width",
+    "value": "13.2",
+    "unit": "%",
+    "range": "11.6 - 14.6",
+    "flag": ""
+   },
+   {
+    "label": "Platelet Count",
+    "value": "2.73",
+    "unit": "lakhs/cumm",
+    "range": "6 Years to 12 Years :1.8 - 4",
+    "flag": ""
+   },
+   {
+    "label": "Total WBC Count",
+    "value": "7300",
+    "unit": "cells/cumm",
+    "range": "6 Years to 12 Years :5000 - 13000",
+    "flag": ""
+   },
+   {
+    "label": "Neutrophils",
+    "value": "53",
+    "unit": "%",
+    "range": "5 Years to 10 Years :38 - 68",
+    "flag": ""
+   },
+   {
+    "label": "Lymphocytes",
+    "value": "36",
+    "unit": "%",
+    "range": "5 Years to 10 Years :25 - 54",
+    "flag": ""
+   },
+   {
+    "label": "Eosinophils",
+    "value": "02",
+    "unit": "%",
+    "range": "1 - 6",
+    "flag": ""
+   },
+   {
+    "label": "Monocytes",
+    "value": "09",
+    "unit": "%",
+    "range": "1 - 10",
+    "flag": ""
+   },
+   {
+    "label": "Basophils",
+    "value": "00",
+    "unit": "%",
+    "range": "0 - 2",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_055.png",
+  "usable": true,
+  "usable_reason": "Single result (ESR); a large block below is redacted (possibly an image/graph or more content).",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, address, phone, patient details (red bars), reg no, PCC code, referring customer, vial ID, client address, pathologist signature/name redacted; only registration date and 'MD PATHOLOGY' visible.",
+  "rows": [
+   {
+    "label": "*Erythrocyte Sedimentation Rate (ESR) (WB-EDTA Blood)",
+    "value": "5",
+    "unit": "mm in 1hr",
+    "range": "10 or less",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_056.png",
+  "usable": true,
+  "usable_reason": "Clean CBC table. RBC Count row left out: last digit of the value is partly erased/clipped (looks like '4.59' but not certain). 'Remarks' row (Normocytic Normochromic Blood Picture.) skipped as a comment.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, address, phone, patient details (red bars), reg no, PCC code, referring customer, vial ID, client address, signatures and names redacted; only registration date/time visible.",
+  "rows": [
+   {
+    "label": "Haemoglobin",
+    "value": "14.2",
+    "unit": "g/dL",
+    "range": "13-17",
+    "flag": ""
+   },
+   {
+    "label": "Total WBC Count",
+    "value": "7900",
+    "unit": "10^6/L",
+    "range": "4000-10000",
+    "flag": ""
+   },
+   {
+    "label": "Neutrophils",
+    "value": "58",
+    "unit": "%",
+    "range": "40-80",
+    "flag": ""
+   },
+   {
+    "label": "Lymphocytes",
+    "value": "32",
+    "unit": "%",
+    "range": "20-40",
+    "flag": ""
+   },
+   {
+    "label": "Monocytes",
+    "value": "07",
+    "unit": "%",
+    "range": "2-10",
+    "flag": ""
+   },
+   {
+    "label": "Eosinophils",
+    "value": "03",
+    "unit": "%",
+    "range": "1-6",
+    "flag": ""
+   },
+   {
+    "label": "Basophils",
+    "value": "00",
+    "unit": "%",
+    "range": "<1-2",
+    "flag": ""
+   },
+   {
+    "label": "Others",
+    "value": "0",
+    "unit": "%",
+    "range": "00",
+    "flag": ""
+   },
+   {
+    "label": "Haematocrit (HCT)",
+    "value": "40.1",
+    "unit": "%",
+    "range": "40-50",
+    "flag": ""
+   },
+   {
+    "label": "MCV",
+    "value": "87.5",
+    "unit": "fl",
+    "range": "81-101",
+    "flag": ""
+   },
+   {
+    "label": "MCH",
+    "value": "30.9",
+    "unit": "pg",
+    "range": "27-32",
+    "flag": ""
+   },
+   {
+    "label": "MCHC",
+    "value": "35.4",
+    "unit": "g/dl",
+    "range": "32.5-34.5",
+    "flag": ""
+   },
+   {
+    "label": "RDW-CV",
+    "value": "14.6",
+    "unit": "%",
+    "range": "11.6-14.0",
+    "flag": ""
+   },
+   {
+    "label": "Platelet Count",
+    "value": "253",
+    "unit": "10^9/L",
+    "range": "150-410",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ },
+ {
+  "file": "eka_057.png",
+  "usable": true,
+  "usable_reason": "Single HbA1c result. Unit embedded in test name ('Glycocylated Hemoglobin, %'); split. Reference range is multi-line categorical (<5.7 Normal / 5.7-6.4 PREDIABETES / >6.4 DIABETES); only the first line recorded.",
+  "capture": "digital",
+  "pii_ok": true,
+  "pii_notes": "Logo, name, gender, UHID, DOB, doctor name, printed-by, address, fax, email, CIN, QR password redacted with grey boxes; only dates and '& Team' visible.",
+  "rows": [
+   {
+    "label": "Glycocylated Hemoglobin",
+    "value": "5.8",
+    "unit": "%",
+    "range": "<5.7 Normal",
+    "flag": ""
+   }
+  ],
+  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+ }
+]
