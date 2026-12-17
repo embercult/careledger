@@ -8,3 +8,8 @@
 {"image": "data\\raw\\eka\\eka_005.png", "attempt": 2, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
 {"image": "data\\raw\\eka\\eka_005.png", "attempt": 3, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
 {"image": "data\\raw\\eka\\eka_005.png", "attempt": 4, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
+{"image": "spike\\out\\pages\\synth_basic_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 6.65, "input_tokens": 2306, "output_tokens": 1952, "error": null, "rows": 12}
+{"image": "spike\\out\\pages\\synth_dense_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 13.44, "input_tokens": 5051, "output_tokens": 6111, "error": null, "rows": 45}
+{"image": "data\\raw\\eka\\eka_002.png", "ok": true, "finish_reason": "STOP", "latency_s": 12.39, "input_tokens": 2419, "output_tokens": 2364, "error": null, "rows": 14}
+{"image": "data\\raw\\eka\\eka_004.png", "ok": true, "finish_reason": "STOP", "latency_s": 3.39, "input_tokens": 2155, "output_tokens": 406, "error": null, "rows": 1}
+{"image": "data\\raw\\eka\\eka_005.png", "ok": true, "finish_reason": "STOP", "latency_s": 4.95, "input_tokens": 3531, "output_tokens": 1795, "error": null, "rows": 12}

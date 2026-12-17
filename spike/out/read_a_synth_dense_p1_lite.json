@@ -1,0 +1,988 @@
+{
+ "doc_type": "lab_report",
+ "patient": {
+  "name": "Sushila Devi",
+  "age": "63 Y",
+  "sex": "F"
+ },
+ "lab_name": "CareLedger Test Laboratory",
+ "collection_date": "04/11/2026",
+ "report_date": "05/11/2026",
+ "rows": [
+  {
+   "label_raw": "Total Cholesterol",
+   "value_raw": "212",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 200",
+   "flag_raw": "H",
+   "label_ids": [
+    "w36",
+    "w37"
+   ],
+   "value_ids": [
+    "w38"
+   ],
+   "unit_ids": [
+    "w40"
+   ],
+   "range_ids": [
+    "w41",
+    "w42"
+   ]
+  },
+  {
+   "label_raw": "Triglycerides",
+   "value_raw": "168",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 150",
+   "flag_raw": "H",
+   "label_ids": [
+    "w44"
+   ],
+   "value_ids": [
+    "w45"
+   ],
+   "unit_ids": [
+    "w47"
+   ],
+   "range_ids": [
+    "w48",
+    "w49"
+   ]
+  },
+  {
+   "label_raw": "HDL Cholesterol",
+   "value_raw": "44",
+   "unit_raw": "mg/dL",
+   "range_raw": "> 40",
+   "flag_raw": "",
+   "label_ids": [
+    "w51",
+    "w52"
+   ],
+   "value_ids": [
+    "w53"
+   ],
+   "unit_ids": [
+    "w54"
+   ],
+   "range_ids": [
+    "w55",
+    "w56"
+   ]
+  },
+  {
+   "label_raw": "LDL Cholesterol",
+   "value_raw": "134.4",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 100",
+   "flag_raw": "H",
+   "label_ids": [
+    "w58",
+    "w59"
+   ],
+   "value_ids": [
+    "w60"
+   ],
+   "unit_ids": [
+    "w62"
+   ],
+   "range_ids": [
+    "w63",
+    "w64"
+   ]
+  },
+  {
+   "label_raw": "VLDL Cholesterol",
+   "value_raw": "33.6",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 30",
+   "flag_raw": "H",
+   "label_ids": [
+    "w66",
+    "w67"
+   ],
+   "value_ids": [
+    "w68"
+   ],
+   "unit_ids": [
+    "w70"
+   ],
+   "range_ids": [
+    "w71",
+    "w72"
+   ]
+  },
+  {
+   "label_raw": "Non HDL Cholesterol",
+   "value_raw": "168",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 130",
+   "flag_raw": "H",
+   "label_ids": [
+    "w74",
+    "w75",
+    "w76"
+   ],
+   "value_ids": [
+    "w77"
+   ],
+   "unit_ids": [
+    "w79"
+   ],
+   "range_ids": [
+    "w80",
+    "w81"
+   ]
+  },
+  {
+   "label_raw": "Cholesterol / HDL Ratio",
+   "value_raw": "4.82",
+   "unit_raw": "Ratio",
+   "range_raw": "3.0 - 5.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w83",
+    "w84",
+    "w85",
+    "w86"
+   ],
+   "value_ids": [
+    "w87"
+   ],
+   "unit_ids": [
+    "w88"
+   ],
+   "range_ids": [
+    "w89",
+    "w90",
+    "w91"
+   ]
+  },
+  {
+   "label_raw": "Blood Urea",
+   "value_raw": "32",
+   "unit_raw": "mg/dL",
+   "range_raw": "17 - 43",
+   "flag_raw": "",
+   "label_ids": [
+    "w96",
+    "w97"
+   ],
+   "value_ids": [
+    "w98"
+   ],
+   "unit_ids": [
+    "w99"
+   ],
+   "range_ids": [
+    "w100",
+    "w101",
+    "w102"
+   ]
+  },
+  {
+   "label_raw": "Blood Urea Nitrogen",
+   "value_raw": "14.95",
+   "unit_raw": "mg/dL",
+   "range_raw": "7 - 20",
+   "flag_raw": "",
+   "label_ids": [
+    "w104",
+    "w105",
+    "w106"
+   ],
+   "value_ids": [
+    "w107"
+   ],
+   "unit_ids": [
+    "w108"
+   ],
+   "range_ids": [
+    "w109",
+    "w110",
+    "w111"
+   ]
+  },
+  {
+   "label_raw": "Serum Creatinine",
+   "value_raw": "1.12",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.55 - 1.02",
+   "flag_raw": "H",
+   "label_ids": [
+    "w113",
+    "w114"
+   ],
+   "value_ids": [
+    "w115"
+   ],
+   "unit_ids": [
+    "w117"
+   ],
+   "range_ids": [
+    "w118",
+    "w119",
+    "w120"
+   ]
+  },
+  {
+   "label_raw": "eGFR",
+   "value_raw": "54",
+   "unit_raw": "mL/min/1.73m²",
+   "range_raw": "> 60",
+   "flag_raw": "L",
+   "label_ids": [
+    "w122"
+   ],
+   "value_ids": [
+    "w123"
+   ],
+   "unit_ids": [
+    "w125"
+   ],
+   "range_ids": [
+    "w126",
+    "w127"
+   ]
+  },
+  {
+   "label_raw": "Uric Acid",
+   "value_raw": "6.1",
+   "unit_raw": "mg/dL",
+   "range_raw": "2.6 - 6.0",
+   "flag_raw": "H",
+   "label_ids": [
+    "w129",
+    "w130"
+   ],
+   "value_ids": [
+    "w131"
+   ],
+   "unit_ids": [
+    "w133"
+   ],
+   "range_ids": [
+    "w134",
+    "w135",
+    "w136"
+   ]
+  },
+  {
+   "label_raw": "Calcium",
+   "value_raw": "9.4",
+   "unit_raw": "mg/dL",
+   "range_raw": "8.8 - 10.6",
+   "flag_raw": "",
+   "label_ids": [
+    "w138"
+   ],
+   "value_ids": [
+    "w139"
+   ],
+   "unit_ids": [
+    "w140"
+   ],
+   "range_ids": [
+    "w141",
+    "w142",
+    "w143"
+   ]
+  },
+  {
+   "label_raw": "Phosphorus",
+   "value_raw": "3.6",
+   "unit_raw": "mg/dL",
+   "range_raw": "2.5 - 4.5",
+   "flag_raw": "",
+   "label_ids": [
+    "w145"
+   ],
+   "value_ids": [
+    "w146"
+   ],
+   "unit_ids": [
+    "w147"
+   ],
+   "range_ids": [
+    "w148",
+    "w149",
+    "w150"
+   ]
+  },
+  {
+   "label_raw": "Sodium",
+   "value_raw": "138",
+   "unit_raw": "mmol/L",
+   "range_raw": "136 - 146",
+   "flag_raw": "",
+   "label_ids": [
+    "w153"
+   ],
+   "value_ids": [
+    "w154"
+   ],
+   "unit_ids": [
+    "w155"
+   ],
+   "range_ids": [
+    "w156",
+    "w157",
+    "w158"
+   ]
+  },
+  {
+   "label_raw": "Potassium",
+   "value_raw": "4.4",
+   "unit_raw": "mmol/L",
+   "range_raw": "3.5 - 5.1",
+   "flag_raw": "",
+   "label_ids": [
+    "w160"
+   ],
+   "value_ids": [
+    "w161"
+   ],
+   "unit_ids": [
+    "w162"
+   ],
+   "range_ids": [
+    "w163",
+    "w164",
+    "w165"
+   ]
+  },
+  {
+   "label_raw": "Chloride",
+   "value_raw": "101",
+   "unit_raw": "mmol/L",
+   "range_raw": "101 - 109",
+   "flag_raw": "",
+   "label_ids": [
+    "w167"
+   ],
+   "value_ids": [
+    "w168"
+   ],
+   "unit_ids": [
+    "w169"
+   ],
+   "range_ids": [
+    "w170",
+    "w171",
+    "w172"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin Total",
+   "value_raw": "0.82",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.3 - 1.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w177",
+    "w178"
+   ],
+   "value_ids": [
+    "w179"
+   ],
+   "unit_ids": [
+    "w180"
+   ],
+   "range_ids": [
+    "w181",
+    "w182",
+    "w183"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin Direct",
+   "value_raw": "0.21",
+   "unit_raw": "mg/dL",
+   "range_raw": "< 0.2",
+   "flag_raw": "H",
+   "label_ids": [
+    "w185",
+    "w186"
+   ],
+   "value_ids": [
+    "w187"
+   ],
+   "unit_ids": [
+    "w189"
+   ],
+   "range_ids": [
+    "w190",
+    "w191"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin Indirect",
+   "value_raw": "0.61",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.1 - 1.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w193",
+    "w194"
+   ],
+   "value_ids": [
+    "w195"
+   ],
+   "unit_ids": [
+    "w196"
+   ],
+   "range_ids": [
+    "w197",
+    "w198",
+    "w199"
+   ]
+  },
+  {
+   "label_raw": "SGOT / AST",
+   "value_raw": "28",
+   "unit_raw": "U/L",
+   "range_raw": "< 35",
+   "flag_raw": "",
+   "label_ids": [
+    "w201",
+    "w202",
+    "w203"
+   ],
+   "value_ids": [
+    "w204"
+   ],
+   "unit_ids": [
+    "w205"
+   ],
+   "range_ids": [
+    "w206",
+    "w207"
+   ]
+  },
+  {
+   "label_raw": "SGPT / ALT",
+   "value_raw": "31",
+   "unit_raw": "U/L",
+   "range_raw": "< 35",
+   "flag_raw": "",
+   "label_ids": [
+    "w209",
+    "w210",
+    "w211"
+   ],
+   "value_ids": [
+    "w212"
+   ],
+   "unit_ids": [
+    "w213"
+   ],
+   "range_ids": [
+    "w214",
+    "w215"
+   ]
+  },
+  {
+   "label_raw": "Alkaline Phosphatase",
+   "value_raw": "96",
+   "unit_raw": "U/L",
+   "range_raw": "30 - 120",
+   "flag_raw": "",
+   "label_ids": [
+    "w217",
+    "w218"
+   ],
+   "value_ids": [
+    "w219"
+   ],
+   "unit_ids": [
+    "w220"
+   ],
+   "range_ids": [
+    "w221",
+    "w222",
+    "w223"
+   ]
+  },
+  {
+   "label_raw": "GGT",
+   "value_raw": "22",
+   "unit_raw": "U/L",
+   "range_raw": "< 38",
+   "flag_raw": "",
+   "label_ids": [
+    "w225"
+   ],
+   "value_ids": [
+    "w226"
+   ],
+   "unit_ids": [
+    "w227"
+   ],
+   "range_ids": [
+    "w228",
+    "w229"
+   ]
+  },
+  {
+   "label_raw": "Total Protein",
+   "value_raw": "7.1",
+   "unit_raw": "g/dL",
+   "range_raw": "6.6 - 8.3",
+   "flag_raw": "",
+   "label_ids": [
+    "w231",
+    "w232"
+   ],
+   "value_ids": [
+    "w233"
+   ],
+   "unit_ids": [
+    "w234"
+   ],
+   "range_ids": [
+    "w235",
+    "w236",
+    "w237"
+   ]
+  },
+  {
+   "label_raw": "Albumin",
+   "value_raw": "4.2",
+   "unit_raw": "g/dL",
+   "range_raw": "3.5 - 5.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w239"
+   ],
+   "value_ids": [
+    "w240"
+   ],
+   "unit_ids": [
+    "w241"
+   ],
+   "range_ids": [
+    "w242",
+    "w243",
+    "w244"
+   ]
+  },
+  {
+   "label_raw": "Globulin",
+   "value_raw": "2.9",
+   "unit_raw": "g/dL",
+   "range_raw": "2.0 - 3.5",
+   "flag_raw": "",
+   "label_ids": [
+    "w246"
+   ],
+   "value_ids": [
+    "w247"
+   ],
+   "unit_ids": [
+    "w248"
+   ],
+   "range_ids": [
+    "w249",
+    "w250",
+    "w251"
+   ]
+  },
+  {
+   "label_raw": "A : G Ratio",
+   "value_raw": "1.45",
+   "unit_raw": "Ratio",
+   "range_raw": "0.9 - 2.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w253",
+    "w254",
+    "w255",
+    "w256"
+   ],
+   "value_ids": [
+    "w257"
+   ],
+   "unit_ids": [
+    "w258"
+   ],
+   "range_ids": [
+    "w259",
+    "w260",
+    "w261"
+   ]
+  },
+  {
+   "label_raw": "T3, Total",
+   "value_raw": "1.08",
+   "unit_raw": "ng/mL",
+   "range_raw": "0.8 - 2.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w265",
+    "w266"
+   ],
+   "value_ids": [
+    "w267"
+   ],
+   "unit_ids": [
+    "w268"
+   ],
+   "range_ids": [
+    "w269",
+    "w270",
+    "w271"
+   ]
+  },
+  {
+   "label_raw": "T4, Total",
+   "value_raw": "8.4",
+   "unit_raw": "µg/dL",
+   "range_raw": "5.1 - 14.1",
+   "flag_raw": "",
+   "label_ids": [
+    "w273",
+    "w274"
+   ],
+   "value_ids": [
+    "w275"
+   ],
+   "unit_ids": [
+    "w276"
+   ],
+   "range_ids": [
+    "w277",
+    "w278",
+    "w279"
+   ]
+  },
+  {
+   "label_raw": "TSH, Ultrasensitive",
+   "value_raw": "5.62",
+   "unit_raw": "µIU/mL",
+   "range_raw": "0.27 - 4.2",
+   "flag_raw": "H",
+   "label_ids": [
+    "w281",
+    "w282"
+   ],
+   "value_ids": [
+    "w283"
+   ],
+   "unit_ids": [
+    "w285"
+   ],
+   "range_ids": [
+    "w286",
+    "w287",
+    "w288"
+   ]
+  },
+  {
+   "label_raw": "Serum Iron",
+   "value_raw": "62",
+   "unit_raw": "µg/dL",
+   "range_raw": "50 - 170",
+   "flag_raw": "",
+   "label_ids": [
+    "w292",
+    "w293"
+   ],
+   "value_ids": [
+    "w294"
+   ],
+   "unit_ids": [
+    "w295"
+   ],
+   "range_ids": [
+    "w296",
+    "w297",
+    "w298"
+   ]
+  },
+  {
+   "label_raw": "TIBC",
+   "value_raw": "348",
+   "unit_raw": "µg/dL",
+   "range_raw": "250 - 450",
+   "flag_raw": "",
+   "label_ids": [
+    "w300"
+   ],
+   "value_ids": [
+    "w301"
+   ],
+   "unit_ids": [
+    "w302"
+   ],
+   "range_ids": [
+    "w303",
+    "w304",
+    "w305"
+   ]
+  },
+  {
+   "label_raw": "Transferrin Saturation",
+   "value_raw": "17.8",
+   "unit_raw": "%",
+   "range_raw": "20 - 50",
+   "flag_raw": "L",
+   "label_ids": [
+    "w307",
+    "w308"
+   ],
+   "value_ids": [
+    "w309"
+   ],
+   "unit_ids": [
+    "w311"
+   ],
+   "range_ids": [
+    "w312",
+    "w313",
+    "w314"
+   ]
+  },
+  {
+   "label_raw": "Ferritin",
+   "value_raw": "38.2",
+   "unit_raw": "ng/mL",
+   "range_raw": "13 - 150",
+   "flag_raw": "",
+   "label_ids": [
+    "w316"
+   ],
+   "value_ids": [
+    "w317"
+   ],
+   "unit_ids": [
+    "w318"
+   ],
+   "range_ids": [
+    "w319",
+    "w320",
+    "w321"
+   ]
+  },
+  {
+   "label_raw": "Vitamin B12",
+   "value_raw": "182",
+   "unit_raw": "pg/mL",
+   "range_raw": "211 - 911",
+   "flag_raw": "L",
+   "label_ids": [
+    "w324",
+    "w325"
+   ],
+   "value_ids": [
+    "w326"
+   ],
+   "unit_ids": [
+    "w328"
+   ],
+   "range_ids": [
+    "w329",
+    "w330",
+    "w331"
+   ]
+  },
+  {
+   "label_raw": "25-OH Vitamin D (Total)",
+   "value_raw": "14.6",
+   "unit_raw": "ng/mL",
+   "range_raw": "30 - 100",
+   "flag_raw": "L",
+   "label_ids": [
+    "w333",
+    "w334",
+    "w335",
+    "w336"
+   ],
+   "value_ids": [
+    "w337"
+   ],
+   "unit_ids": [
+    "w339"
+   ],
+   "range_ids": [
+    "w340",
+    "w341",
+    "w342"
+   ]
+  },
+  {
+   "label_raw": "Neutrophils",
+   "value_raw": "62",
+   "unit_raw": "%",
+   "range_raw": "40 - 80",
+   "flag_raw": "",
+   "label_ids": [
+    "w346"
+   ],
+   "value_ids": [
+    "w347"
+   ],
+   "unit_ids": [
+    "w348"
+   ],
+   "range_ids": [
+    "w349",
+    "w350",
+    "w351"
+   ]
+  },
+  {
+   "label_raw": "Lymphocytes",
+   "value_raw": "29",
+   "unit_raw": "%",
+   "range_raw": "20 - 40",
+   "flag_raw": "",
+   "label_ids": [
+    "w354"
+   ],
+   "value_ids": [
+    "w355"
+   ],
+   "unit_ids": [
+    "w356"
+   ],
+   "range_ids": [
+    "w357",
+    "w358",
+    "w359"
+   ]
+  },
+  {
+   "label_raw": "Monocytes",
+   "value_raw": "6",
+   "unit_raw": "%",
+   "range_raw": "2 - 10",
+   "flag_raw": "",
+   "label_ids": [
+    "w362"
+   ],
+   "value_ids": [
+    "w363"
+   ],
+   "unit_ids": [
+    "w364"
+   ],
+   "range_ids": [
+    "w365",
+    "w366",
+    "w367"
+   ]
+  },
+  {
+   "label_raw": "Eosinophils",
+   "value_raw": "2.5",
+   "unit_raw": "%",
+   "range_raw": "1 - 6",
+   "flag_raw": "",
+   "label_ids": [
+    "w370"
+   ],
+   "value_ids": [
+    "w371"
+   ],
+   "unit_ids": [
+    "w372"
+   ],
+   "range_ids": [
+    "w373",
+    "w374",
+    "w375"
+   ]
+  },
+  {
+   "label_raw": "Basophils",
+   "value_raw": "0.5",
+   "unit_raw": "%",
+   "range_raw": "0 - 2",
+   "flag_raw": "",
+   "label_ids": [
+    "w378"
+   ],
+   "value_ids": [
+    "w379"
+   ],
+   "unit_ids": [
+    "w380"
+   ],
+   "range_ids": [
+    "w381",
+    "w382",
+    "w383"
+   ]
+  },
+  {
+   "label_raw": "Absolute Neutrophil Count",
+   "value_raw": "4,836",
+   "unit_raw": "cells/cumm",
+   "range_raw": "2,000 - 7,000",
+   "flag_raw": "",
+   "label_ids": [
+    "w386",
+    "w387",
+    "w388"
+   ],
+   "value_ids": [
+    "w389"
+   ],
+   "unit_ids": [
+    "w390"
+   ],
+   "range_ids": [
+    "w391",
+    "w392",
+    "w393"
+   ]
+  },
+  {
+   "label_raw": "Absolute Lymphocyte Count",
+   "value_raw": "2,262",
+   "unit_raw": "cells/cumm",
+   "range_raw": "1,000 - 3,000",
+   "flag_raw": "",
+   "label_ids": [
+    "w395",
+    "w396",
+    "w397"
+   ],
+   "value_ids": [
+    "w398"
+   ],
+   "unit_ids": [
+    "w399"
+   ],
+   "range_ids": [
+    "w400",
+    "w401",
+    "w402"
+   ]
+  },
+  {
+   "label_raw": "Erythrocyte Sedimentation Rate",
+   "value_raw": "24",
+   "unit_raw": "mm/hr",
+   "range_raw": "0 - 20",
+   "flag_raw": "H",
+   "label_ids": [
+    "w404",
+    "w405",
+    "w406"
+   ],
+   "value_ids": [
+    "w407"
+   ],
+   "unit_ids": [
+    "w409"
+   ],
+   "range_ids": [
+    "w410",
+    "w411",
+    "w412"
+   ]
+  }
+ ]
+}

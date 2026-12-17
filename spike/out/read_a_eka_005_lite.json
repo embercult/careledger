@@ -1,0 +1,282 @@
+{
+ "doc_type": "lab_report",
+ "rows": [
+  {
+   "label_raw": "Total Protein\nBiuret",
+   "value_raw": "6.20",
+   "unit_raw": "g/dL",
+   "range_raw": "6.6 - 8.3",
+   "flag_raw": "",
+   "label_ids": [
+    "w45",
+    "w46",
+    "w56"
+   ],
+   "value_ids": [
+    "w47"
+   ],
+   "unit_ids": [
+    "w52"
+   ],
+   "range_ids": [
+    "w53",
+    "w54",
+    "w55"
+   ]
+  },
+  {
+   "label_raw": "Albumin\nBromcresol Green (BCG)",
+   "value_raw": "3.7",
+   "unit_raw": "g/dL",
+   "range_raw": "3.5 - 5.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w57",
+    "w67",
+    "w68",
+    "w69"
+   ],
+   "value_ids": [
+    "w58"
+   ],
+   "unit_ids": [
+    "w63"
+   ],
+   "range_ids": [
+    "w64",
+    "w65",
+    "w66"
+   ]
+  },
+  {
+   "label_raw": "Globulin\nCalculated",
+   "value_raw": "2.5",
+   "unit_raw": "g/dL",
+   "range_raw": "2.3 - 3.5",
+   "flag_raw": "",
+   "label_ids": [
+    "w70",
+    "w80"
+   ],
+   "value_ids": [
+    "w71"
+   ],
+   "unit_ids": [
+    "w76"
+   ],
+   "range_ids": [
+    "w77",
+    "w78",
+    "w79"
+   ]
+  },
+  {
+   "label_raw": "A.G. ratio\nCalculated",
+   "value_raw": "1.5",
+   "unit_raw": "",
+   "range_raw": "1.2 - 1.5",
+   "flag_raw": "",
+   "label_ids": [
+    "w81",
+    "w82",
+    "w91"
+   ],
+   "value_ids": [
+    "w83"
+   ],
+   "unit_ids": [],
+   "range_ids": [
+    "w88",
+    "w89",
+    "w90"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin (Total)\nDPD",
+   "value_raw": "1.26",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.3 - 1.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w92",
+    "w93",
+    "w103"
+   ],
+   "value_ids": [
+    "w94"
+   ],
+   "unit_ids": [
+    "w99"
+   ],
+   "range_ids": [
+    "w100",
+    "w101",
+    "w102"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin (Direct)\nDiazotization",
+   "value_raw": "0.29",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.0 - 0.2",
+   "flag_raw": "",
+   "label_ids": [
+    "w104",
+    "w105",
+    "w115"
+   ],
+   "value_ids": [
+    "w106"
+   ],
+   "unit_ids": [
+    "w111"
+   ],
+   "range_ids": [
+    "w112",
+    "w113",
+    "w114"
+   ]
+  },
+  {
+   "label_raw": "Bilirubin (Indirect)\nCalculated",
+   "value_raw": "0.97",
+   "unit_raw": "mg/dL",
+   "range_raw": "0.1 - 1.0",
+   "flag_raw": "",
+   "label_ids": [
+    "w116",
+    "w117",
+    "w127"
+   ],
+   "value_ids": [
+    "w118"
+   ],
+   "unit_ids": [
+    "w123"
+   ],
+   "range_ids": [
+    "w124",
+    "w125",
+    "w126"
+   ]
+  },
+  {
+   "label_raw": "SGOT- Aspartate\nTransaminase (AST)\nUV without P5P",
+   "value_raw": "32",
+   "unit_raw": "U/L",
+   "range_raw": "< 50",
+   "flag_raw": "",
+   "label_ids": [
+    "w128",
+    "w129",
+    "w137",
+    "w138",
+    "w139",
+    "w140",
+    "w141"
+   ],
+   "value_ids": [
+    "w130"
+   ],
+   "unit_ids": [
+    "w135"
+   ],
+   "range_ids": [
+    "w136"
+   ]
+  },
+  {
+   "label_raw": "SGPT- Alanine\nTransaminase (ALT)\nUV without P5P",
+   "value_raw": "23",
+   "unit_raw": "U/L",
+   "range_raw": "< 35",
+   "flag_raw": "",
+   "label_ids": [
+    "w142",
+    "w143",
+    "w151",
+    "w152",
+    "w153",
+    "w154",
+    "w155"
+   ],
+   "value_ids": [
+    "w144"
+   ],
+   "unit_ids": [
+    "w149"
+   ],
+   "range_ids": [
+    "w150"
+   ]
+  },
+  {
+   "label_raw": "AST/ALT Ratio\nCalculated",
+   "value_raw": "1.39",
+   "unit_raw": "Ratio",
+   "range_raw": "",
+   "flag_raw": "",
+   "label_ids": [
+    "w156",
+    "w157",
+    "w164"
+   ],
+   "value_ids": [
+    "w158"
+   ],
+   "unit_ids": [
+    "w163"
+   ],
+   "range_ids": []
+  },
+  {
+   "label_raw": "Alkaline Phosphatase\nPNPP, AMP Buffer",
+   "value_raw": "118",
+   "unit_raw": "U/L",
+   "range_raw": "30 - 120",
+   "flag_raw": "",
+   "label_ids": [
+    "w165",
+    "w166",
+    "w176",
+    "w177",
+    "w178"
+   ],
+   "value_ids": [
+    "w167"
+   ],
+   "unit_ids": [
+    "w172"
+   ],
+   "range_ids": [
+    "w173",
+    "w174",
+    "w175"
+   ]
+  },
+  {
+   "label_raw": "GGTP (Gamma GT), Serum\nEnzymatic Rate",
+   "value_raw": "42.0",
+   "unit_raw": "U/L",
+   "range_raw": "7 - 50",
+   "flag_raw": "",
+   "label_ids": [
+    "w179",
+    "w180",
+    "w181",
+    "w182",
+    "w190",
+    "w191"
+   ],
+   "value_ids": [
+    "w183"
+   ],
+   "unit_ids": [
+    "w188"
+   ],
+   "range_ids": [
+    "w189"
+   ]
+  }
+ ]
+}
