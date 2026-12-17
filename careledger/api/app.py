@@ -1,0 +1,92 @@
+"""FastAPI app: session login for the two seeded users, uploads, document list."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+from starlette.middleware.sessions import SessionMiddleware
+
+from careledger import schema
+from careledger.db import make_engine
+from careledger.intake import MAX_UPLOAD_BYTES, ingest, precheck
+from careledger.settings import Settings, load_settings
+from careledger.sources.guard import SourceGuard
+from careledger.sources.manifest import ManifestEntry, load_manifest
+from careledger.users import verify_login
+
+
+class Login(BaseModel):
+    name: str
+    password: str
+
+
+def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEntry] | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    engine = make_engine(settings.database_url)
+    guard = SourceGuard(settings.qr_secret, load_manifest() if manifest is None else manifest)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="CareLedger", lifespan=lifespan)
+    app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="strict",
+                       https_only=False, max_age=12 * 3600)
+
+    def current_user(request: Request) -> dict:
+        uid = request.session.get("user_id")
+        if uid is None:
+            raise HTTPException(401, "login required")
+        with engine.connect() as c:
+            row = c.execute(select(schema.users.c.id, schema.users.c.name).where(schema.users.c.id == uid)).first()
+        if row is None:
+            request.session.clear()
+            raise HTTPException(401, "login required")
+        return {"id": row.id, "name": row.name}
+
+    @app.post("/api/login")
+    def login(body: Login, request: Request):
+        uid = verify_login(engine, body.name, body.password)
+        if uid is None:
+            raise HTTPException(401, "wrong name or password")
+        request.session.clear()
+        request.session["user_id"] = uid
+        return {"user": {"id": uid, "name": body.name}}
+
+    @app.post("/api/logout")
+    def logout(request: Request):
+        request.session.clear()
+        return {"ok": True}
+
+    @app.get("/api/me")
+    def me(user: dict = Depends(current_user)):
+        return {"user": user}
+
+    @app.post("/api/documents", status_code=201)
+    async def upload(file: UploadFile, user: dict = Depends(current_user)):
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+        reason = precheck(data)
+        if reason:
+            return JSONResponse({"reason": reason}, status_code=400)
+        result = ingest(engine, settings, guard, data=data, filename=file.filename or "", mime=file.content_type or "",
+                        channel="upload", channel_message_id=None, sender=user["name"], user_id=user["id"])
+        body = {"document_id": str(result.document_id), "status": result.status,
+                "duplicate_of": str(result.duplicate_of) if result.duplicate_of else None, "reason": result.reason}
+        return JSONResponse(body, status_code=422 if result.status == "rejected" else 201)
+
+    @app.get("/api/documents")
+    def list_documents(user: dict = Depends(current_user)):
+        d, u = schema.documents, schema.users
+        with engine.connect() as c:
+            rows = c.execute(select(d.c.id, d.c.status, d.c.source, d.c.reject_reason, d.c.duplicate_of,
+                                    d.c.received_at, u.c.name.label("uploaded_by"))
+                             .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id))
+                             .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
+        return [{"id": str(r.id), "status": r.status, "source": r.source, "reject_reason": r.reject_reason,
+                 "duplicate_of": str(r.duplicate_of) if r.duplicate_of else None,
+                 "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by} for r in rows]
+
+    return app

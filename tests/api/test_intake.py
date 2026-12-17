@@ -1,0 +1,93 @@
+import threading
+from io import BytesIO
+
+from PIL import Image
+from sqlalchemy import select
+
+from careledger import schema
+from careledger.intake import MAX_UPLOAD_BYTES, ingest
+from careledger.sources.guard import SourceGuard
+from tests.api.conftest import SECRET
+
+
+def _rows(db, table):
+    with db.connect() as c:
+        return c.execute(select(table)).all()
+
+
+def _blobs(settings):
+    root = settings.data_dir / "blobs"
+    return [p for p in root.rglob("*") if p.is_file()] if root.exists() else []
+
+
+def _upload(client, data, name="r.pdf", mime="application/pdf"):
+    return client.post("/api/documents", files={"file": (name, data, mime)})
+
+
+def test_synthetic_pdf_creates_document_and_queues_pages(logged_in, db, settings, synthetic_pdf):
+    r = _upload(logged_in, synthetic_pdf)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["status"] == "received" and body["duplicate_of"] is None and body["reason"] is None
+    (doc,) = _rows(db, schema.documents)
+    assert doc.source == "synthetic" and doc.source_ok and len(doc.hmac_key) == 32 and doc.uploaded_by == 1
+    assert (settings.data_dir / doc.blob_ref).read_bytes() == synthetic_pdf
+    (step,) = _rows(db, schema.steps)
+    assert step.step == "pages" and step.status == "queued" and step.document_id == doc.id
+
+
+def test_unapproved_image_is_rejected_and_not_stored(logged_in, db, settings):
+    buf = BytesIO()
+    Image.new("RGB", (400, 400), "white").save(buf, format="PNG")
+    r = _upload(logged_in, buf.getvalue(), "photo.png", "image/png")
+    assert r.status_code == 422 and r.json()["reason"] == "qr_unreadable"
+    (doc,) = _rows(db, schema.documents)
+    assert doc.status == "rejected" and not doc.source_ok and doc.blob_ref is None and doc.hmac_key is None
+    assert _blobs(settings) == [] and _rows(db, schema.steps) == []
+
+
+def test_same_file_twice_links_duplicate(logged_in, db, settings, synthetic_pdf):
+    first = _upload(logged_in, synthetic_pdf).json()
+    second = _upload(logged_in, synthetic_pdf)
+    assert second.status_code == 201 and second.json()["duplicate_of"] == first["document_id"]
+    assert len(_rows(db, schema.steps)) == 1 and len(_blobs(settings)) == 1
+
+
+def test_concurrent_duplicate_uploads_link(db, settings, synthetic_pdf):
+    from careledger.db import make_engine
+
+    engine = make_engine(settings.database_url)
+    guard = SourceGuard(SECRET, {})
+    barrier, results = threading.Barrier(2), []
+
+    def go():
+        barrier.wait()
+        results.append(ingest(engine, settings, guard, data=synthetic_pdf, filename="r.pdf",
+                              mime="application/pdf", channel="upload", channel_message_id=None,
+                              sender=None, user_id=None))
+
+    threads = [threading.Thread(target=go) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    engine.dispose()
+    originals = [r for r in results if r.duplicate_of is None]
+    dups = [r for r in results if r.duplicate_of is not None]
+    assert len(originals) == 1 and len(dups) == 1 and dups[0].duplicate_of == originals[0].document_id
+    assert len(_rows(db, schema.steps)) == 1
+
+
+def test_bad_uploads_rejected_before_storage(logged_in, db, settings):
+    cases = [(b"", "empty_file"), (b"%PDF-" + b"0" * MAX_UPLOAD_BYTES, "too_large"),
+             (b"just some text", "unsupported_type")]
+    for data, reason in cases:
+        r = _upload(logged_in, data)
+        assert r.status_code == 400 and r.json()["reason"] == reason, (reason, r.text)
+    assert _rows(db, schema.documents) == [] and _blobs(settings) == []
+
+
+def test_list_documents_newest_first(logged_in, synthetic_pdf):
+    a = _upload(logged_in, synthetic_pdf).json()["document_id"]
+    b = _upload(logged_in, synthetic_pdf).json()["document_id"]
+    docs = logged_in.get("/api/documents").json()
+    assert [d["id"] for d in docs] == [b, a]
+    assert docs[0]["duplicate_of"] == a and docs[0]["uploaded_by"] == "Viplav"
