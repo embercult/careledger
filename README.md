@@ -3,8 +3,9 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
-**Status:** step 0 (spike) and step 1 (foundations) are built. Upload works end to end up to the first
-pipeline step; reading pages starts in step 2. See [`docs/spikes/`](docs/spikes/) for findings.
+**Status:** steps 0, 1 and 2a are built: upload → pages → words (text layer or OCR) → Gemini read A → grounding
+(one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
+The web UI is step 2b. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
 
 ## Dev setup (Windows)
 

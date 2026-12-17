@@ -43,7 +43,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [035](#035-one-plan-per-build-step-spike-plan-first) | One plan per build step; spike plan first | Accepted | 2026-12-17 |
 | [036](#036-ocr-engine-rapidocr) | OCR engine: RapidOCR | Accepted (resolves 027's open choice) | 2026-12-17 |
 | [037](#037-word-id-provenance-confirmed-by-the-spike) | Word-id provenance confirmed by the spike | Accepted | 2026-12-17 |
-| [038](#038-same-row-check-corrects-for-page-tilt) | Same-row check corrects for page tilt | Accepted, amends 030 | 2026-12-17 |
+| [038](#038-same-row-check-corrects-for-page-tilt) | Same-row check corrects for page tilt | **Superseded by 048** | 2026-12-17 |
 | [039](#039-read-a-runs-on-flash-lite-38-flash-on-a-comparison-sample) | Read A runs on Flash-Lite; 3.8 Flash on a comparison sample | Accepted | 2026-12-17 |
 | [040](#040-gemini-calls-time-out-503-is-normal-weather) | Gemini calls time out; 503 is normal weather | Accepted | 2026-12-17 |
 | [041](#041-unit-text-from-cited-words-slice-c-split-by-capture-type) | Unit text from cited words; slice C split by capture type | Accepted | 2026-12-17 |
@@ -52,6 +52,11 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [044](#044-analyte-table-from-nidaankosha-statistics) | Analyte table from NidaanKosha statistics | Accepted | 2026-12-17 |
 | [045](#045-rejected-uploads-keep-a-row-not-the-file) | Rejected uploads keep a row, not the file | Accepted | 2026-12-17 |
 | [046](#046-workers-heartbeat-their-lease) | Workers heartbeat their lease | Accepted | 2026-12-17 |
+| [047](#047-one-report-per-document-until-step-5) | One report per document until step 5 | Accepted | 2026-12-17 |
+| [048](#048-photo-rows-compared-along-their-neighbours-slope) | Photo rows compared along their neighbours' slope | Accepted (supersedes 038's interim rule) | 2026-12-17 |
+| [049](#049-every-fact-goes-to-review-in-step-2) | Every fact goes to review in step 2 | Accepted | 2026-12-17 |
+| [050](#050-quota-waits-are-deferrals-not-attempts) | Quota waits are deferrals, not attempts | Accepted | 2026-12-17 |
+| [051](#051-audit-log-append-only-by-trigger) | Audit log append-only by trigger | Accepted | 2026-12-17 |
 
 ---
 
@@ -344,3 +349,29 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Decision.** While a handler runs, the worker extends its lease every third of the lease period (fenced on its token). If the worker dies, heartbeats stop and the lease expires.
 **Why.** Leases stay short (fast recovery after a crash) without cutting off long steps. Tested both ways: a 3 s step under a 1 s lease is not taken over; a killed worker's step is resumed by another worker as attempt 2.
 **What would change my mind.** A hung handler (alive but stuck) holding a step forever: that needs a per-step timeout, planned with the Gemini client in step 2.
+
+## 047 One report per document until step 5
+**Decision.** In step 2 each document becomes exactly one report (unique index on `reports.document_id`), and a person chooses its parent from the two seeded patients.
+**Why.** Grouping pages across documents and resolving patients from headers are step 5; building them now would be built twice. The data model (`report_pages`) already allows a report to span documents.
+**What would change my mind.** Nothing; step 5 drops the unique index.
+
+## 048 Photo rows compared along their neighbours' slope
+**Context.** The spike's page-wide tilt (038) broke level rows on a curled photo. The step 2a plan replaced it with "each OCR line's own angle", but on eka_002 RapidOCR's boxes reported 0° for rows that rise ~1.1°, so that rule grounded only 11/14 correct rows.
+**Decision.** For photo pages, each row is compared along a straight-line fit of its 4 nearest rows' label-to-value/unit slopes, **leaving the row itself out**; the OCR line angle is only a fallback for pages with fewer than three rows. Text-layer pages compare flat.
+**Why.** On eka_002 (both models' answers): 14/14 correct rows grounded (spike: 12/14); with every value cited from the row below or the row above, 0/13 grounded. A wrong citation cannot justify its own slope.
+**Trade-off accepted.** The slope comes from the model's other citations: a page where most rows are mis-cited the same way could bend it (bounded to ±3°).
+**What would change my mind.** Slice C photos where neighbours disagree (e.g. two-column layouts); then per-column fits or image dewarping.
+
+## 049 Every fact goes to review in step 2
+**Decision.** All extracted facts are `needs_review`, grounded or not; ungrounded ones are marked `ungrounded` with reason codes.
+**Why.** Auto-accept needs every gate (read B, normalisation, layout trust — design §7), which arrive in step 3. Routing everything to a human is the safe default until then.
+
+## 050 Quota waits are deferrals, not attempts
+**Decision.** A 429 defers the step to Google's retry delay (per minute) or past midnight Pacific (per day) without spending one of its attempts (`steps.deferrals` counts them). 503s and timeouts go through the normal backoff and do spend attempts.
+**Why.** On the free tier a quota wait is expected, not a failure; spending attempts on it would dead-letter healthy documents after a busy day.
+**What would change my mind.** A step deferred over and over (deferrals keep rising) — then cap deferrals and surface it in the Inbox.
+
+## 051 Audit log append-only by trigger
+**Decision.** `audit_events` refuses UPDATE, DELETE and TRUNCATE by trigger, plus the hash chain and an anchor file written after each commit. A separate database role without those privileges is described, not built.
+**Why.** One app role on a local database: the trigger stops accidents and app bugs; the chain and anchor make anything else (a superuser) detectable. Tamper-evident, not tamper-proof (design §7).
+**What would change my mind.** A hosted deployment: then a restricted app role and an off-machine anchor.

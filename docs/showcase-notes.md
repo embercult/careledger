@@ -52,6 +52,10 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **Crash resume, for real:** a test starts a worker process, kills it mid-step, and a second worker finishes the step as attempt 2 with the first recorded as `lease_lost`; a zombie's late write is fenced out (decisions 015, 029, 046).
 - [x] **A test that proves itself:** removing the advisory lock makes the simultaneous-duplicate-upload test fail 3 of 3 runs; removing the heartbeat makes the long-step test fail.
 - [x] **Governance at the door:** the smoke transcript shows an unchecked real image rejected (`pii_not_checked`), an unsigned photo rejected (`qr_unreadable`), and neither file stored (decisions 043, 045).
+### Captured in step 2a ([run](spikes/2026-12-17-step2a-smoke.md))
+- [x] **Real end to end:** 2 synthetic reports and a real Indian lab photo → 36 facts, all grounded, synthetic ones 22/22 exact against ground truth, 3 Gemini calls, 48 s.
+- [x] **"The plan was wrong, the data said so":** the planned OCR-line-angle rule grounded 11/14 on the real photo because OCR boxes report 0° for 1° tilts; the neighbour-slope rule gets 14/14 and still rejects every next-row and previous-row citation (decision 048).
+- [x] **Governed review:** verify / correct (supersedes, provenance kept) / reject with reason; a second click on stale data gets 409; the brief holds only human-verified values with the reviewer's name; the audit chain verifies.
 - [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
