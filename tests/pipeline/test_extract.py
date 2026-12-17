@@ -1,0 +1,166 @@
+from datetime import datetime, timedelta, timezone
+
+import httpx2
+from sqlalchemy import select, text
+
+from careledger import schema
+from careledger.audit import verify_chain
+from careledger.llm.gemini import GeminiClient
+from careledger.pipeline.extract import handle_extract
+from careledger.pipeline.pages import handle_pages
+from careledger.pipeline.words import handle_words
+from careledger.runner.worker import run_once
+from tests.llm.fakes import FakeSdk, quota_error, response
+from tests.pipeline.conftest import claim_step, upload
+
+
+def _prepare(db, settings, data):
+    doc = upload(db, settings, data)
+    handle_pages(db, claim_step(db, "pages"), data_dir=settings.data_dir)
+    handle_words(db, claim_step(db, "words"), data_dir=settings.data_dir)
+    return doc
+
+
+def _page_words(db, doc, page_no):
+    with db.connect() as c:
+        pid = c.execute(select(schema.pages.c.id).where(schema.pages.c.document_id == doc,
+                                                       schema.pages.c.page_no == page_no)).scalar_one()
+        return c.execute(select(schema.words).where(schema.words.c.page_id == pid)).all()
+
+
+def answer_from_truth(db, doc, truth, page_no, *, wrong_value_for: int | None = None):
+    """What a perfect read A would return for this page, built from the generator's ground truth."""
+    words = _page_words(db, doc, page_no)
+    rows = []
+    truth_rows = [r for r in truth["rows"] if r["page_no"] == page_no]
+    for i, r in enumerate(truth_rows):
+        value = next(w for w in words if w.text == r["value_text"])
+        band = [w for w in words if abs((w.y0 + w.y1) / 2 - (value.y0 + value.y1) / 2) < 8]
+        label = [w for w in band if w.x1 < value.x0 - 20 and w.x0 < 700]
+        unit = [w for w in band if w.text == r["unit"] and w.x0 > value.x1]
+        value_ids = [value.word_id]
+        value_raw = r["value_text"]
+        if wrong_value_for == i:  # cite the next row's value instead
+            nxt = next(w for w in words if w.text == truth_rows[i + 1]["value_text"])
+            value_ids, value_raw = [nxt.word_id], nxt.text
+        rows.append({"label_raw": r["label"], "value_raw": value_raw, "unit_raw": r["unit"], "range_raw": r["range_text"],
+                     "flag_raw": r["flag"], "label_ids": [w.word_id for w in sorted(label, key=lambda w: w.x0)],
+                     "value_ids": value_ids, "unit_ids": [w.word_id for w in unit][:1], "range_ids": []})
+    return {"doc_type": "lab_report", "lab_name": truth["lab_name"], "collection_date": truth["collection_date"],
+            "report_date": truth["report_date"], "patient": {"name": ""}, "rows": rows}
+
+
+def _factory(sdk):
+    return lambda engine: GeminiClient(engine, model="fake", api_key="x", sdk_client=sdk)
+
+
+def _facts(db):
+    with db.connect() as c:
+        return c.execute(select(schema.facts).order_by(schema.facts.c.page_id, schema.facts.c.row_index)).all()
+
+
+def _q(db, sql):
+    with db.connect() as c:
+        return c.execute(text(sql)).all()
+
+
+def test_synthetic_report_becomes_facts_for_review(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
+    handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
+    facts = _facts(db)
+    assert len(facts) == 18 and {f.status for f in facts} == {"needs_review"}
+    assert all(f.gates["grounded"]["result"] == "pass" for f in facts), [f.gates for f in facts if f.gates["grounded"]["result"] != "pass"]
+    assert [f.label_text for f in facts] == [r["label"] for r in truth["rows"]]
+    assert [f.value_raw for f in facts] == [r["value_text"] for r in truth["rows"]]
+    assert sdk.calls == 2
+    kinds = _q(db, "SELECT kind, reason FROM review_items ORDER BY id")
+    assert [k for k, _ in kinds].count("patient") == 1 and [k for k, _ in kinds].count("fact") == 18
+    (report,) = _q(db, "SELECT lab_name, collection_date FROM reports")
+    assert report.lab_name == truth["lab_name"] and report.collection_date is not None
+    assert _q(db, f"SELECT status FROM documents WHERE id = '{doc}'")[0].status == "done"
+    assert verify_chain(db).ok
+    assert len(_q(db, "SELECT 1 FROM audit_events WHERE action = 'fact.extracted'")) == 18
+
+
+def test_ungrounded_first_answer_retried_once(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1, wrong_value_for=0)),
+                  response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
+    handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
+    first = _facts(db)[0]
+    assert first.gates["grounded"]["result"] == "pass" and first.read_a["attempt"] == 2 and sdk.calls == 3
+    assert "previous answer" in sdk.kwargs[1]["contents"][1] and "not_same_row" in sdk.kwargs[1]["contents"][1]
+
+
+def test_ungrounded_after_retry_goes_to_review_with_reasons(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    bad = answer_from_truth(db, doc, truth, 1, wrong_value_for=0)
+    sdk = FakeSdk(response(bad), response(bad), response(answer_from_truth(db, doc, truth, 2)))
+    handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
+    first = _facts(db)[0]
+    assert first.status == "needs_review" and first.gates["grounded"]["result"] == "fail"
+    assert "not_same_row" in first.gates["grounded"]["reasons"] and sdk.calls == 3
+    reasons = [r for _, r in _q(db, "SELECT kind, reason FROM review_items WHERE kind = 'fact' ORDER BY id")]
+    assert reasons[0] == "ungrounded" and set(reasons[1:]) == {"step2_review_all"}
+
+
+def test_quota_defers_without_spending_attempts(db, settings, report18):
+    pdf, truth = report18
+    _prepare(db, settings, pdf)
+    sdk = FakeSdk(quota_error(per_day=False, retry_delay="60s"))
+    handlers = {"extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=_factory(sdk))}
+    before = datetime.now(timezone.utc)
+    run_once(db, "w", handlers=handlers)
+    (row,) = _q(db, "SELECT status, attempts, deferrals, run_after FROM steps WHERE step = 'extract'")
+    assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1
+    assert before + timedelta(seconds=55) < row.run_after < before + timedelta(seconds=70)
+    assert _facts(db) == []
+
+
+def test_timeout_retries_through_runner(db, settings, report18):
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+    sdk = FakeSdk(httpx2.ReadTimeout("stuck"))
+    handlers = {"extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=_factory(sdk))}
+    run_once(db, "w", handlers=handlers)
+    (row,) = _q(db, "SELECT status, attempts, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "queued" and row.attempts == 1 and "TimedOut" in row.last_error
+    assert _facts(db) == []
+
+
+def test_rerun_after_crash_does_not_duplicate_facts(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    answers = [response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2))]
+    c = claim_step(db, "extract")
+    handle_extract(db, c, data_dir=settings.data_dir, client_factory=_factory(FakeSdk(*answers)))
+    handle_extract(db, c, data_dir=settings.data_dir, client_factory=_factory(FakeSdk()))
+    assert len(_facts(db)) == 18
+
+
+def test_unapproved_document_never_reaches_gemini(db, settings, report18):
+    pdf, _ = report18
+    doc = _prepare(db, settings, pdf)
+    with db.begin() as c:
+        c.execute(text("UPDATE documents SET source_ok = false WHERE id = :id"), {"id": doc})
+    sdk = FakeSdk()
+    handlers = {"extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=_factory(sdk))}
+    run_once(db, "w", handlers=handlers)
+    (row,) = _q(db, "SELECT status, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "dead" and "source_not_approved" in row.last_error and sdk.calls == 0
+
+
+def test_report_dates_parse_indian_formats():
+    from datetime import date
+
+    from careledger.pipeline.extract import parse_report_date
+
+    assert parse_report_date("15/02/2026") == date(2026, 2, 15)
+    assert parse_report_date(":21/Apr/2021 01:09PM") == date(2021, 4, 21)
+    assert parse_report_date("03 Nov 2020 12:34") == date(2020, 11, 3)
+    assert parse_report_date("22-12-2023") == date(2023, 12, 22)
+    assert parse_report_date("") is None and parse_report_date("soon") is None

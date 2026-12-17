@@ -35,4 +35,18 @@ def words(engine: Engine, claim: Claim) -> str | None:
     return handle_words(engine, claim, data_dir=_data_dir())
 
 
-HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages, "words": words}
+def _gemini_client(engine: Engine):
+    from careledger.llm.gemini import GeminiClient
+
+    _data_dir()  # loads .env
+    return GeminiClient(engine, model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
+                        api_key=os.environ["GEMINI_API_KEY"])
+
+
+def extract(engine: Engine, claim: Claim) -> str | None:
+    from careledger.pipeline.extract import handle_extract
+
+    return handle_extract(engine, claim, data_dir=_data_dir(), client_factory=_gemini_client)
+
+
+HANDLERS: dict[str, Handler] = {"noop": noop, "pages": pages, "words": words, "extract": extract}

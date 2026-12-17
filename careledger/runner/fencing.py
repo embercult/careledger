@@ -14,6 +14,11 @@ class LeaseLost(Exception):
     """This worker's lease on the step expired and another worker holds it; nothing was written."""
 
 
+class StepHandled(Exception):
+    """Raised by a handler that already rescheduled (defer) or dead-lettered its own step; the worker leaves
+    the step as the handler set it."""
+
+
 @contextmanager
 def fenced(engine: Engine, claim: Claim) -> Iterator[Connection]:
     """A transaction that first locks the step row and checks our lease token; commits on clean exit."""

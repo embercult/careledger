@@ -10,6 +10,7 @@ from datetime import datetime
 
 from sqlalchemy.engine import Engine
 
+from careledger.runner.fencing import LeaseLost, StepHandled
 from careledger.runner.handlers import HANDLERS, Handler
 from careledger.runner.queue import Claim, claim, complete, extend, fail
 
@@ -42,6 +43,12 @@ def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLER
     beat.start()
     try:
         output = handler(engine, c)
+    except (StepHandled, LeaseLost) as exc:
+        stop.set()
+        beat.join()
+        if isinstance(exc, LeaseLost):
+            log.warning("step %s attempt %s: lease lost mid-step; nothing written", c.step_id, c.attempt)
+        return True
     except Exception as exc:  # noqa: BLE001 - any handler failure is recorded and retried
         stop.set()
         beat.join()

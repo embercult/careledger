@@ -114,3 +114,20 @@ def test_run_forever_survives_a_transient_error(db, monkeypatch):
     monkeypatch.setattr(w, "run_once", flaky)
     w.run_forever(db, "w", poll_seconds=0.01, stop=stop)
     assert _step(db, sid).status == "done" and len(calls) >= 3
+
+
+def test_handler_that_rescheduled_its_own_step_is_left_alone(db):
+    """A handler that deferred (quota) or dead-lettered its step raises StepHandled; the worker must not
+    then complete or fail it."""
+    from careledger.runner.fencing import StepHandled
+    from careledger.runner.queue import defer
+
+    sid = _enqueue(db, "quota")
+
+    def h(engine, c):
+        defer(engine, c, datetime.now(timezone.utc) + timedelta(minutes=5), "rate limited")
+        raise StepHandled("deferred")
+
+    run_once(db, "w", handlers={"quota": h})
+    row = _step(db, sid)
+    assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1

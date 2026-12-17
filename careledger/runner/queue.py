@@ -148,3 +148,17 @@ def defer(engine: Engine, claim_: Claim, until: datetime, reason: str, *, now: d
             return False
         _close_attempt(c, claim_, "error", f"deferred: {reason}", now)
     return True
+
+
+def dead_letter(engine: Engine, claim_: Claim, error: str, *, now: datetime | None = None) -> bool:
+    """Give up on the step now, whatever attempts remain (for failures a retry cannot fix). Fenced."""
+    now = _now(now)
+    with engine.begin() as c:
+        row = c.execute(text("""
+            UPDATE steps SET status = 'dead', last_error = :error, lease_token = NULL, lease_until = NULL
+            WHERE id = :id AND lease_token = :token AND status = 'running'
+            RETURNING id"""), {"error": error, "id": claim_.step_id, "token": claim_.lease_token}).first()
+        if row is None:
+            return False
+        _close_attempt(c, claim_, "error", error, now)
+    return True

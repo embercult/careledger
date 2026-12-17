@@ -1,0 +1,179 @@
+"""`extract` step: read A per page → grounding → at most one retry with the reasons → facts for review.
+
+Step 2 routes every fact to review (read B, normalisation and auto-accept are step 3). Gemini's calls happen
+before the write transaction; all writes for the document happen in one lease-fenced transaction.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from sqlalchemy import insert, select, update
+from sqlalchemy.engine import Engine
+
+from careledger import schema
+from careledger.audit import append as audit, write_anchor
+from careledger.grounding import RowCheck, check_row, row_slopes
+from careledger.llm.gemini import (BadJson, Blocked, GeminiClient, RateLimited, SourceNotApproved, Truncated)
+from careledger.llm.read_a import READ_A_SCHEMA, build_prompt
+from careledger.pipeline.words import load_words
+from careledger.runner.fencing import StepHandled, fenced
+from careledger.runner.queue import Claim, dead_letter, defer
+from careledger.words import Word
+
+ClientFactory = Callable[[Engine], GeminiClient]
+UNREADABLE = (Blocked, Truncated, BadJson)
+
+
+_DATE = re.compile(r"(\d{1,2})[/\- ]([A-Za-z]{3}|\d{1,2})[/\- ](\d{4})")
+
+
+def parse_report_date(s: str | None) -> date | None:
+    """Indian lab dates are day-first: '15/02/2026', '21/Apr/2021 01:09PM', '03 Nov 2020', '22-12-2023'."""
+    m = _DATE.search(s or "")
+    if not m:
+        return None
+    day, month, year = m.groups()
+    fmt = "%d %b %Y" if month.isalpha() else "%d %m %Y"
+    try:
+        return datetime.strptime(f"{day} {month.title()} {year}", fmt).date()
+    except ValueError:
+        return None
+
+
+def _check(rows: list[dict], words: dict[str, Word], image_page: bool) -> list[RowCheck]:
+    slopes = row_slopes(rows, words) if image_page else [None] * len(rows)
+    return [check_row(r, words, image_page=image_page, slope=s) for r, s in zip(rows, slopes)]
+
+
+def _reasons(rows, checks, words) -> list[dict]:
+    out = []
+    for i, (r, c) in enumerate(zip(rows, checks)):
+        if c.grounded:
+            continue
+        cited = ", ".join(f"{wid} '{words[wid].text}'" for wid in r.get("value_ids") or [] if wid in words)
+        out.append({"row": i, "label": r.get("label_raw", ""), "reasons": c.reasons, "cited": cited})
+    return out
+
+
+def _bbox(row: dict, words: dict[str, Word]) -> list[float] | None:
+    ws = [words[i] for k in ("label_ids", "value_ids", "unit_ids") for i in row.get(k) or [] if i in words]
+    if not ws:
+        return None
+    return [min(w.x0 for w in ws), min(w.y0 for w in ws), max(w.x1 for w in ws), max(w.y1 for w in ws)]
+
+
+def _attempt_id(engine: Engine, claim: Claim) -> int | None:
+    with engine.connect() as c:
+        return c.execute(select(schema.step_attempts.c.id).where(schema.step_attempts.c.step_id == claim.step_id,
+                                                                 schema.step_attempts.c.attempt == claim.attempt)).scalar()
+
+
+def _read_page(client, claim, attempt_id, page, words: dict[str, Word], image_png: bytes) -> dict:
+    """Returns {"answer", "checks", "attempt", "error"} for one page; raises quota/transient errors."""
+    ordered = sorted(words.values(), key=lambda w: int(w.id[1:]) if w.id[1:].isdigit() else 0)
+    image_page = page.word_source == "ocr"
+    kw = dict(document_id=claim.document_id, page_no=page.page_no, image_png=image_png, schema=READ_A_SCHEMA,
+              step_attempt_id=attempt_id)
+    try:
+        first = client.generate_json(prompt=build_prompt(ordered, None), **kw)
+    except UNREADABLE as exc:
+        first, first_error = None, exc
+    else:
+        first_error = None
+    if first is not None:
+        rows = first.get("rows") or []
+        checks = _check(rows, words, image_page)
+        if all(c.grounded for c in checks):
+            return {"answer": first, "checks": checks, "attempt": 1, "error": None}
+        retry_prompt = build_prompt(ordered, _reasons(rows, checks, words))
+    else:
+        rows, checks, retry_prompt = [], [], build_prompt(ordered, None)
+    try:  # the one bounded retry (decision 030)
+        second = client.generate_json(prompt=retry_prompt, **kw)
+    except UNREADABLE as exc:
+        if first is not None:
+            return {"answer": first, "checks": checks, "attempt": 1, "error": None}
+        return {"answer": None, "checks": [], "attempt": 2, "error": f"{type(exc).__name__}: {exc}; first: {first_error}"}
+    rows2 = second.get("rows") or []
+    checks2 = _check(rows2, words, image_page)
+    if first is None or sum(c.grounded for c in checks2) >= sum(c.grounded for c in checks):
+        return {"answer": second, "checks": checks2, "attempt": 2, "error": None}
+    return {"answer": first, "checks": checks, "attempt": 1, "error": None}
+
+
+def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_factory: ClientFactory) -> str | None:
+    data_dir = Path(data_dir)
+    with engine.connect() as c:
+        pages = c.execute(select(schema.pages).where(schema.pages.c.document_id == claim.document_id)
+                          .order_by(schema.pages.c.page_no)).all()
+        report_id = c.execute(select(schema.reports.c.id).where(schema.reports.c.document_id == claim.document_id)).scalar()
+        done_pages = set()
+        if report_id is not None:
+            done_pages = {r[0] for r in c.execute(select(schema.facts.c.page_id).where(schema.facts.c.report_id == report_id))}
+        words_by_page = {p.id: load_words(c, p.id) for p in pages}
+    todo = [p for p in pages if p.id not in done_pages]
+    client = client_factory(engine) if todo else None
+    attempt_id = _attempt_id(engine, claim)
+    results = {}
+    try:
+        for p in todo:
+            results[p.id] = _read_page(client, claim, attempt_id, p, words_by_page[p.id],
+                                       (data_dir / p.image_ref).read_bytes())
+    except RateLimited as exc:
+        defer(engine, claim, datetime.now(timezone.utc) + exc.retry_after, str(exc))
+        raise StepHandled("deferred for quota") from exc
+    except SourceNotApproved as exc:
+        dead_letter(engine, claim, f"source_not_approved: {exc}")
+        raise StepHandled("source not approved") from exc
+
+    n_facts = n_grounded = 0
+    with fenced(engine, claim) as c:
+        if report_id is None:
+            header = next((r["answer"] for r in results.values() if r["answer"]), {}) or {}
+            report_id = uuid.uuid4()
+            c.execute(insert(schema.reports).values(
+                id=report_id, document_id=claim.document_id, lab_name=(header.get("lab_name") or None),
+                collection_date=parse_report_date(header.get("collection_date")), report_date=parse_report_date(header.get("report_date"))))
+            for p in pages:
+                c.execute(insert(schema.report_pages).values(report_id=report_id, page_id=p.id, ord=p.page_no))
+            c.execute(insert(schema.review_items).values(kind="patient", report_id=report_id, reason="choose_patient"))
+            audit(c, actor="worker:extract", action="report.created", entity_ref=f"report:{report_id}",
+                  document_id=claim.document_id)
+        for p in todo:
+            res, words = results[p.id], words_by_page[p.id]
+            if res["answer"] is None:
+                c.execute(insert(schema.review_items).values(kind="fact", report_id=report_id,
+                                                             reason="page_unreadable_by_model"))
+                audit(c, actor="worker:extract", action="page.unreadable", entity_ref=f"page:{p.id}",
+                      document_id=claim.document_id, reason=res["error"])
+                continue
+            for i, (row, chk) in enumerate(zip(res["answer"].get("rows") or [], res["checks"])):
+                fact_id = uuid.uuid4()
+                gates = {"approved_source": {"result": "pass"},
+                         "grounded": {"result": "pass" if chk.grounded else "fail", "reasons": chk.reasons},
+                         "unit_matches_evidence": {"result": "pass" if chk.unit_ok else "fail"},
+                         "image_page": p.word_source == "ocr"}
+                c.execute(insert(schema.facts).values(
+                    id=fact_id, report_id=report_id, page_id=p.id, row_index=i, label_raw=row.get("label_raw") or "",
+                    value_raw=row.get("value_raw") or "", unit_raw=row.get("unit_raw"), range_raw=row.get("range_raw"),
+                    flag_raw=row.get("flag_raw"), label_text=chk.label_text, unit_text=chk.unit_text,
+                    provenance={"page_no": p.page_no, "bbox": _bbox(row, words),
+                                "word_ids": {k: row.get(f"{k}_ids") or [] for k in ("label", "value", "unit", "range")}},
+                    read_a={**row, "attempt": res["attempt"]}, gates=gates, status="needs_review"))
+                c.execute(insert(schema.review_items).values(
+                    kind="fact", fact_id=fact_id, report_id=report_id,
+                    reason="step2_review_all" if chk.grounded else "ungrounded"))
+                audit(c, actor="worker:extract", action="fact.extracted", entity_ref=f"fact:{fact_id}",
+                      document_id=claim.document_id, after={"value": row.get("value_raw"), "unit": row.get("unit_raw")},
+                      reason=None if chk.grounded else "ungrounded: " + ",".join(chk.reasons))
+                n_facts += 1
+                n_grounded += chk.grounded
+        c.execute(update(schema.documents).where(schema.documents.c.id == claim.document_id).values(status="done"))
+        audit(c, actor="worker:extract", action="pipeline.extract", entity_ref=f"document:{claim.document_id}",
+              document_id=claim.document_id, reason=f"{n_facts} facts, {n_grounded} grounded")
+    write_anchor(engine, data_dir / "audit_anchor")
+    return f"{n_facts} facts, {n_grounded} grounded"
