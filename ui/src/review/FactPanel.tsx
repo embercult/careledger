@@ -14,7 +14,7 @@ interface Props {
   onSkip: () => void;
 }
 
-type Gate = { result?: string; reasons?: string[] };
+type Gate = { result?: string; reasons?: string[]; page_text?: string };
 const ESC = ["Escape"];
 const SETTLE_MS = 300;  // ignore Enter just after a new value appears, so it is seen before it is accepted
 
@@ -82,7 +82,9 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
       )}
       {unitGate.result === "fail" && (
         <div className="badge note">
-          The model read the unit as “{fact.unit_raw}”; the page text says “{fact.unit_text}”.
+          {unitGate.page_text
+            ? <>The model read the unit as “{fact.unit_raw}”; the page text (OCR) reads “{unitGate.page_text}”.</>
+            : <>The model read the unit as “{fact.unit_raw}”; the page text says “{fact.unit_text}”.</>}
         </div>
       )}
 

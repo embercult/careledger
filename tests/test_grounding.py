@@ -186,3 +186,12 @@ def test_generic_label_word_does_not_ground():
     w = {"l": Word("l", "Count", 200, 500, 300, 540), "v": Word("v", "4.50", 900, 500, 960, 540)}
     c = check_row(_row("WBC Count", "4.50", lid=("l",), vid=("v",)), w, image_page=False)
     assert not c.grounded and "label_mismatch" in c.reasons
+
+
+@pytest.mark.parametrize("cited, claimed", [("11.3*", "11.3*"), ("POSITIVE", "POSITIVE"), ("90*", "90*")])
+def test_flag_or_word_value_is_not_read_as_a_unit(cited, claimed):
+    # Real lab images: '11.3*' and 'POSITIVE' were shown with the unit '*' / 'POSITIVE'.
+    words = {"w1": Word("w1", "Haemoglobin", 0, 100, 90, 110), "w2": Word("w2", cited, 120, 100, 170, 110)}
+    r = check_row({"label_raw": "Haemoglobin", "value_raw": claimed, "unit_raw": "", "label_ids": ["w1"],
+                   "value_ids": ["w2"], "unit_ids": []}, words, image_page=False)
+    assert r.unit_text is None and r.unit_ok

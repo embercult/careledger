@@ -169,10 +169,16 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                          "grounded": {"result": "pass" if chk.grounded else "fail", "reasons": chk.reasons},
                          "unit_matches_evidence": {"result": "pass" if chk.unit_ok else "fail"},
                          "image_page": p.word_source == "ocr"}
+                unit_text = chk.unit_text
+                if p.word_source == "ocr" and not chk.unit_ok and chk.unit_text:
+                    # OCR of a unit is the weaker read on images (e.g. 'g/dL' -> '7p/6'): keep it as evidence for
+                    # the reviewer, and show the model's unit, which the reviewer confirms against the crop.
+                    gates["unit_matches_evidence"]["page_text"] = chk.unit_text
+                    unit_text = None
                 c.execute(insert(schema.facts).values(
                     id=fact_id, report_id=report_id, page_id=p.id, row_index=i, label_raw=row.get("label_raw") or "",
                     value_raw=row.get("value_raw") or "", unit_raw=row.get("unit_raw"), range_raw=row.get("range_raw"),
-                    flag_raw=row.get("flag_raw"), label_text=chk.label_text, unit_text=chk.unit_text,
+                    flag_raw=row.get("flag_raw"), label_text=chk.label_text, unit_text=unit_text,
                     provenance={"page_no": p.page_no, "bbox": _bbox(row, words),
                                 "word_ids": {k: row.get(f"{k}_ids") or [] for k in ("label", "value", "unit", "range")}},
                     read_a={**row, "attempt": res["attempt"], "first_rows": res.get("first_rows"),

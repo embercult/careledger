@@ -84,6 +84,13 @@ test("ungrounded badge explains the reason", async () => {
   expect(screen.getByText(/model read the unit as “gm\/dl”; the page text says “gm\/md”/i)).toBeInTheDocument();
 });
 
+test("on a photo, a garbled OCR unit is evidence and the model's unit is shown", async () => {
+  setup(factItem({ gates: { grounded: { result: "pass" }, image_page: true,
+                            unit_matches_evidence: { result: "fail", page_text: "7p/6" } }, unit_raw: "g/dL", unit_text: null }));
+  renderApp("/review");
+  expect(await screen.findByText(/model read the unit as “g\/dL”; the page text \(OCR\) reads “7p\/6”/i)).toBeInTheDocument();
+});
+
 test("patient item assigns with key 1", async () => {
   const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null, page: null });
   server.on("POST /api/reports/r1/patient", () => {

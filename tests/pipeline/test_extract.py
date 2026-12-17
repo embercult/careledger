@@ -256,3 +256,29 @@ def test_ocr_pages_use_photo_rules(db, settings, report18, monkeypatch):
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
     _extract_with(db, settings, sdk)
     assert seen[0] is True and seen[-1] is False
+
+
+def test_ocr_unit_that_disagrees_with_the_model_is_evidence_not_the_shown_unit(db, settings, report18, monkeypatch):
+    # Real lab images: OCR read 'g/dL' as '7p/6' while the model read it right; the app showed '7p/6'.
+    import dataclasses
+
+    import careledger.pipeline.extract as ex
+
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    with db.begin() as c:
+        c.execute(text("UPDATE pages SET word_source = 'ocr' WHERE document_id = :d AND page_no = 1"), {"d": doc})
+    real = ex._check
+
+    def garbled(rows, words, image_page):
+        checks = real(rows, words, image_page)
+        if image_page:
+            checks[0] = dataclasses.replace(checks[0], unit_ok=False, unit_text="7p/6")
+        return checks
+
+    monkeypatch.setattr(ex, "_check", garbled)
+    sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
+    _extract_with(db, settings, sdk)
+    first = _facts(db)[0]
+    assert first.unit_text is None and first.unit_raw
+    assert first.gates["unit_matches_evidence"] == {"result": "fail", "page_text": "7p/6"}

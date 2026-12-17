@@ -214,7 +214,9 @@ def check_row(row: dict, words: dict[str, Word], *, image_page: bool, slope: flo
         unit_text = _text(unit)
         unit_ok = unit_text.casefold() == unit_raw.casefold()
     else:
-        unit_text = split_value(_text(value))[1] or None  # glued into the value, e.g. 13.5g/dL
+        # Glued into the value, e.g. 13.5g/dL. Only when the model also read a unit: otherwise what follows the
+        # number is a flag ('11.3*') or the value itself ('POSITIVE'), not a unit.
+        unit_text = (split_value(_text(value))[1] or None) if unit_raw else None
         unit_ok = not unit_raw or (unit_text or "").casefold() == unit_raw.casefold()
 
     anchor = label[0]
