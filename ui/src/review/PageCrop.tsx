@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Schemas } from "../api/client";
 
 interface Props {
@@ -18,19 +18,22 @@ export function PageCrop({ imageUrl, pageWidth, pageHeight, bbox, words, citedId
   const [whole, setWhole] = useState(false);
   const cited = new Set(citedIds);
 
-  useEffect(() => {
+  // Centre the outlined row in the frame. The page box has the page's shape before the image loads
+  // (aspect-ratio), and this runs again on load, so the row is in view even on a first, uncached page.
+  const centre = useCallback(() => {
     const f = frame.current, p = page.current;
     if (!f || !p || !bbox || whole || p.clientWidth === 0) return;
     const scale = p.clientWidth / pageWidth;
-    const centre = ((bbox[1]! + bbox[3]!) / 2) * scale;
-    f.scrollTop = Math.max(0, centre - f.clientHeight / 2);
-  }, [bbox, pageWidth, whole, imageUrl]);
+    f.scrollTop = Math.max(0, ((bbox[1]! + bbox[3]!) / 2) * scale - f.clientHeight / 2);
+  }, [bbox, pageWidth, whole]);
+  useEffect(centre, [centre, imageUrl]);
 
   return (
     <figure className="crop">
       <div ref={frame} className={whole ? "crop-frame whole" : "crop-frame"}>
-        <div ref={page} className="crop-page">
-          <img src={imageUrl} alt="Original report page" draggable={false} />
+        <div ref={page} className="crop-page" style={{ aspectRatio: `${pageWidth} / ${pageHeight}` }}>
+          <img src={imageUrl} alt="Original report page" draggable={false} width={pageWidth} height={pageHeight}
+               onLoad={centre} />
           <svg viewBox={`0 0 ${pageWidth} ${pageHeight}`} preserveAspectRatio="none" aria-hidden="true">
             {words.filter((w) => !cited.has(w.id)).map((w) => (
               <rect key={w.id} className="word" x={w.box[0]} y={w.box[1]} width={w.box[2]! - w.box[0]!}

@@ -12,7 +12,8 @@ from sqlalchemy import text
 
 pytestmark = [pytest.mark.e2e, pytest.mark.slow]
 ROOT = Path(__file__).resolve().parents[2]
-SHOTS = ROOT / "docs" / "img"
+# Screenshots go to docs/img only when asked (they carry dates and timestamps, so they change every run).
+UPDATE_SHOTS = __import__("os").environ.get("CARELEDGER_UPDATE_SCREENSHOTS") == "1"
 
 
 @pytest.fixture(scope="module")
@@ -46,14 +47,25 @@ def server(db, db_url, tmp_path, built_ui):
     srv = uvicorn.Server(uvicorn.Config(create_app(settings, manifest={}), host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=srv.run, daemon=True)
     thread.start()
+    deadline = time.time() + 30
     while not srv.started:
+        assert time.time() < deadline, "API server did not start"
         time.sleep(0.05)
     yield f"http://127.0.0.1:{port}", settings
     srv.should_exit = True
     thread.join(10)
 
 
-def test_review_flow(server, db):
+def _cited_word_visible(page) -> bool:
+    """Is a highlighted (cited) word inside the visible part of the crop frame?"""
+    return page.evaluate("""() => {
+        const frame = document.querySelector('.crop-frame').getBoundingClientRect();
+        const word = document.querySelector('rect.cited').getBoundingClientRect();
+        return word.height > 0 && word.top >= frame.top && word.bottom <= frame.bottom;
+    }""")
+
+
+def test_review_flow(server, db, tmp_path):
     from playwright.sync_api import expect, sync_playwright
 
     from careledger.audit import verify_chain
@@ -63,7 +75,8 @@ def test_review_flow(server, db):
     seeded = seed(db, settings, n=1, seed=5)
     n_facts = seeded[0]["facts"]
     assert n_facts >= 6
-    SHOTS.mkdir(parents=True, exist_ok=True)
+    shots = ROOT / "docs" / "img" if UPDATE_SHOTS else tmp_path
+    shots.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -74,12 +87,19 @@ def test_review_flow(server, db):
         page.get_by_role("button", name="Log in").click()
         expect(page.get_by_role("region", name="Extracted value")).to_be_visible()
         page.wait_for_function("document.querySelector('.crop-page img')?.complete")
-        page.screenshot(path=str(SHOTS / "review.png"))
+        assert _cited_word_visible(page), "the highlighted row is not in view"
+        page.screenshot(path=str(shots / "review.png"))
+        panel = page.get_by_role("region", name="Extracted value")
         for i in range(n_facts):
-            expect(page.get_by_role("region", name="Extracted value")).to_be_visible()
+            before = panel.locator("h2").inner_text() + panel.locator(".value").inner_text()
+            assert _cited_word_visible(page), f"value {i}: the highlighted row is not in view"
+            page.wait_for_timeout(350)  # Enter is ignored for 300 ms after a value appears
             page.keyboard.press("Enter")
-            expect(page.get_by_role("status")).to_contain_text("Verified")
-            page.wait_for_timeout(150)
+            if i < n_facts - 1:
+                page.wait_for_function(
+                    "b => { const p = document.querySelector('[aria-label=\\'Extracted value\\']');"
+                    " return p && (p.querySelector('h2').innerText + p.querySelector('.value').innerText) !== b; }",
+                    arg=before)
         expect(page.get_by_text("Whose report is this?")).to_be_visible()
         page.keyboard.press("1")
         expect(page.get_by_text("Nothing to review")).to_be_visible()
@@ -92,16 +112,16 @@ def test_review_flow(server, db):
         page.get_by_label("Choose a report").set_input_files(
             files=[{"name": "photo.png", "mimeType": "image/png", "buffer": _blank_png()}])
         expect(page.get_by_role("alert")).to_contain_text("no readable CareLedger test code")
-        page.screenshot(path=str(SHOTS / "inbox.png"), full_page=True)
+        page.screenshot(path=str(shots / "inbox.png"), full_page=True)
 
         page.get_by_role("link", name="Sushila Devi").first.click()
         expect(page.get_by_role("heading", name="Sushila Devi — timeline")).to_be_visible()
-        page.screenshot(path=str(SHOTS / "timeline.png"), full_page=True)
+        page.screenshot(path=str(shots / "timeline.png"), full_page=True)
         page.get_by_role("link", name="Doctor brief →").click()
         expect(page.get_by_text("Only values checked by a family member")).to_be_visible()
         rows = page.locator(".brief tbody tr")
         expect(rows).to_have_count(n_facts)
-        page.screenshot(path=str(SHOTS / "brief.png"), full_page=True)
+        page.screenshot(path=str(shots / "brief.png"), full_page=True)
         browser.close()
 
     with db.connect() as c:

@@ -23,7 +23,7 @@ function setup() {
   server.on("GET /api/patients/1/brief", BRIEF);
 }
 
-test("brief lists only verified values", async () => {
+test("brief shows exactly the server's verified list and says so", async () => {
   setup();
   renderApp("/patients/1/brief");
   expect(await screen.findByRole("heading", { name: /Sushila Devi/ })).toBeInTheDocument();

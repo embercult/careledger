@@ -51,3 +51,19 @@ def test_spa_fallback_serves_index(settings, tmp_path, monkeypatch):
         assert c.get("/review").text == "<html>spa</html>"
         assert c.get("/assets/app.js").text == "console.log(1)"
         assert c.get("/api/nope").status_code == 404
+
+
+def test_generated_typescript_matches_schema(tmp_path):
+    """schema.d.ts must be regenerated whenever openapi.json changes (npm run gen:api)."""
+    import shutil
+    import subprocess
+
+    if shutil.which("npx") is None or not Path("ui/node_modules").exists():
+        import pytest
+
+        pytest.skip("Node dependencies not installed")
+    out = tmp_path / "schema.d.ts"
+    subprocess.run(f'npx openapi-typescript src/api/openapi.json -o "{out}"', cwd="ui", shell=True, check=True,
+                   capture_output=True)
+    assert out.read_text(encoding="utf-8") == Path("ui/src/api/schema.d.ts").read_text(encoding="utf-8"), \
+        "run `npm run gen:api` in ui/"

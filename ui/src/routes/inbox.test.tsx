@@ -41,9 +41,9 @@ test("rejected upload shows the reason", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(/has not been checked for personal details/i);
 });
 
-test("too large is refused", async () => {
+test.each([400, 413])("too large is refused (%i)", async (status) => {
   const server = setup();
-  server.on("POST /api/documents", { reason: "too_large" }, 413);
+  server.on("POST /api/documents", { reason: "too_large" }, status);
   renderApp("/");
   await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("big.pdf", "application/pdf"));
   expect(await screen.findByRole("alert")).toHaveTextContent(/larger than 20 MB/i);

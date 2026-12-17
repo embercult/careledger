@@ -15,6 +15,9 @@ function setup(first: unknown) {
   return server;
 }
 
+/** Enter is ignored for 300 ms after a value appears, so a reviewer sees it before accepting it. */
+const settle = () => new Promise((r) => setTimeout(r, 350));
+
 const posted = (server: ReturnType<typeof setup>, suffix: string) =>
   server.calls.filter((c) => c.method === "POST" && c.path.endsWith(suffix));
 
@@ -26,6 +29,7 @@ test("enter verifies and loads the next item", async () => {
   });
   renderApp("/review");
   expect(await screen.findByText("12.4")).toBeInTheDocument();
+  await settle();
   await userEvent.keyboard("{Enter}");
   expect(await screen.findByText("Urea")).toBeInTheDocument();
   expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1 });
@@ -41,7 +45,7 @@ test("edit then enter saves a correction", async () => {
   const input = await screen.findByLabelText("Value");
   await userEvent.clear(input);
   await userEvent.type(input, "12.9{Enter}");
-  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, value: "12.9", unit: "g/dL" }));
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, value: "12.9" }));  // unit unchanged: not sent
 });
 
 test("reject requires a reason", async () => {
@@ -65,6 +69,7 @@ test("review shows conflict and reloads", async () => {
   });
   renderApp("/review");
   await screen.findByText("12.4");
+  await settle();
   await userEvent.keyboard("{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent(/someone else changed this value/i);
   expect(await screen.findByText("Creatinine")).toBeInTheDocument();
@@ -101,4 +106,119 @@ test("page item can be dismissed", async () => {
   await userEvent.click(screen.getByLabelText("Not a page of test results"));
   await userEvent.click(screen.getByRole("button", { name: "Close this item" }));
   await waitFor(() => expect(posted(server, "/dismiss")[0]!.body).toEqual({ reason: "page_not_a_lab_table" }));
+});
+
+test("enter on a focused button does not verify", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/verify", { fact_id: "f1", status: "verified", corrected: false });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await settle();
+  screen.getByRole("button", { name: /^reject/i }).focus();
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByRole("button", { name: "Reject" })).toBeInTheDocument();  // the reject dialog opened
+  expect(posted(server, "/verify")).toHaveLength(0);
+  screen.getByRole("link", { name: "Inbox" }).focus();
+  await userEvent.keyboard("{Escape}");
+  expect(posted(server, "/verify")).toHaveLength(0);
+});
+
+test("enter right after a value appears is ignored", async () => {
+  const server = setup(factItem());
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("{Enter}");
+  expect(posted(server, "/verify")).toHaveLength(0);
+});
+
+test("a held-down Enter verifies one value, not a run of them", async () => {
+  const server = setup(factItem());
+  let n = 0;
+  server.on("POST /api/facts/f1/verify", () => {
+    n += 1;
+    server.on("GET /api/review/next", factItem({ id: `f${n + 1}`, label_text: `Test${n}` }));
+    return json({ fact_id: "f1", status: "verified", corrected: false });
+  });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await settle();
+  await userEvent.keyboard("{Enter>5}");  // keydown x5 with repeat, then keyup
+  await screen.findByText("Test1");
+  await new Promise((r) => setTimeout(r, 400));
+  expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+});
+
+test("a failed queue load is an error, not an all-clear", async () => {
+  setup({ detail: "boom" });
+  const server = mockServer();
+  server.on("GET /api/me", ME);
+  server.on("GET /api/patients", PATIENTS);
+  server.on("GET /api/review/next", { detail: "boom" }, 500);
+  renderApp("/review");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not load the review queue/i);
+  expect(screen.queryByText(/nothing to review/i)).not.toBeInTheDocument();
+});
+
+test("saving an unchanged edit is a plain verify", async () => {
+  const server = setup(factItem({ unit_raw: null, unit_text: null }));
+  server.on("POST /api/facts/f1/verify", { fact_id: "f1", status: "verified", corrected: false });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  await userEvent.type(await screen.findByLabelText("Value"), "{Enter}");
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1 }));
+});
+
+test("only the changed field is sent as a correction", async () => {
+  const server = setup(factItem());
+  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  const unit = await screen.findByLabelText("Unit");
+  await userEvent.clear(unit);
+  await userEvent.type(unit, "gm/dL{Enter}");
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, unit: "gm/dL" }));
+});
+
+test("an empty value cannot be saved", async () => {
+  const server = setup(factItem());
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  const input = await screen.findByLabelText("Value");
+  await userEvent.clear(input);
+  await userEvent.type(input, "   {Enter}");
+  expect(await screen.findByText(/enter the value as printed/i)).toBeInTheDocument();
+  expect(posted(server, "/verify")).toHaveLength(0);
+});
+
+test("escape leaves edit mode from inside the field", async () => {
+  setup(factItem());
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  await screen.findByLabelText("Value");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByLabelText("Value")).not.toBeInTheDocument());
+});
+
+test("reject focuses the reasons and forgets a cancelled choice", async () => {
+  setup(factItem());
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("r");
+  await waitFor(() => expect(screen.getByLabelText("Not a test result")).toHaveFocus());
+  await userEvent.click(screen.getByLabelText("Duplicate row"));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("r");
+  expect(await screen.findByRole("button", { name: "Reject" })).toBeDisabled();
+});
+
+test("the patient question shows the report's first page", async () => {
+  setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null,
+          page: { page_id: 7, page_image_url: "/api/pages/7/image", page_width_px: 2000, page_height_px: 2828 } });
+  renderApp("/review");
+  expect(await screen.findByText(/whose report is this/i)).toBeInTheDocument();
+  expect(screen.getByAltText("Original report page")).toHaveAttribute("src", "/api/pages/7/image");
 });

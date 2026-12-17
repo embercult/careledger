@@ -185,3 +185,23 @@ def test_http_concurrent_verify_one_409(settings, db):
     for c in clients:
         c.__exit__(None, None, None)
     assert sorted(codes) == [200, 409]
+
+
+def test_empty_correction_is_refused(logged_in, db, settings):
+    _, _, _, facts = seed_report(db, settings, n=1)
+    r = logged_in.post(f"/api/facts/{facts[0]}/verify", json={"version": 1, "value": "   "})
+    assert r.status_code == 422 and _fact(db, facts[0]).status == "needs_review"
+
+
+def test_empty_unit_on_a_unitless_fact_is_not_a_correction(logged_in, db, settings):
+    _, _, _, facts = seed_report(db, settings, n=1)
+    with db.begin() as c:
+        c.execute(text("UPDATE facts SET unit_raw = NULL, unit_text = NULL WHERE id = :id"), {"id": facts[0]})
+    r = logged_in.post(f"/api/facts/{facts[0]}/verify", json={"version": 1, "unit": ""})
+    assert r.status_code == 200 and r.json()["corrected"] is False and _fact(db, facts[0]).status == "verified"
+
+
+def test_patient_item_carries_the_first_page(logged_in, db, settings):
+    _, report, page, _ = seed_report(db, settings, n=0)
+    item = logged_in.get("/api/review/next").json()
+    assert item["kind"] == "patient" and item["page"]["page_id"] == page and item["page"]["page_width_px"] == 1654

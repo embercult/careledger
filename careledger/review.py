@@ -81,6 +81,18 @@ def next_item(engine: Engine) -> dict | None:
             return None
         out = {"item_id": item.id, "kind": item.kind, "reason": item.reason,
                "report_id": str(item.report_id) if item.report_id else None}
+        if item.kind == "patient" and item.report_id is not None:
+            first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
+                              .select_from(schema.report_pages.join(p, schema.report_pages.c.page_id == p.c.id))
+                              .where(schema.report_pages.c.report_id == item.report_id)
+                              .order_by(schema.report_pages.c.ord).limit(1)).first()
+            if first is None:  # reports created before report_pages existed for them: fall back to the document
+                first = c.execute(select(p.c.id, p.c.width_px, p.c.height_px)
+                                  .select_from(p.join(r, r.c.document_id == p.c.document_id))
+                                  .where(r.c.id == item.report_id).order_by(p.c.page_no).limit(1)).first()
+            if first is not None:
+                out["page"] = {"page_id": first.id, "page_image_url": f"/api/pages/{first.id}/image",
+                               "page_width_px": first.width_px, "page_height_px": first.height_px}
         if item.kind == "page" and item.page_id is not None:
             size = c.execute(select(p.c.width_px, p.c.height_px).where(p.c.id == item.page_id)).one()
             out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image",
@@ -98,11 +110,20 @@ def _resolve_items(c: Connection, user_id: int, *, fact_id=None, report_id=None,
 
 def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
            anchor: Path | None = None) -> dict:
+    if value is not None:
+        value = value.strip()
+        if not value:
+            raise ValueError("a corrected value cannot be empty")
+    if unit is not None:
+        unit = unit.strip()
     with engine.begin() as c:
         current = c.execute(select(f).where(f.c.id == fact_id)).first()
         if current is None:
             raise NotFound(str(fact_id))
-        corrected = (value is not None and value != current.value_raw) or (unit is not None and unit != current.unit_raw)
+        # A human correction is a real change of what the page says; '' and NULL units are the same "no unit".
+        shown_unit = current.unit_text if current.unit_text is not None else current.unit_raw
+        corrected = (value is not None and value != current.value_raw) or \
+            (unit is not None and unit != (shown_unit or ""))
         new_status = "superseded" if corrected else "verified"
         won = c.execute(update(f).where(f.c.id == fact_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status=new_status, version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())

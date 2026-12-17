@@ -18,3 +18,14 @@ test("overlay scales boxes to the displayed image", () => {
   const img = container.querySelector("img")!;
   expect(img.getAttribute("src")).toBe("/p.png");
 });
+
+test("the page box has the page's shape before the image loads, and re-centres on load", () => {
+  const { container } = render(
+    <PageCrop imageUrl="/p.png" pageWidth={2000} pageHeight={2828} bbox={[500, 2400, 1500, 2460]} words={[]} citedIds={[]} />,
+  );
+  const page = container.querySelector(".crop-page") as HTMLElement;
+  expect(page.style.aspectRatio).toBe("2000 / 2828");
+  const img = container.querySelector("img")!;
+  expect(img.getAttribute("width")).toBe("2000");
+  expect(img.getAttribute("height")).toBe("2828");
+});

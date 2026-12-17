@@ -1,13 +1,21 @@
 import { useEffect } from "react";
 
-/** Single-key shortcuts on the window, ignored while typing in a field. */
-export function useShortcuts(keys: Record<string, () => void>, enabled = true): void {
+const FIELD = "input, textarea, select, [contenteditable='true']";
+const CONTROL = "button, a, [role='button'], [role='link'], summary";
+
+/** Single-key shortcuts on the window.
+ *  - Never while typing in a field, except keys listed in `fieldKeys` (e.g. Escape to leave a form).
+ *  - Never when a button or link has focus: Enter/Space there must activate that control, not the shortcut
+ *    (otherwise Enter on "Reject" would record a verification).
+ *  - Never on key repeat: holding Enter must not approve value after value unseen. */
+export function useShortcuts(keys: Record<string, () => void>, enabled = true, fieldKeys: string[] = []): void {
   useEffect(() => {
     if (!enabled) return;
     function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest(FIELD) && !fieldKeys.includes(e.key)) return;
+      if (t?.closest(CONTROL) && (e.key === "Enter" || e.key === " ")) return;
       const handler = keys[e.key] ?? keys[e.key.toLowerCase()];
       if (handler) {
         e.preventDefault();
@@ -16,5 +24,5 @@ export function useShortcuts(keys: Record<string, () => void>, enabled = true): 
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [keys, enabled]);
+  }, [keys, enabled, fieldKeys]);
 }

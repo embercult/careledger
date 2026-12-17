@@ -1,41 +1,62 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { FactView } from "../api/client";
 import { GROUNDING_REASONS } from "../copy";
 import { useShortcuts } from "./useShortcuts";
 
 export const REJECT_REASONS = ["Not a test result", "Duplicate row", "Unreadable", "Other"];
+export type Change = { value?: string; unit?: string };
 
 interface Props {
   fact: FactView;
   busy: boolean;
-  onVerify: (change?: { value: string; unit: string }) => void;
+  onVerify: (change?: Change) => void;
   onReject: (reason: string) => void;
   onSkip: () => void;
 }
 
 type Gate = { result?: string; reasons?: string[] };
+const ESC = ["Escape"];
+const SETTLE_MS = 300;  // ignore Enter just after a new value appears, so it is seen before it is accepted
 
 export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const shownAt = useRef(Date.now());
+  const firstReason = useRef<HTMLInputElement>(null);
   const grounded = (fact.gates["grounded"] ?? {}) as Gate;
   const unitGate = (fact.gates["unit_matches_evidence"] ?? {}) as Gate;
   const label = fact.label_text || fact.label_raw;
   const unit = fact.unit_text ?? fact.unit_raw ?? "";
 
+  useEffect(() => {
+    if (mode === "reject") firstReason.current?.focus();
+    if (mode !== "reject") setReason(null);
+    if (mode !== "edit") setEditError(null);
+  }, [mode]);
+
   const keys = useMemo(() => ({
-    Enter: () => onVerify(),
+    Enter: () => { if (Date.now() - shownAt.current >= SETTLE_MS) onVerify(); },
     e: () => setMode("edit"),
     r: () => setMode("reject"),
     s: () => onSkip(),
   }), [onVerify, onSkip]);
   useShortcuts(keys, mode === "view" && !busy);
-  useShortcuts(useMemo(() => ({ Escape: () => setMode("view") }), []), mode !== "view");
+  useShortcuts(useMemo(() => ({ Escape: () => setMode("view") }), []), mode !== "view", ESC);
 
   function saveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    onVerify({ value: String(form.get("value") ?? "").trim(), unit: String(form.get("unit") ?? "").trim() });
+    const value = String(form.get("value") ?? "").trim();
+    const newUnit = String(form.get("unit") ?? "").trim();
+    if (!value) {
+      setEditError("Enter the value as printed on the page.");
+      return;
+    }
+    const change: Change = {};
+    if (value !== fact.value_raw) change.value = value;
+    if (newUnit !== unit) change.unit = newUnit;
+    onVerify(Object.keys(change).length ? change : undefined);
   }
 
   return (
@@ -61,16 +82,17 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
 
       {mode === "view" && (
         <div className="actions">
-          <button className="primary" disabled={busy} onClick={() => onVerify()}>Correct <kbd>Enter</kbd></button>
+          <button className="primary" disabled={busy} onClick={() => onVerify()}>Matches the page <kbd>Enter</kbd></button>
           <button disabled={busy} onClick={() => setMode("edit")}>Edit <kbd>E</kbd></button>
           <button disabled={busy} onClick={() => setMode("reject")}>Reject <kbd>R</kbd></button>
           <button disabled={busy} onClick={onSkip}>Skip <kbd>S</kbd></button>
         </div>
       )}
       {mode === "edit" && (
-        <form className="edit" onSubmit={saveEdit}>
-          <label>Value<input name="value" defaultValue={fact.value_raw} autoFocus required /></label>
+        <form className="edit" onSubmit={saveEdit} noValidate>
+          <label>Value<input name="value" defaultValue={fact.value_raw} autoFocus /></label>
           <label>Unit<input name="unit" defaultValue={unit} /></label>
+          {editError && <p className="error" role="alert">{editError}</p>}
           <button className="primary" type="submit" disabled={busy}>Save correction <kbd>Enter</kbd></button>
           <button type="button" onClick={() => setMode("view")}>Cancel <kbd>Esc</kbd></button>
         </form>
@@ -78,8 +100,11 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
       {mode === "reject" && (
         <fieldset className="reject">
           <legend>Why reject this value?</legend>
-          {REJECT_REASONS.map((r) => (
-            <label key={r}><input type="radio" name="reason" value={r} onChange={() => setReason(r)} /> {r}</label>
+          {REJECT_REASONS.map((r, i) => (
+            <label key={r}>
+              <input ref={i === 0 ? firstReason : undefined} type="radio" name="reason" value={r}
+                     checked={reason === r} onChange={() => setReason(r)} /> {r}
+            </label>
           ))}
           <button className="primary" disabled={!reason || busy} onClick={() => reason && onReject(reason)}>Reject</button>
           <button type="button" onClick={() => setMode("view")}>Cancel <kbd>Esc</kbd></button>
