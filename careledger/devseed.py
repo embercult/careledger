@@ -97,14 +97,48 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--trusted-demo", action="store_true",
+                    help="verify 3 reports so their layout is trusted, then add a 4th with auto-checked values")
     args = ap.parse_args(argv)
     settings = load_settings()
     migrate(settings.database_url)
     engine = make_engine(settings.database_url)
     seed_users(engine, settings.seed_password)
+    if args.trusted_demo:
+        print(seed_trusted_demo(engine, settings))
+        return
     for r in seed(engine, settings, n=args.n, seed=args.seed):
         print(r)
 
 
 if __name__ == "__main__":
     main()
+
+
+def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "Viplav") -> dict:
+    """Seed 3 reports and verify every value as `user_name` (the layout becomes trusted), then seed a 4th and
+    assign its parent: its normal values are auto-checked, its abnormal ones wait for review."""
+    from careledger import review
+
+    with engine.connect() as c:
+        user_id = c.execute(select(schema.users.c.id).where(schema.users.c.name == user_name)).scalar_one()
+    first = seed(engine, settings, n=3, seed=11)
+    for d in first:
+        with engine.connect() as c:
+            facts = c.execute(select(schema.facts.c.id, schema.facts.c.version)
+                              .join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
+                              .where(schema.reports.c.document_id == uuid.UUID(d["document_id"]),
+                                     schema.facts.c.status.in_(("needs_review", "auto_accepted")))).all()
+            report_id = c.execute(select(schema.reports.c.id).where(
+                schema.reports.c.document_id == uuid.UUID(d["document_id"]))).scalar_one()
+        review.assign_patient(engine, report_id, 1, user_id)
+        for fid, version in facts:
+            review.verify(engine, fid, user_id, version=version)
+    (fourth,) = seed(engine, settings, n=1, seed=12)
+    with engine.connect() as c:
+        report_id = c.execute(select(schema.reports.c.id).where(
+            schema.reports.c.document_id == uuid.UUID(fourth["document_id"]))).scalar_one()
+    review.assign_patient(engine, report_id, 1, user_id)
+    with engine.connect() as c:
+        trusted = bool(c.execute(select(schema.layouts.c.trusted)).scalar())
+    return {"trusted": trusted, "document_id": fourth["document_id"]}

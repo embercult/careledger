@@ -59,6 +59,10 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [051](#051-audit-log-append-only-by-trigger) | Audit log append-only by trigger | Accepted | 2026-12-17 |
 | [052](#052-ui-tests-component-tests-plus-one-browser-run) | UI tests: component tests plus one browser run | Accepted | 2026-12-17 |
 | [053](#053-fastapi-serves-the-built-ui-types-pinned-to-the-api) | FastAPI serves the built UI; types pinned to the API | Accepted | 2026-12-17 |
+| [054](#054-layout-trust-pulled-into-step-3) | Layout trust pulled into step 3 | Accepted | 2026-12-17 |
+| [055](#055-read-b-header-driven-and-independent) | Read B: header-driven and independent of read A | Accepted | 2026-12-17 |
+| [056](#056-loinc-verified-via-nlm-units-by-hand-written-table) | LOINC verified via NLM; units by a hand-written table | Accepted | 2026-12-17 |
+| [057](#057-routing-re-runs-and-a-rejection-revokes-trust) | Routing re-runs; a rejection revokes trust | Accepted | 2026-12-17 |
 
 ---
 
@@ -388,3 +392,23 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Decision.** In the demo and in end-to-end tests FastAPI serves `ui/dist` with an SPA fallback (same origin, so the session cookie needs no CORS). The UI's TypeScript types are generated from the committed `openapi.json`, and a pytest fails when that file drifts from the app.
 **Why.** One server to run for the demo; a backend change that breaks the UI fails the build instead of the screen. TypeScript is pinned to 5.x because the type generator needs its compiler API.
 **Known limit until step 3.** The timeline and brief group values by the test name as printed, so the same analyte printed under two names appears twice; step 3's normalisation (LOINC) merges them.
+
+## 054 Layout trust pulled into step 3
+**Context.** Auto-accept needs every gate, including "layout trusted", but the build order put layout trust in step 5, so step 3's routing could never accept anything.
+**Decision.** Build revocable layout trust (k = 3, decision 031) in step 3. A layout fingerprint is the lab name, the table header words and the column bands (2 % of page width), from read B's header detection.
+**Why.** The demo's "a text-PDF value auto-accepted with every gate shown" needs it, and it is small.
+**Finding.** The generator's HTML table sized its columns to content, so every report of one template had a different fingerprint; real lab templates have fixed columns, and the generator now does too.
+
+## 055 Read B: header-driven and independent of read A
+**Decision.** Read B clusters text-layer words into lines itself, takes column bands from the table header, and never imports grounding, read A or the LLM client (checked by an AST test). Without a header it returns no rows, so the gate fails and the value goes to review.
+**Why.** Two reads that share code can share a bug; agreement only counts if they are independent (decision 030). On generated reports of both layouts it reproduces every row exactly.
+**What would change my mind.** Real text-layer lab PDFs without a header row — then an x-gap column finder.
+
+## 056 LOINC verified via NLM; units by a hand-written table
+**Decision.** The 18 LOINC codes were checked against the LOINC table published by the US National Library of Medicine (Clinical Tables API); loinc.org refuses automated fetches. All names match; the API gives no status, so "active" is unconfirmed (recorded). Units convert only through `data/units.csv`; an unknown unit fails the gate rather than being guessed. Labels map by exact alias only; fuzzy matches are suggestions.
+**What would change my mind.** A code found deprecated in the LOINC release — replace it before step 4's eval.
+
+## 057 Routing re-runs; a rejection revokes trust
+**Decision.** Routing runs after extract and again when a patient is chosen or a layout becomes trusted; it never touches verified, rejected or superseded facts and is idempotent. Any correction *or rejection* on a layout revokes its trust and sends every value it auto-accepted back to review. A `dates_valid` gate joins the design's list (validators include dates).
+**Why.** Trust must be lost as easily as it is earned; a rejected row is an extraction error on that layout too.
+**Trade-off accepted.** Trust is lost more often (the safe direction).

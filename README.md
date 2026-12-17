@@ -3,7 +3,7 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
-**Status:** steps 0, 1 and 2a are built: upload → pages → words (text layer or OCR) → Gemini read A → grounding
+**Status:** steps 0–3 are built (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
 (one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
 Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
 printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
@@ -45,6 +45,7 @@ uv run python -m careledger.data.ekacare mark eka_007.png "what you checked"
 ```powershell
 cd ui; npm install; npm run build; cd ..       # FastAPI then serves ui/dist at http://127.0.0.1:8000
 uv run python -m careledger.devseed --n 3      # demo data through the real pipeline (no Gemini calls)
+uv run python -m careledger.devseed --trusted-demo   # 3 verified reports (layout trusted) + a 4th with auto-checked values
 ```
 
 For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API on :8000). After changing the API:

@@ -59,6 +59,10 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 ### Captured in step 2b
 - [x] Screenshots from the end-to-end browser run (synthetic data): [review](img/review.png) (cited words highlighted on the original page), [timeline](img/timeline.png), [brief](img/brief.png), [inbox](img/inbox.png) (plain-language rejection).
 - [x] **Video beat:** press Enter through a report's values while the crop follows each row, pick the parent with "1", print the brief — every value says which page it came from and who checked it.
+### Captured in step 3
+- [x] **The governance demo, end to end in a browser:** three clean reports earn the layout's trust; a fourth report's normal values are auto-checked (hollow, labelled, never in the brief), its abnormal value waits with "outside the printed range"; one correction revokes trust and every auto-checked value returns to review (`devseed --trusted-demo`, e2e `test_auto_accept_flow`).
+- [x] **Trace screen:** every step attempt, every Gemini call, and a value × gate table — "why was this auto-accepted?" answered on one page.
+- [x] **Found by building it:** the generator's auto-sized table columns gave every report a different layout fingerprint; LOINC codes verified via NLM after loinc.org blocked fetches.
 - [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 

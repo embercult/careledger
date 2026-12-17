@@ -137,3 +137,52 @@ def _blank_png() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (400, 400), "white").save(buf, format="PNG")
     return buf.getvalue()
+
+
+def test_auto_accept_flow(server, db, tmp_path):
+    """3 clean reports make the layout trusted; a 4th report's normal values are auto-checked (hollow, labelled,
+    never in the brief), its abnormal ones wait for review; one correction revokes trust and sends them back."""
+    from playwright.sync_api import expect, sync_playwright
+
+    from careledger.audit import verify_chain
+    from careledger.devseed import seed_trusted_demo
+
+    base, settings = server
+    demo = seed_trusted_demo(db, settings, user_name="Viplav")
+    with db.connect() as c:
+        auto = c.execute(text("SELECT label_text, value_raw FROM facts WHERE status = 'auto_accepted'")).all()
+        flagged = c.execute(text("SELECT count(*) FROM facts WHERE status = 'needs_review' AND flag_raw <> ''")).scalar()
+    assert auto and flagged and demo["trusted"]
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.goto(base + "/patients/1/timeline")
+        page.get_by_label("Name").fill("Viplav")
+        page.get_by_label("Password").fill("pw-e2e")
+        page.get_by_role("button", name="Log in").click()
+        expect(page.get_by_text("auto-checked, not yet reviewed").first).to_be_visible()
+        unreviewed_rows = page.locator("tr.unreviewed")
+        expect(unreviewed_rows).to_have_count(len(auto))
+        page.get_by_role("link", name="Doctor brief →").click()
+        expect(page.get_by_text("Only values checked by a family member")).to_be_visible()
+        brief_text = page.locator(".brief tbody").inner_text()
+        page.goto(base + "/review")
+        why = page.get_by_role("list", name="Why this needs your review")
+        expect(why).to_contain_text("outside the printed range")
+        page.screenshot(path=str(tmp_path / "abnormal.png"))
+        # correct the abnormal value: trust is revoked and the auto-checked values return to review
+        page.wait_for_timeout(350)
+        page.keyboard.press("e")
+        value = page.get_by_role("textbox", name="Value")
+        value.fill(value.input_value() + "0")
+        value.press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Corrected")
+        browser.close()
+
+    for label, value in auto:  # auto-checked values were never in the brief
+        assert f"{value} " not in brief_text or label not in brief_text
+    with db.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'auto_accepted'")).scalar() == 0
+        assert c.execute(text("SELECT trusted FROM layouts")).scalar() is False
+    assert verify_chain(db, settings.data_dir / "audit_anchor").ok
