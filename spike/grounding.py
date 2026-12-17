@@ -8,12 +8,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from statistics import median
 
 from spike.words import Word
 
 _NUMBER = re.compile(r"^([<>]=?)?\s*(-?\d[\d,]*(?:\.\d+)?)")
 LABEL_SIMILARITY = 0.8
 ROW_OVERLAP = 0.5
+MAX_SKEW = 0.035  # ~2 degrees; a one-row-off citation needs a far steeper slope (~150 px over ~2500 px)
 
 
 def normalise_token(s: str) -> str:
@@ -47,13 +49,38 @@ def _text(words: list[Word]) -> str:
     return " ".join(w.text for w in words)
 
 
-def _vertical_overlap(a: Word, b: Word) -> float:
-    overlap = min(a.y1, b.y1) - max(a.y0, b.y0)
+def _vertical_overlap(a: Word, b: Word, skew: float = 0.0) -> float:
+    """Overlap of b with a, after moving b back onto a's row along the page tilt (dy = skew * dx)."""
+    shift = skew * (b.x0 - a.x0)
+    overlap = min(a.y1, b.y1 - shift) - max(a.y0, b.y0 - shift)
     smaller = min(a.y1 - a.y0, b.y1 - b.y0)
     return max(0.0, overlap) / smaller if smaller > 0 else 0.0
 
 
-def check_row(row: dict, words_by_id: dict[str, Word]) -> RowResult:
+def estimate_skew(rows: list[dict], words_by_id: dict[str, Word]) -> float:
+    """Page tilt as the median label-to-furthest-cited-word slope over all rows, clamped to +-MAX_SKEW.
+
+    The median tolerates a minority of wrong citations; the clamp stops a wrong majority from bending
+    rows far enough to make a next-row citation look aligned. A production pipeline should deskew from
+    the OCR line angles instead (no dependence on the model's citations).
+    """
+    slopes = []
+    for row in rows:
+        label = _cited(row.get("label_ids") or [], words_by_id)
+        others = [w for k in ("value_ids", "unit_ids", "range_ids")
+                  for w in (_cited(row.get(k) or [], words_by_id) or [])]
+        if not label or not others:
+            continue
+        far = max(others, key=lambda w: w.x0)
+        dx = far.x0 - label[0].x0
+        if dx > 0:
+            slopes.append(((far.y0 + far.y1) - (label[0].y0 + label[0].y1)) / 2 / dx)
+    if not slopes:
+        return 0.0
+    return max(-MAX_SKEW, min(MAX_SKEW, median(slopes)))
+
+
+def check_row(row: dict, words_by_id: dict[str, Word], skew: float = 0.0) -> RowResult:
     label = _cited(row.get("label_ids") or [], words_by_id)
     value = _cited(row.get("value_ids") or [], words_by_id)
     unit_ids = row.get("unit_ids") or []
@@ -72,7 +99,7 @@ def check_row(row: dict, words_by_id: dict[str, Word]) -> RowResult:
 
     anchors = [ws[0] for ws in (label, value, unit) if ws]
     same_row = (label is not None and value is not None
-                and all(_vertical_overlap(anchors[0], w) >= ROW_OVERLAP for w in anchors[1:]))
+                and all(_vertical_overlap(anchors[0], w, skew) >= ROW_OVERLAP for w in anchors[1:]))
     return RowResult(label_ok, value_ok, unit_ok, same_row)
 
 

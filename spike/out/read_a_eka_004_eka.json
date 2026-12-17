@@ -1,0 +1,53 @@
+{
+ "doc_type": "lab_report",
+ "patient": {
+  "name": ""
+ },
+ "lab_name": "",
+ "collection_date": "03 Nov 2020 12:34",
+ "report_date": "02 Nov 2020",
+ "rows": [
+  {
+   "label_raw": "Glycocylated Hemoglobin, %",
+   "value_raw": "5.0",
+   "unit_raw": "",
+   "range_raw": "<5.7 Normal 5.7-6.4 PREDIABETES >6.4 DIABETES In a person with diabetes, HbA1c value is as advised by your Doctor Method Used: lon Exchange HPLC.",
+   "flag_raw": "",
+   "label_ids": [
+    "w24",
+    "w25",
+    "w26"
+   ],
+   "value_ids": [
+    "w27"
+   ],
+   "unit_ids": [],
+   "range_ids": [
+    "w18",
+    "w19",
+    "w20",
+    "w21",
+    "w22",
+    "w23",
+    "w28",
+    "w29",
+    "w30",
+    "w31",
+    "w32",
+    "w33",
+    "w34",
+    "w35",
+    "w36",
+    "w37",
+    "w38",
+    "w39",
+    "w40",
+    "w41",
+    "w42",
+    "w43",
+    "w44",
+    "w45"
+   ]
+  }
+ ]
+}

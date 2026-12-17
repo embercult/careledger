@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 from google.genai import errors
 
-from spike.grounding import check_row, normalise_token, summarise
+from spike.grounding import check_row, estimate_skew, normalise_token, summarise
 from spike.read_a import read_page
 from spike.words import Word, load_pages
 
@@ -108,7 +108,8 @@ def main() -> None:
             continue
         rows = (r.data or {}).get("rows", [])
         words_by_id = {w.id: w for w in item["words"]}
-        s = summarise([check_row(row, words_by_id) for row in rows])
+        skew = estimate_skew(rows, words_by_id)
+        s = summarise([check_row(row, words_by_id, skew=skew) for row in rows])
         truth = truths.get(item["image"])
         lines.append(
             f"| {Path(item['image']).name} | {r.ok} | {r.finish_reason} | {len(rows)} | "

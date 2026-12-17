@@ -2,3 +2,9 @@
 {"image": "spike\\out\\pages\\synth_dense_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 61.45, "input_tokens": 5051, "output_tokens": 4137, "error": null, "rows": 45}
 {"image": "spike\\out\\pages\\synth_basic_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 127.11, "input_tokens": 2306, "output_tokens": 1083, "error": null, "rows": 12}
 {"image": "spike\\out\\pages\\synth_dense_p1.png", "ok": true, "finish_reason": "STOP", "latency_s": 122.1, "input_tokens": 5051, "output_tokens": 4137, "error": null, "rows": 45}
+{"image": "data\\raw\\eka\\eka_002.png", "ok": true, "finish_reason": "STOP", "latency_s": 77.11, "input_tokens": 2419, "output_tokens": 1076, "error": null, "rows": 14}
+{"image": "data\\raw\\eka\\eka_004.png", "ok": true, "finish_reason": "STOP", "latency_s": 73.61, "input_tokens": 2155, "output_tokens": 264, "error": null, "rows": 1}
+{"image": "data\\raw\\eka\\eka_005.png", "attempt": 1, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
+{"image": "data\\raw\\eka\\eka_005.png", "attempt": 2, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
+{"image": "data\\raw\\eka\\eka_005.png", "attempt": 3, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}
+{"image": "data\\raw\\eka\\eka_005.png", "attempt": 4, "error": "503: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}

@@ -1,0 +1,277 @@
+{
+ "doc_type": "lab_report",
+ "patient": {
+  "name": ""
+ },
+ "collection_date": ":21/Apr/2021 01:09PM",
+ "rows": [
+  {
+   "label_raw": "Haemoglobin",
+   "value_raw": "12.4",
+   "unit_raw": "gm/md",
+   "range_raw": "12.5-16.0",
+   "label_ids": [
+    "w20"
+   ],
+   "value_ids": [
+    "w17"
+   ],
+   "unit_ids": [
+    "w19"
+   ],
+   "range_ids": [
+    "w18"
+   ]
+  },
+  {
+   "label_raw": "Total Leucocyte Count",
+   "value_raw": "3,700",
+   "unit_raw": "/cumm",
+   "range_raw": "4000-11000",
+   "label_ids": [
+    "w27",
+    "w28",
+    "w29"
+   ],
+   "value_ids": [
+    "w24"
+   ],
+   "unit_ids": [
+    "w26"
+   ],
+   "range_ids": [
+    "w25"
+   ]
+  },
+  {
+   "label_raw": "Neutrophil",
+   "value_raw": "78",
+   "unit_raw": "%",
+   "range_raw": "40-75",
+   "label_ids": [
+    "w36"
+   ],
+   "value_ids": [
+    "w37"
+   ],
+   "unit_ids": [
+    "w39"
+   ],
+   "range_ids": [
+    "w38"
+   ]
+  },
+  {
+   "label_raw": "Lymphocytes",
+   "value_raw": "19",
+   "unit_raw": "%",
+   "range_raw": "20-40",
+   "label_ids": [
+    "w44"
+   ],
+   "value_ids": [
+    "w41"
+   ],
+   "unit_ids": [
+    "w43"
+   ],
+   "range_ids": [
+    "w42"
+   ]
+  },
+  {
+   "label_raw": "Eosinophils",
+   "value_raw": "0",
+   "unit_raw": "%",
+   "range_raw": "1-6",
+   "label_ids": [
+    "w45"
+   ],
+   "value_ids": [
+    "w47"
+   ],
+   "unit_ids": [
+    "w49"
+   ],
+   "range_ids": [
+    "w48"
+   ]
+  },
+  {
+   "label_raw": "Monocytes",
+   "value_raw": "3",
+   "unit_raw": "%",
+   "range_raw": "2-10",
+   "label_ids": [
+    "w54"
+   ],
+   "value_ids": [
+    "w51"
+   ],
+   "unit_ids": [
+    "w53"
+   ],
+   "range_ids": [
+    "w52"
+   ]
+  },
+  {
+   "label_raw": "PCV/HCT",
+   "value_raw": "37.3",
+   "unit_raw": "%",
+   "range_raw": "35-50",
+   "label_ids": [
+    "w59"
+   ],
+   "value_ids": [
+    "w56"
+   ],
+   "unit_ids": [
+    "w58"
+   ],
+   "range_ids": [
+    "w57"
+   ]
+  },
+  {
+   "label_raw": "RBC Count",
+   "value_raw": "4.50",
+   "unit_raw": "Million/cmm.",
+   "range_raw": "3.50 -5.50",
+   "label_ids": [
+    "w68",
+    "w69"
+   ],
+   "value_ids": [
+    "w64"
+   ],
+   "unit_ids": [
+    "w67"
+   ],
+   "range_ids": [
+    "w65",
+    "w66"
+   ]
+  },
+  {
+   "label_raw": "Platelet Count",
+   "value_raw": "1.26",
+   "unit_raw": "Lakhs/cmm.",
+   "range_raw": "1.5-4.5",
+   "label_ids": [
+    "w74",
+    "w75"
+   ],
+   "value_ids": [
+    "w71"
+   ],
+   "unit_ids": [
+    "w73"
+   ],
+   "range_ids": [
+    "w72"
+   ]
+  },
+  {
+   "label_raw": "MCV( Mean Corpuscular Volume)",
+   "value_raw": "83.6",
+   "unit_raw": "ff",
+   "range_raw": "80-99",
+   "label_ids": [
+    "w78",
+    "w79",
+    "w80",
+    "w81"
+   ],
+   "value_ids": [
+    "w82"
+   ],
+   "unit_ids": [
+    "w84"
+   ],
+   "range_ids": [
+    "w83"
+   ]
+  },
+  {
+   "label_raw": "MCH (Mean Corpuscular Hb )",
+   "value_raw": "27.8",
+   "unit_raw": "Picogram",
+   "range_raw": "27.0-31.0",
+   "label_ids": [
+    "w86",
+    "w87",
+    "w88",
+    "w89",
+    "w90"
+   ],
+   "value_ids": [
+    "w91"
+   ],
+   "unit_ids": [
+    "w93"
+   ],
+   "range_ids": [
+    "w92"
+   ]
+  },
+  {
+   "label_raw": "MCHC( Mean Corpuscular Hb Concentration)",
+   "value_raw": "33.2",
+   "unit_raw": "gm/md",
+   "range_raw": "33.0-37.0",
+   "label_ids": [
+    "w95",
+    "w96",
+    "w97",
+    "w98",
+    "w102"
+   ],
+   "value_ids": [
+    "w99"
+   ],
+   "unit_ids": [
+    "w101"
+   ],
+   "range_ids": [
+    "w100"
+   ]
+  },
+  {
+   "label_raw": "RDW-cV",
+   "value_raw": "15.1",
+   "unit_raw": "%",
+   "range_raw": "11.5-14.5",
+   "label_ids": [
+    "w104"
+   ],
+   "value_ids": [
+    "w105"
+   ],
+   "unit_ids": [
+    "w107"
+   ],
+   "range_ids": [
+    "w106"
+   ]
+  },
+  {
+   "label_raw": "RDW-sd",
+   "value_raw": "45.5",
+   "unit_raw": "f",
+   "range_raw": "37.0-46.0",
+   "label_ids": [
+    "w109"
+   ],
+   "value_ids": [
+    "w110"
+   ],
+   "unit_ids": [
+    "w112"
+   ],
+   "range_ids": [
+    "w111"
+   ]
+  }
+ ]
+}
