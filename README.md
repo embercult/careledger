@@ -5,7 +5,8 @@ Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/
 
 **Status:** steps 0, 1 and 2a are built: upload → pages → words (text layer or OCR) → Gemini read A → grounding
 (one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
-The web UI is step 2b. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
+Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
+printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
 
 ## Dev setup (Windows)
 
@@ -39,10 +40,25 @@ uv run python -m careledger.data.ekacare fetch --limit 20       # images into gi
 uv run python -m careledger.data.ekacare mark eka_007.png "what you checked"
 ```
 
+## Web UI
+
+```powershell
+cd ui; npm install; npm run build; cd ..       # FastAPI then serves ui/dist at http://127.0.0.1:8000
+uv run python -m careledger.devseed --n 3      # demo data through the real pipeline (no Gemini calls)
+```
+
+For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API on :8000). After changing the API:
+`uv run python -m careledger.api.openapi_export` then `npm run gen:api` (a test fails if you forget).
+
+| Review | Doctor brief |
+|---|---|
+| ![Review screen](docs/img/review.png) | ![Doctor brief](docs/img/brief.png) |
+
 ## Tests
 
 ```powershell
-uv run pytest -q
+uv run pytest -q                  # add -m "not slow" to skip real OCR and the browser test
+cd ui; npm test; npm run typecheck
 ```
 
 Tests start their own embedded Postgres under `%USERPROFILE%\.careledger-pgtest` (first run takes ~30 s).

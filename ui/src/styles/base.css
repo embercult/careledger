@@ -29,3 +29,4 @@ kbd { font-family: ui-monospace, monospace; font-size: 0.8em; border: 1px solid 
   border-bottom: 1px solid #f1dfb9; }
 .content { padding: 1.2rem; max-width: 80rem; margin: 0 auto; }
 @media print { .topbar, .banner, .no-print { display: none !important; } body { background: #fff; } }
+button.primary kbd { background: transparent; color: inherit; border-color: rgba(255, 255, 255, 0.6); }

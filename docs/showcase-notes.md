@@ -56,6 +56,9 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **Real end to end:** 2 synthetic reports and a real Indian lab photo → 36 facts, all grounded, synthetic ones 22/22 exact against ground truth, 3 Gemini calls, 48 s.
 - [x] **"The plan was wrong, the data said so":** the planned OCR-line-angle rule grounded 11/14 on the real photo because OCR boxes report 0° for 1° tilts; the neighbour-slope rule gets 14/14 and still rejects every next-row and previous-row citation (decision 048).
 - [x] **Governed review:** verify / correct (supersedes, provenance kept) / reject with reason; a second click on stale data gets 409; the brief holds only human-verified values with the reviewer's name; the audit chain verifies.
+### Captured in step 2b
+- [x] Screenshots from the end-to-end browser run (synthetic data): [review](img/review.png) (cited words highlighted on the original page), [timeline](img/timeline.png), [brief](img/brief.png), [inbox](img/inbox.png) (plain-language rejection).
+- [x] **Video beat:** press Enter through a report's values while the crop follows each row, pick the parent with "1", print the brief — every value says which page it came from and who checked it.
 - [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 

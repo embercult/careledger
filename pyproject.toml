@@ -38,7 +38,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-markers = ["slow: runs real OCR (10-30 s each); deselect with -m 'not slow'"]
+markers = ["slow: runs real OCR or a browser; deselect with -m 'not slow'", "e2e: end-to-end browser test (needs Node and Playwright Chromium)"]
 testpaths = ["tests"]
 pythonpath = ["."]
 

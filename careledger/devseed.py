@@ -1,0 +1,108 @@
+"""Fill a local database with synthetic reports ready to review, through the real pipeline (pages, words,
+extract) but with Gemini replaced by an answer built from each report's ground truth: no network, no quota.
+
+    python -m careledger.devseed --n 3
+
+For demos and end-to-end tests only. Refuses any database that is not local.
+"""
+from __future__ import annotations
+
+import argparse
+import random
+import uuid
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.engine import Engine, make_url
+
+from careledger import schema
+from careledger.data import load_analytes
+from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
+from careledger.intake import ingest
+from careledger.pipeline.extract import handle_extract
+from careledger.pipeline.pages import handle_pages
+from careledger.pipeline.words import handle_words
+from careledger.runner.worker import run_once
+from careledger.settings import Settings
+from careledger.sources.guard import SourceGuard
+
+
+class GroundTruthClient:
+    """Answers read A from the generator's ground truth, citing the page's real word ids."""
+
+    def __init__(self, engine: Engine, truths: dict[uuid.UUID, dict]):
+        self.engine, self.truths = engine, truths
+
+    def generate_json(self, *, document_id, page_no, image_png, prompt, schema, step_attempt_id):  # noqa: ARG002
+        truth = self.truths[document_id]
+        with self.engine.connect() as c:
+            page_id = c.execute(select(schema_pages.c.id).where(schema_pages.c.document_id == document_id,
+                                                                schema_pages.c.page_no == page_no)).scalar_one()
+            words = c.execute(select(schema_words).where(schema_words.c.page_id == page_id)).all()
+        rows = []
+        for r in (r for r in truth["rows"] if r["page_no"] == page_no):
+            value = next(w for w in words if w.text == r["value_text"])
+            band = [w for w in words if abs((w.y0 + w.y1) / 2 - (value.y0 + value.y1) / 2) < 8]
+            label = sorted((w for w in band if w.x1 < value.x0 - 20 and w.x0 < 700), key=lambda w: w.x0)
+            unit = [w for w in band if w.text == r["unit"] and w.x0 > value.x1][:1]
+            rows.append({"label_raw": r["label"], "value_raw": r["value_text"], "unit_raw": r["unit"],
+                         "range_raw": r["range_text"], "flag_raw": r["flag"], "label_ids": [w.word_id for w in label],
+                         "value_ids": [value.word_id], "unit_ids": [w.word_id for w in unit], "range_ids": []})
+        return {"doc_type": "lab_report", "lab_name": truth["lab_name"], "collection_date": truth["collection_date"],
+                "report_date": truth["report_date"], "patient": {"name": ""}, "rows": rows}
+
+
+schema_pages, schema_words = schema.pages, schema.words
+
+
+def _local(url: str) -> bool:
+    return make_url(url).host in ("127.0.0.1", "localhost", "::1")
+
+
+def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1) -> list[dict]:
+    if not _local(settings.database_url):
+        raise SystemExit("devseed only runs against a local database")
+    rng, analytes = random.Random(seed), load_analytes()
+    guard = SourceGuard(settings.qr_secret, {})
+    truths: dict[uuid.UUID, dict] = {}
+    out_dir = Path(settings.data_dir) / "seed"
+    for i in range(n):
+        spec = make_report(rng, analytes, "basic", PATIENTS[i % 2], n_rows=rng.randint(6, 12))
+        pdf = render_pdf(spec, out_dir / f"{spec.report_id}.pdf", settings.qr_secret).read_bytes()
+        result = ingest(engine, settings, guard, data=pdf, filename=f"{spec.report_id}.pdf", mime="application/pdf",
+                        channel="upload", channel_message_id=None, sender="devseed", user_id=None)
+        truths[result.document_id] = ground_truth(spec)
+    client = GroundTruthClient(engine, truths)
+    handlers = {
+        "pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
+        "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
+        "extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=lambda _e: client),
+    }
+    while run_once(engine, "devseed", handlers=handlers):
+        pass
+    with engine.connect() as c:
+        return [{"document_id": str(d), "report_id": t["report_id"],
+                 "facts": c.execute(select(schema.facts.c.id).join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
+                                    .where(schema.reports.c.document_id == d)).all().__len__()}
+                for d, t in truths.items()]
+
+
+def main(argv: list[str] | None = None) -> None:
+    from careledger.db import make_engine, migrate
+    from careledger.settings import load_settings
+    from careledger.users import seed_users
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=3)
+    ap.add_argument("--seed", type=int, default=1)
+    args = ap.parse_args(argv)
+    settings = load_settings()
+    migrate(settings.database_url)
+    engine = make_engine(settings.database_url)
+    seed_users(engine, settings.seed_password)
+    for r in seed(engine, settings, n=args.n, seed=args.seed):
+        print(r)
+
+
+if __name__ == "__main__":
+    main()

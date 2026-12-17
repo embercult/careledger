@@ -57,6 +57,8 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [049](#049-every-fact-goes-to-review-in-step-2) | Every fact goes to review in step 2 | Accepted | 2026-12-17 |
 | [050](#050-quota-waits-are-deferrals-not-attempts) | Quota waits are deferrals, not attempts | Accepted | 2026-12-17 |
 | [051](#051-audit-log-append-only-by-trigger) | Audit log append-only by trigger | Accepted | 2026-12-17 |
+| [052](#052-ui-tests-component-tests-plus-one-browser-run) | UI tests: component tests plus one browser run | Accepted | 2026-12-17 |
+| [053](#053-fastapi-serves-the-built-ui-types-pinned-to-the-api) | FastAPI serves the built UI; types pinned to the API | Accepted | 2026-12-17 |
 
 ---
 
@@ -376,3 +378,13 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Decision.** `audit_events` refuses UPDATE, DELETE and TRUNCATE by trigger, plus the hash chain and an anchor file written after each commit. A separate database role without those privileges is described, not built.
 **Why.** One app role on a local database: the trigger stops accidents and app bugs; the chain and anchor make anything else (a superuser) detectable. Tamper-evident, not tamper-proof (design §7).
 **What would change my mind.** A hosted deployment: then a restricted app role and an off-machine anchor.
+
+## 052 UI tests: component tests plus one browser run
+**Decision.** Each screen is tested with Vitest + Testing Library against a small fetch mock (24 tests: keyboard actions, 409 handling, labels for unreviewed values, plain-language rejections). One end-to-end test drives a real browser (Playwright) through the built UI, the real API, database and pipeline (Gemini replaced by a ground-truth stand-in): upload, review every value, choose the parent, timeline, brief, audit chain.
+**Why.** Component tests are fast and pin behaviour; the single browser run proves the pieces fit (it caught nothing new, and it exercises the multipart upload and SVG overlay the mocks cannot).
+**Trade-off accepted.** Visual layout is checked by screenshots, not assertions.
+
+## 053 FastAPI serves the built UI; types pinned to the API
+**Decision.** In the demo and in end-to-end tests FastAPI serves `ui/dist` with an SPA fallback (same origin, so the session cookie needs no CORS). The UI's TypeScript types are generated from the committed `openapi.json`, and a pytest fails when that file drifts from the app.
+**Why.** One server to run for the demo; a backend change that breaks the UI fails the build instead of the screen. TypeScript is pinned to 5.x because the type generator needs its compiler API.
+**Known limit until step 3.** The timeline and brief group values by the test name as printed, so the same analyte printed under two names appears twice; step 3's normalisation (LOINC) merges them.
