@@ -1,0 +1,70 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { json, mockServer } from "../test/server";
+import { ME, renderApp } from "../test/render";
+import { inboxConfig } from "./inbox";
+
+const doc = (over: Record<string, unknown> = {}) => ({
+  id: "d1", status: "done", source: "synthetic", reject_reason: null, duplicate_of: null,
+  received_at: "2026-12-17T10:00:00+00:00", uploaded_by: "Viplav", ...over,
+});
+
+function setup(documents: unknown[] = []) {
+  const server = mockServer();
+  server.on("GET /api/me", ME);
+  server.on("GET /api/patients", []);
+  server.on("GET /api/documents", documents);
+  return server;
+}
+
+const file = (name: string, type: string) => new File(["%PDF-1.7 test"], name, { type });
+
+test("uploads and lists the document", async () => {
+  const server = setup();
+  server.on("POST /api/documents", () => {
+    server.on("GET /api/documents", [doc({ status: "received" })]);
+    return json({ document_id: "d1", status: "received", duplicate_of: null, reason: null }, 201);
+  });
+  renderApp("/");
+  await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("r.pdf", "application/pdf"));
+  expect(await screen.findByText(/uploaded r\.pdf/i)).toBeInTheDocument();
+  const row = await screen.findByRole("row", { name: /synthetic/i });
+  expect(within(row).getByText(/waiting to be read/i)).toBeInTheDocument();
+});
+
+test("rejected upload shows the reason", async () => {
+  const server = setup([doc()]);
+  server.on("POST /api/documents", () => json({ document_id: "d2", status: "rejected", duplicate_of: null,
+    reason: "pii_not_checked" }, 422));
+  renderApp("/");
+  await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("eka.png", "image/png"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/has not been checked for personal details/i);
+});
+
+test("too large is refused", async () => {
+  const server = setup();
+  server.on("POST /api/documents", { reason: "too_large" }, 413);
+  renderApp("/");
+  await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("big.pdf", "application/pdf"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/larger than 20 MB/i);
+});
+
+test("duplicate upload says so", async () => {
+  const server = setup();
+  server.on("POST /api/documents", { document_id: "d3", status: "received", duplicate_of: "d1", reason: null }, 201);
+  renderApp("/");
+  await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("r.pdf", "application/pdf"));
+  expect(await screen.findByText(/already uploaded/i)).toBeInTheDocument();
+});
+
+test("polls while processing and stops when done", async () => {
+  inboxConfig.pollMs = 50;
+  const server = setup([doc({ status: "processing" })]);
+  renderApp("/");
+  expect(await screen.findByText(/being read/i)).toBeInTheDocument();
+  server.on("GET /api/documents", [doc({ status: "done" })]);
+  expect(await screen.findByText(/ready to review/i)).toBeInTheDocument();
+  const before = server.calls.filter((c) => c.path === "/api/documents").length;
+  await new Promise((r) => setTimeout(r, 300));
+  await waitFor(() => expect(server.calls.filter((c) => c.path === "/api/documents").length).toBe(before));
+});

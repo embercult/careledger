@@ -1,0 +1,8 @@
+.drop { display: grid; gap: 0.6rem; place-items: center; padding: 2rem; border: 2px dashed var(--line);
+  border-radius: 10px; background: var(--panel); cursor: pointer; text-align: center; }
+.drop:hover { border-color: var(--accent); }
+.inbox .ok { color: var(--ok); }
+.inbox .error { color: var(--bad); }
+table.docs { width: 100%; border-collapse: collapse; background: var(--panel); margin-top: 1rem; }
+table.docs th, table.docs td { text-align: left; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); }
+table.docs tr.status-rejected td, table.docs tr.status-dead td { color: var(--muted); }

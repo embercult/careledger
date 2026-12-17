@@ -1,3 +1,94 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { type ChangeEvent, type DragEvent, useState } from "react";
+import { api, type DocumentRow, unwrap } from "../api/client";
+import { DOC_STATUS, reasonText } from "../copy";
+import "./inbox.css";
+
+export const inboxConfig = { pollMs: 3000 };
+const BUSY = new Set(["received", "processing"]);
+
+type Notice = { kind: "ok" | "error"; text: string } | null;
+
 export function InboxPage() {
-  return <h1>Inbox</h1>;
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState<Notice>(null);
+  const [uploading, setUploading] = useState(false);
+  const docs = useQuery({
+    queryKey: ["documents"],
+    queryFn: async () => unwrap(await api.GET("/api/documents")),
+    refetchInterval: (q) => ((q.state.data ?? []).some((d) => BUSY.has(d.status)) ? inboxConfig.pollMs : false),
+  });
+
+  async function upload(file: File) {
+    setUploading(true);
+    setNotice(null);
+    const form = new FormData();
+    form.append("file", file);
+    const res = await api.POST("/api/documents", {
+      body: { file: file.name },
+      bodySerializer: () => form,
+    });
+    setUploading(false);
+    const body = (res.data ?? res.error) as { status?: string; reason?: string | null; duplicate_of?: string | null };
+    if (res.response.ok) {
+      setNotice({ kind: "ok", text: body.duplicate_of
+        ? `${file.name} was already uploaded; linked to the earlier copy.`
+        : `Uploaded ${file.name}. It will be read in a moment.` });
+    } else {
+      setNotice({ kind: "error", text: reasonText(body?.reason) });
+    }
+    await queryClient.invalidateQueries({ queryKey: ["documents"] });
+  }
+
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (f) void upload(f);
+    e.target.value = "";
+  }
+
+  function onDrop(e: DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    const f = e.dataTransfer.files[0];
+    if (f) void upload(f);
+  }
+
+  const ready = (docs.data ?? []).some((d) => d.status === "done");
+  return (
+    <section className="inbox">
+      <h1>Inbox</h1>
+      <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+        <span>{uploading ? "Uploading…" : "Drop a report here, or choose a report (PDF, PNG, JPEG)"}</span>
+        <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={onPick} disabled={uploading}
+               aria-label="Choose a report" />
+      </label>
+      {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind}>{notice.text}</p>}
+      {ready && <p><Link to="/review">Review extracted values →</Link></p>}
+      <DocumentTable rows={docs.data ?? []} loading={docs.isLoading} />
+    </section>
+  );
+}
+
+function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolean }) {
+  if (loading) return <p className="muted">Loading…</p>;
+  if (rows.length === 0) return <p className="muted">No reports yet.</p>;
+  return (
+    <table className="docs">
+      <thead><tr><th>Received</th><th>Source</th><th>Status</th><th>Uploaded by</th></tr></thead>
+      <tbody>
+        {rows.map((d) => (
+          <tr key={d.id} className={`status-${d.status}`}>
+            <td>{new Date(d.received_at).toLocaleString()}</td>
+            <td>{d.source === "public_dataset" ? "public dataset" : d.source}</td>
+            <td>
+              {DOC_STATUS[d.status] ?? d.status}
+              {d.duplicate_of && <span className="muted"> · duplicate of an earlier upload</span>}
+              {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
+            </td>
+            <td>{d.uploaded_by ?? "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
