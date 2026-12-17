@@ -3,11 +3,50 @@
 Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
 Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
 
+**Status:** step 0 (spike) and step 1 (foundations) are built. Upload works end to end up to the first
+pipeline step; reading pages starts in step 2. See [`docs/spikes/`](docs/spikes/) for findings.
+
 ## Dev setup (Windows)
-PaddleOCR's dependencies hit Windows' 260-character path limit when the virtualenv sits deep in a long folder. Keep the venv at a short path:
+
+PaddleOCR's dependencies hit Windows' 260-character path limit when the virtualenv sits deep in a long folder.
+Keep the venv at a short path (every `uv` command below assumes this variable is set):
 
 ```powershell
 $env:UV_PROJECT_ENVIRONMENT = "$HOME\.venvs\careledger"
-uv sync --extra paddle
+uv sync
 uv run playwright install chromium
 ```
+
+Copy `.env.example` to `.env` and fill it in: `GEMINI_API_KEY`, `HF_TOKEN` (for the EkaCare datasets),
+`DATABASE_URL=devdb`, and random values for `QR_SECRET` (64 hex chars), `SESSION_SECRET` and `SEED_PASSWORD`.
+
+## Run it
+
+```powershell
+uv run python -m careledger.devdb start                          # local Postgres 16 (pgserver), no Docker needed
+uv run python -m careledger.generator.cli --n 10 --seed 1        # synthetic reports + ground truth in var/synthetic
+uv run python -m careledger.api                                  # migrates, seeds users, serves http://127.0.0.1:8000
+uv run python -m careledger.runner.worker                        # processes queued steps
+```
+
+Log in as `Viplav` or `Sibling` with `SEED_PASSWORD`, then `POST /api/documents` (multipart `file`).
+Only approved sources are accepted: synthetic PDFs (signed QR on every page) and EkaCare validation-set images
+whose residual-PII check is recorded in `data/eka_manifest.json`:
+
+```powershell
+uv run python -m careledger.data.ekacare fetch --limit 20       # images into git-ignored data/raw/eka
+uv run python -m careledger.data.ekacare mark eka_007.png "what you checked"
+```
+
+## Tests
+
+```powershell
+uv run pytest -q
+```
+
+Tests start their own embedded Postgres under `%USERPROFILE%\.careledger-pgtest` (first run takes ~30 s).
+
+## Licences
+
+Code: MIT ([`LICENSE`](LICENSE)). The `data/` folder: CC BY-SA 4.0 ([`data/LICENSE`](data/LICENSE)).
+Dependency licences: [`docs/spikes/licences.md`](docs/spikes/licences.md).

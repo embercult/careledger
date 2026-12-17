@@ -48,6 +48,11 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] OCR bake-off: RapidOCR 8–24 s vs PaddleOCR 350–678 s per image at similar confidence (036).
 - [x] Watermark text leaking into values ("Y0.21") → filtered rotated characters by text matrix.
 - [x] **The reviewer caught me:** the final independent review found a timeout fix that caught the wrong exception class, a prefix-match bug (`4.5` grounding on `4.5-11.0`), a test that passed on broken code, and 5 overstated claims in the findings. All fixed or reworded; the numbers held (see findings, "Final review").
+### Captured in step 1 ([smoke test](spikes/2026-12-17-step1-smoke.md))
+- [x] **Crash resume, for real:** a test starts a worker process, kills it mid-step, and a second worker finishes the step as attempt 2 with the first recorded as `lease_lost`; a zombie's late write is fenced out (decisions 015, 029, 046).
+- [x] **A test that proves itself:** removing the advisory lock makes the simultaneous-duplicate-upload test fail 3 of 3 runs; removing the heartbeat makes the long-step test fail.
+- [x] **Governance at the door:** the smoke transcript shows an unchecked real image rejected (`pii_not_checked`), an unsigned photo rejected (`qr_unreadable`), and neither file stored (decisions 043, 045).
+- [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
 ## Open items

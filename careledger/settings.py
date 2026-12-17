@@ -22,12 +22,25 @@ def _require(name: str) -> str:
     return value
 
 
+def resolve_database_url() -> str:
+    """DATABASE_URL from the environment or .env; the value `devdb` means the local pgserver."""
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(".env"))
+    url = _require("DATABASE_URL")
+    if url == "devdb":  # local pgserver; its port is chosen at start, so resolve it now
+        from careledger import devdb
+
+        return devdb.database_url()
+    return url
+
+
 def load_settings() -> Settings:
     from dotenv import load_dotenv
 
     load_dotenv(Path(".env"))
     return Settings(
-        database_url=_require("DATABASE_URL"),
+        database_url=resolve_database_url(),
         data_dir=Path(os.environ.get("CARELEDGER_DATA_DIR", "var")),
         qr_secret=bytes.fromhex(_require("QR_SECRET")),
         session_secret=_require("SESSION_SECRET"),

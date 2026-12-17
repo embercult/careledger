@@ -47,6 +47,11 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [039](#039-read-a-runs-on-flash-lite-38-flash-on-a-comparison-sample) | Read A runs on Flash-Lite; 3.8 Flash on a comparison sample | Accepted | 2026-12-17 |
 | [040](#040-gemini-calls-time-out-503-is-normal-weather) | Gemini calls time out; 503 is normal weather | Accepted | 2026-12-17 |
 | [041](#041-unit-text-from-cited-words-slice-c-split-by-capture-type) | Unit text from cited words; slice C split by capture type | Accepted | 2026-12-17 |
+| [042](#042-embedded-postgres-pgserver-for-dev-and-tests) | Embedded Postgres (pgserver) for dev and tests | Accepted | 2026-12-17 |
+| [043](#043-signed-qr-format-and-libraries) | Signed QR: payload format and libraries | Accepted | 2026-12-17 |
+| [044](#044-analyte-table-from-nidaankosha-statistics) | Analyte table from NidaanKosha statistics | Accepted | 2026-12-17 |
+| [045](#045-rejected-uploads-keep-a-row-not-the-file) | Rejected uploads keep a row, not the file | Accepted | 2026-12-17 |
+| [046](#046-workers-heartbeat-their-lease) | Workers heartbeat their lease | Accepted | 2026-12-17 |
 
 ---
 
@@ -308,3 +313,34 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** Provenance means "the evidence is the page", not "the model said so". A digital/photo split shows where review load comes from.
 **Trade-off accepted.** More rows go to review on photos; small sub-slices, so wide intervals.
 **What would change my mind.** If unit disagreements turn out to be almost always the model being right, add a unit-correction suggestion in review (still human-approved).
+
+## 042 Embedded Postgres (pgserver) for dev and tests
+**Context.** Step 1 needs Postgres 16 (SKIP LOCKED, advisory locks). Docker Desktop is installed on the dev machine but its engine would not start without the author.
+**Options.** Wait for Docker; install Postgres system-wide; SQLite for tests (no SKIP LOCKED — would test a different database); `pgserver`, a pip package bundling Postgres 16 binaries.
+**Decision.** `pgserver` for development (`python -m careledger.devdb`, `DATABASE_URL=devdb`) and tests. Docker Compose remains the runtime target (step 6).
+**Why.** Real Postgres 16.2 semantics with no system install and no admin rights. Creating a database takes ~2 s on its Windows build, so tests share one migrated database and truncate it per test (suite 3 min → under 1 min).
+**Trade-off accepted.** Dev differs from the eventual Docker image (same major version); pgserver is a small project (Apache-2.0).
+**What would change my mind.** A behaviour difference against Docker's postgres:16 image, or pgserver breaking on a Windows update.
+
+## 043 Signed QR: payload format and libraries
+**Decision.** Every synthetic page carries `CLSYN1|<report_id>|<page_no>|<sig>`, sig = 128-bit truncated HMAC-SHA256 over report id and page. Generated with `qrcode` (BSD), decoded with `zxing-cpp` (Apache-2.0). A PDF passes only if *every* page carries a valid code; an image only if its code is valid. Reasons are explicit (`qr_missing`, `qr_bad_signature`, `qr_unreadable`); nothing is approved by fallback.
+**Why.** Per-page signatures let a photo of one page be recognised on its own. zxing-cpp read the code from a page shrunk to 75% and tilted 4°; at 15% it refuses, as it should.
+**Trade-off accepted.** Accident guard only (033): anyone with the repo's `.env` can sign; a copied QR on another page passes; pages of two synthetic reports merged into one PDF pass as one document.
+**What would change my mind.** Real phone photos of printed synthetic pages failing to decode often (QR survival is measured in the eval, design §9).
+
+## 044 Analyte table from NidaanKosha statistics
+**Decision.** `data/analytes.csv` (18 analytes) takes names, units and value spread from NidaanKosha-100k's 6.8 M rows (5th–95th percentile, widened); reference ranges are typical printed adult ranges from Indian labs; LOINC codes are copied but marked `loinc_verified=false` until the step 3 hand check.
+**Why.** Generated reports look like Indian reports (lakhs/cumm platelets, Indian digit grouping, common printed names), from data rather than guesses.
+**Trade-off accepted.** One adult range per analyte (sex-specific ranges simplified); synthetic flags may differ from a real lab's for one sex.
+**What would change my mind.** The step 3 LOINC check finding NidaanKosha's codes wrong for several of the 18.
+
+## 045 Rejected uploads keep a row, not the file
+**Decision.** A file the source guard rejects gets a `documents` row (`status='rejected'`, reason, hash, uploader) but its bytes are never stored and no step is queued. Empty, oversized (> 20 MB) or non-PDF/PNG/JPEG files are refused before anything is written.
+**Why.** "Rejected; never sent to Gemini; audited" (design §8) needs a trail; keeping the file would keep exactly the data the guard exists to keep out.
+**What would change my mind.** A need to re-check rejected files after a guard change (the uploader re-sends instead).
+
+## 046 Workers heartbeat their lease
+**Context.** Gemini calls take up to ~130 s (spike); a fixed lease shorter than that would let a second worker take over a step that is still running.
+**Decision.** While a handler runs, the worker extends its lease every third of the lease period (fenced on its token). If the worker dies, heartbeats stop and the lease expires.
+**Why.** Leases stay short (fast recovery after a crash) without cutting off long steps. Tested both ways: a 3 s step under a 1 s lease is not taken over; a killed worker's step is resumed by another worker as attempt 2.
+**What would change my mind.** A hung handler (alive but stuck) holding a step forever: that needs a per-step timeout, planned with the Gemini client in step 2.

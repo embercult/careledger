@@ -64,7 +64,9 @@ def _test_handlers() -> dict[str, Handler]:
 def main() -> None:
     from careledger.db import make_engine
 
-    engine = make_engine(os.environ["DATABASE_URL"])
+    from careledger.settings import resolve_database_url
+
+    engine = make_engine(resolve_database_url())
     handlers = _test_handlers() if os.environ.get("CARELEDGER_TEST_HANDLERS") == "1" else HANDLERS
     worker = f"{socket.gethostname()}:{os.getpid()}"
     run_forever(engine, worker, handlers=handlers,
