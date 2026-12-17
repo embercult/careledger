@@ -81,6 +81,10 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                 "duplicate_of": str(result.duplicate_of) if result.duplicate_of else None, "reason": result.reason}
         return JSONResponse(body, status_code=422 if result.status == "rejected" else 201)
 
+    from careledger.api.review_routes import make_router
+
+    app.include_router(make_router(engine, settings, current_user))
+
     @app.get("/api/documents")
     def list_documents(user: dict = Depends(current_user)):
         d, u = schema.documents, schema.users

@@ -1,0 +1,191 @@
+"""Human review: verify, correct or reject facts; choose the patient; timeline and doctor brief (design §6).
+
+Every state change writes its audit event in the same transaction (actor `user:<name>`). Concurrent
+reviewers are handled by an optimistic version check: the loser gets Conflict and nothing is written.
+The doctor brief contains only `verified` facts (decision 010).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import and_, insert, select, update
+from sqlalchemy.engine import Connection, Engine
+
+from careledger import schema
+from careledger.audit import append as audit, write_anchor
+
+OPEN = ("needs_review", "extracted", "auto_accepted")
+f, r, ri, p, d = schema.facts, schema.reports, schema.review_items, schema.pages, schema.documents
+
+
+class Conflict(Exception):
+    """The fact changed since the reviewer loaded it (or it is no longer open)."""
+
+
+class NotFound(Exception):
+    pass
+
+
+def _user_name(c: Connection, user_id: int) -> str:
+    return c.execute(select(schema.users.c.name).where(schema.users.c.id == user_id)).scalar_one()
+
+
+def _doc_of(c: Connection, fact_id) -> uuid.UUID:
+    return c.execute(select(r.c.document_id).select_from(f.join(r, f.c.report_id == r.c.id))
+                     .where(f.c.id == fact_id)).scalar_one()
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _anchor(engine: Engine, anchor: Path | None) -> None:
+    if anchor is not None:
+        write_anchor(engine, anchor)
+
+
+def fact_view(c: Connection, fact_id) -> dict:
+    row = c.execute(select(f, p.c.page_no).select_from(f.join(p, f.c.page_id == p.c.id)).where(f.c.id == fact_id)).first()
+    if row is None:
+        raise NotFound(str(fact_id))
+    bbox = (row.provenance or {}).get("bbox")
+    words = []
+    if bbox:
+        cy0, cy1 = bbox[1], bbox[3]
+        words = [{"id": w.word_id, "text": w.text, "box": [w.x0, w.y0, w.x1, w.y1]}
+                 for w in c.execute(select(schema.words).where(schema.words.c.page_id == row.page_id)
+                                    .order_by(schema.words.c.x0))
+                 if cy0 - 5 <= (w.y0 + w.y1) / 2 <= cy1 + 5]
+    return {"id": str(row.id), "report_id": str(row.report_id), "page_id": row.page_id, "page_no": row.page_no,
+            "page_image_url": f"/api/pages/{row.page_id}/image", "label_raw": row.label_raw,
+            "label_text": row.label_text, "value_raw": row.value_raw, "unit_raw": row.unit_raw,
+            "unit_text": row.unit_text, "range_raw": row.range_raw, "flag_raw": row.flag_raw, "bbox": bbox,
+            "row_words": words, "gates": row.gates, "status": row.status, "version": row.version}
+
+
+def next_item(engine: Engine) -> dict | None:
+    with engine.connect() as c:
+        item = c.execute(
+            select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.fact_id == f.c.id))
+            .where(ri.c.resolved_at.is_(None))
+            .order_by((ri.c.kind == "patient").asc(), ri.c.report_id, f.c.page_id, f.c.row_index, ri.c.id)
+            .limit(1)).first()
+        if item is None:
+            return None
+        out = {"item_id": item.id, "kind": item.kind, "reason": item.reason,
+               "report_id": str(item.report_id) if item.report_id else None}
+        if item.fact_id is not None:
+            out["fact"] = fact_view(c, item.fact_id)
+        return out
+
+
+def _resolve_items(c: Connection, user_id: int, *, fact_id=None, report_id=None, kind="fact") -> None:
+    cond = [ri.c.resolved_at.is_(None), ri.c.kind == kind]
+    cond.append(ri.c.fact_id == fact_id if fact_id is not None else ri.c.report_id == report_id)
+    c.execute(update(ri).where(and_(*cond)).values(resolved_by=user_id, resolved_at=_now()))
+
+
+def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
+           anchor: Path | None = None) -> dict:
+    with engine.begin() as c:
+        current = c.execute(select(f).where(f.c.id == fact_id)).first()
+        if current is None:
+            raise NotFound(str(fact_id))
+        corrected = (value is not None and value != current.value_raw) or (unit is not None and unit != current.unit_raw)
+        new_status = "superseded" if corrected else "verified"
+        won = c.execute(update(f).where(f.c.id == fact_id, f.c.version == version, f.c.status.in_(OPEN))
+                        .values(status=new_status, version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
+                        .returning(f.c.id)).first()
+        if won is None:
+            raise Conflict(f"fact {fact_id} changed or is no longer open")
+        name, doc = _user_name(c, user_id), _doc_of(c, fact_id)
+        result_id = fact_id
+        if corrected:
+            result_id = uuid.uuid4()
+            gates = dict(current.gates or {}, corrected_by_human=True)
+            c.execute(insert(f).values(
+                id=result_id, report_id=current.report_id, page_id=current.page_id, row_index=current.row_index,
+                label_raw=current.label_raw, value_raw=value if value is not None else current.value_raw,
+                unit_raw=unit if unit is not None else current.unit_raw, range_raw=current.range_raw,
+                flag_raw=current.flag_raw, label_text=current.label_text,
+                unit_text=unit if unit is not None else current.unit_text, provenance=current.provenance,
+                read_a=current.read_a, gates=gates, status="verified", supersedes=fact_id, reviewed_by=user_id,
+                reviewed_at=_now()))
+            audit(c, actor=f"user:{name}", action="fact.corrected", entity_ref=f"fact:{result_id}", document_id=doc,
+                  before={"value": current.value_raw, "unit": current.unit_raw},
+                  after={"value": value if value is not None else current.value_raw,
+                         "unit": unit if unit is not None else current.unit_raw}, reason=f"supersedes {fact_id}")
+        else:
+            audit(c, actor=f"user:{name}", action="fact.verified", entity_ref=f"fact:{fact_id}", document_id=doc,
+                  after={"value": current.value_raw, "unit": current.unit_raw})
+        _resolve_items(c, user_id, fact_id=fact_id)
+    _anchor(engine, anchor)
+    return {"fact_id": str(result_id), "status": "verified", "corrected": corrected}
+
+
+def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
+    if not (reason or "").strip():
+        raise ValueError("a reason is required to reject a fact")
+    with engine.begin() as c:
+        won = c.execute(update(f).where(f.c.id == fact_id, f.c.version == version, f.c.status.in_(OPEN))
+                        .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
+                        .returning(f.c.value_raw)).first()
+        if won is None:
+            raise Conflict(f"fact {fact_id} changed or is no longer open")
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="fact.rejected", entity_ref=f"fact:{fact_id}",
+              document_id=_doc_of(c, fact_id), before={"value": won.value_raw}, reason=reason.strip())
+        _resolve_items(c, user_id, fact_id=fact_id)
+    _anchor(engine, anchor)
+    return {"fact_id": str(fact_id), "status": "rejected"}
+
+
+def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anchor: Path | None = None) -> dict:
+    with engine.begin() as c:
+        exists = c.execute(select(schema.patients.c.id).where(schema.patients.c.id == patient_id)).first()
+        report = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
+        if exists is None or report is None:
+            raise NotFound("patient or report")
+        c.execute(update(r).where(r.c.id == report_id).values(patient_id=patient_id))
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_assigned",
+              entity_ref=f"report:{report_id}", document_id=report.document_id,
+              before={"patient_id": report.patient_id}, after={"patient_id": patient_id})
+        _resolve_items(c, user_id, report_id=report_id, kind="patient")
+    _anchor(engine, anchor)
+    return {"report_id": str(report_id), "patient_id": patient_id}
+
+
+def timeline(engine: Engine, patient_id: int) -> list[dict]:
+    with engine.connect() as c:
+        rows = c.execute(select(f, r.c.collection_date).select_from(f.join(r, f.c.report_id == r.c.id))
+                         .where(r.c.patient_id == patient_id, f.c.status.in_(("verified", "auto_accepted")))
+                         .order_by(r.c.collection_date, f.c.label_text)).all()
+    return [{"fact_id": str(x.id), "label": x.label_text or x.label_raw, "value": x.value_raw,
+             "unit": x.unit_text or x.unit_raw, "collection_date": x.collection_date.isoformat() if x.collection_date else None,
+             "status": x.status, "human_verified": x.status == "verified"} for x in rows]
+
+
+def doctor_brief(engine: Engine, patient_id: int) -> dict:
+    """Human-verified facts only, grouped by test, newest first, each traceable to its page and reviewer."""
+    u = schema.users
+    with engine.connect() as c:
+        patient = c.execute(select(schema.patients).where(schema.patients.c.id == patient_id)).first()
+        if patient is None:
+            raise NotFound(str(patient_id))
+        rows = c.execute(select(f, r.c.collection_date, r.c.document_id, p.c.page_no, u.c.name.label("reviewer"))
+                         .select_from(f.join(r, f.c.report_id == r.c.id).join(p, f.c.page_id == p.c.id)
+                                      .outerjoin(u, f.c.reviewed_by == u.c.id))
+                         .where(r.c.patient_id == patient_id, f.c.status == "verified")).all()
+    groups: dict[str, list] = {}
+    for x in rows:
+        groups.setdefault(x.label_text or x.label_raw, []).append(x)
+    analytes = []
+    for label in sorted(groups):
+        values = sorted(groups[label], key=lambda x: x.collection_date or datetime.min.date(), reverse=True)
+        analytes.append({"label": label, "values": [
+            {"fact_id": str(x.id), "value": x.value_raw, "unit": x.unit_text or x.unit_raw,
+             "collection_date": x.collection_date.isoformat() if x.collection_date else None,
+             "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.reviewer} for x in values]})
+    return {"patient": {"id": patient.id, "display_name": patient.display_name}, "analytes": analytes,
+            "note": "Only human-verified values are included."}
