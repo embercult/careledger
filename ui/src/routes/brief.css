@@ -8,3 +8,6 @@
   .brief { border: none; padding: 0; max-width: none; }
   .brief .assurance { background: none; padding: 0; border: 1px solid #999; }
 }
+.brief .unchecked { font-size: 0.8rem; margin-top: 0.2rem; }
+.brief .unchecked a { color: #8a4b00; }
+.brief .flag { color: #b3261e; font-weight: 600; }

@@ -76,6 +76,11 @@
       "title": "Label",
       "type": "string"
      },
+     "unchecked_newer": {
+      "default": false,
+      "title": "Unchecked Newer",
+      "type": "boolean"
+     },
      "values": {
       "items": {
        "$ref": "#/components/schemas/BriefValue"
@@ -127,9 +132,31 @@
       "title": "Document Id",
       "type": "string"
      },
+     "flag": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flag"
+     },
      "page_no": {
       "title": "Page No",
       "type": "integer"
+     },
+     "range": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Range"
      },
      "reviewed_by": {
       "anyOf": [

@@ -362,6 +362,11 @@ export interface components {
             lab_test_key: string | null;
             /** Label */
             label: string;
+            /**
+             * Unchecked Newer
+             * @default false
+             */
+            unchecked_newer: boolean;
             /** Values */
             values: components["schemas"]["BriefValue"][];
         };
@@ -378,8 +383,12 @@ export interface components {
             collection_date: string | null;
             /** Document Id */
             document_id: string;
+            /** Flag */
+            flag?: string | null;
             /** Page No */
             page_no: number;
+            /** Range */
+            range?: string | null;
             /** Reviewed By */
             reviewed_by: string | null;
             /** Unit */

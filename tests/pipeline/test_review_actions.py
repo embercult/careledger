@@ -94,3 +94,25 @@ def test_not_ours_rejects_values_and_closes_questions(db, settings):
         assert c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.not_ours'")).scalar() == "not_ours"
     for patient in (1, 2):
         assert not [p for p in review.timeline(db, patient)]
+
+
+def test_brief_marks_newer_unchecked_values(db, settings):
+    old, new = _setup(db, settings, n=2)
+    with db.begin() as c:  # both reports are the same patient's, the second collected later
+        c.execute(text("UPDATE reports SET patient_id = 1"))
+        c.execute(text("UPDATE reports SET collection_date = '2026-01-10' WHERE document_id = :d"),
+                  {"d": old["document_id"]})
+        c.execute(text("UPDATE reports SET collection_date = '2026-03-10' WHERE document_id = :d"),
+                  {"d": new["document_id"]})
+    v_old = _values(db, old["document_id"])[0]
+    review.verify(db, v_old.id, 1, version=v_old.version)
+    key = v_old.lab_test_key
+    with db.begin() as c:  # the newer report has the same test, not yet checked by a person
+        c.execute(text("UPDATE report_values SET lab_test_key = :k, status = 'auto_checked' WHERE id = :v"),
+                  {"k": key, "v": _values(db, new["document_id"])[0].id})
+    brief = review.doctor_brief(db, 1)
+    entry = next(t for t in brief["lab_tests"] if t["lab_test_key"] == key)
+    assert entry["unchecked_newer"] is True and entry["values"][0]["value_id"] == str(v_old.id)
+    assert "range" in entry["values"][0] and "flag" in entry["values"][0]
+    others = [t for t in brief["lab_tests"] if t["lab_test_key"] != key]
+    assert all(t["unchecked_newer"] is False for t in others)

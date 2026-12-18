@@ -333,14 +333,27 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
                          .select_from(f.join(r, f.c.report_id == r.c.id).join(p, f.c.page_id == p.c.id)
                                       .outerjoin(u, f.c.reviewed_by == u.c.id))
                          .where(r.c.patient_id == patient_id, f.c.status == "verified")).all()
+        # values a person has not checked yet: the brief never shows them, but says when one is newer
+        unchecked = c.execute(select(f.c.lab_test_key, f.c.label_text, f.c.label_raw, r.c.collection_date)
+                              .select_from(f.join(r, f.c.report_id == r.c.id))
+                              .where(r.c.patient_id == patient_id,
+                                     f.c.status.in_(("auto_checked", "needs_review", "extracted")))).all()
+    newest_unchecked: dict[str, object] = {}
+    for x in unchecked:
+        k = x.lab_test_key or f"label:{x.label_text or x.label_raw}"
+        when = x.collection_date or datetime.min.date()
+        newest_unchecked[k] = max(newest_unchecked.get(k, datetime.min.date()), when)
     groups: dict[str, list] = {}
     for x in rows:  # one entry per lab_test (LOINC) when known, otherwise per printed name
         groups.setdefault(x.lab_test_key or f"label:{x.label_text or x.label_raw}", []).append(x)
     lab_tests = []
     for key in sorted(groups, key=lambda k: _label(groups[k][0]).casefold()):
         values = sorted(groups[key], key=lambda x: x.collection_date or datetime.min.date(), reverse=True)
-        lab_tests.append({"lab_test_key": values[0].lab_test_key, "label": _label(values[0]), "values": [
+        latest = values[0].collection_date or datetime.min.date()
+        lab_tests.append({"lab_test_key": values[0].lab_test_key, "label": _label(values[0]),
+                          "unchecked_newer": key in newest_unchecked and newest_unchecked[key] > latest, "values": [
             {"value_id": str(x.id), "value": x.value_raw, "unit": x.unit_text or x.unit_raw,
+             "range": x.range_raw, "flag": x.flag_raw,
              "collection_date": x.collection_date.isoformat() if x.collection_date else None,
              "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.caregiver} for x in values]})
     return {"patient": {"id": patient.id, "display_name": patient.display_name}, "lab_tests": lab_tests,

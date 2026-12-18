@@ -48,3 +48,15 @@ test("print button calls window.print", async () => {
   await userEvent.click(await screen.findByRole("button", { name: /print/i }));
   expect(print).toHaveBeenCalled();
 });
+
+test("a test with a newer unchecked value says so, and values show their range and flag", async () => {
+  const server = mockServer();
+  server.on("GET /api/me", ME);
+  server.on("GET /api/patients", []);
+  server.on("GET /api/patients/1/brief", { ...BRIEF, lab_tests: [{ ...BRIEF.lab_tests[0], unchecked_newer: true,
+    values: [{ ...BRIEF.lab_tests[0]!.values[0], range: "6.0-24.0", flag: "H" }] }] });
+  renderApp("/patients/1/brief");
+  expect(await screen.findByText(/newer values not yet checked by a person/i)).toBeInTheDocument();
+  expect(screen.getByText(/6\.0-24\.0/)).toBeInTheDocument();
+  expect(screen.getByText(/\bH\b/)).toBeInTheDocument();
+});

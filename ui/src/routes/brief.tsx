@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Brief, unwrap } from "../api/client";
 import { briefRoute } from "../router";
@@ -35,8 +36,16 @@ export function BriefPage() {
               const [latest, ...earlier] = a.values;
               return (
                 <tr key={a.label}>
-                  <td>{a.label}</td>
-                  <td><strong>{latest?.value} {latest?.unit}</strong>{latest && <div className="cite">{cite(latest)}</div>}</td>
+                  <td>{a.label}
+                    {a.unchecked_newer && (
+                      <div className="unchecked">
+                        <Link to="/review">Newer values not yet checked by a person</Link>
+                      </div>
+                    )}</td>
+                  <td><strong>{latest?.value} {latest?.unit}</strong>
+                    {latest?.flag && <span className="flag"> {latest.flag}</span>}
+                    {latest?.range && <div className="muted">Range {latest.range}</div>}
+                    {latest && <div className="cite">{cite(latest)}</div>}</td>
                   <td>{latest?.collection_date ?? "—"}</td>
                   <td>{earlier.slice(0, 3).map((v) => (
                     <div key={v.value_id}>{v.value} {v.unit} <span className="muted">({v.collection_date ?? "date unknown"})</span>

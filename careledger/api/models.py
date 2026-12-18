@@ -143,12 +143,15 @@ class BriefValue(BaseModel):
     document_id: str
     page_no: int
     reviewed_by: str | None
+    range: str | None = None
+    flag: str | None = None
 
 
 class BriefLabTest(BaseModel):
     lab_test_key: str | None
     label: str
     values: list[BriefValue]
+    unchecked_newer: bool = False  # a newer value of this test is waiting for a person
 
 
 class BriefPatient(BaseModel):
