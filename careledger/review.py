@@ -202,9 +202,14 @@ def _amended_values(c, report_value) -> list:
     return hits if len(hits) == 1 and sum(lbl(x) == label for x in mine) == 1 else []
 
 
+REJECT_REASONS = ("not_a_test_result", "duplicate_row", "unreadable", "other")
+
+
 def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
-    if not (reason or "").strip():
-        raise ValueError("a reason is required to reject a value")
+    """Reason codes only, as for dismiss: free text in the immutable audit log could hold a value. A duplicate row
+    (the same result printed again, e.g. in S.I. units) is real and was read right, so it does not revoke trust."""
+    if reason not in REJECT_REASONS:
+        raise ValueError(f"reason must be one of {list(REJECT_REASONS)}")
     with engine.begin() as c:
         won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
@@ -212,12 +217,13 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
         if won is None:
             raise Conflict(f"value {value_id} changed or is no longer open")
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="value.rejected", entity_ref=f"value:{value_id}",
-              document_id=_doc_of(c, value_id), before={"value": won.value_raw}, reason=reason.strip())
+              document_id=_doc_of(c, value_id), before={"value": won.value_raw}, reason=reason)
         _resolve_items(c, user_id, value_id=value_id)
         from careledger import layouts
 
         report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
-        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
+        if reason != "duplicate_row":
+            layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
         from careledger.pipeline.group import show_label_again
         from careledger.route import route_report
 
@@ -261,6 +267,9 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
               entity_ref=f"report:{report_id}", document_id=report.document_id,
               before={"patient_id": report.patient_id}, after={"patient_id": patient_id},
               reason=f"{len(reopened)} decided values back to review" if changed else None)
+        from careledger import layouts
+
+        layouts.record_review_outcome(c, report_id, f"user:{_user_name(c, user_id)}")
     _anchor(engine, anchor)
     return {"report_id": str(report_id), "patient_id": patient_id}
 
@@ -372,6 +381,9 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
                   reason=f"report:{new} joined it; {len(reopened)} decided values back to review")
             result = {"item_id": item_id, "merged": True}
         route_report(c, old)
+        from careledger import layouts
+
+        layouts.record_review_outcome(c, old, f"user:{name}")
     _anchor(engine, anchor)
     return result
 
@@ -391,5 +403,8 @@ def dismiss(engine: Engine, item_id: int, user_id: int, *, reason: str, anchor: 
         doc = c.execute(select(r.c.document_id).where(r.c.id == item.report_id)).scalar()
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="review.dismissed", entity_ref=f"review_queue:{item_id}",
               document_id=doc, reason=reason)
+        from careledger import layouts
+
+        layouts.record_review_outcome(c, item.report_id, f"user:{_user_name(c, user_id)}")
     _anchor(engine, anchor)
     return {"item_id": item_id, "status": "dismissed"}

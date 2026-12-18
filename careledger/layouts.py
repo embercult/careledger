@@ -12,6 +12,7 @@ from careledger import schema
 from careledger.audit import append as audit
 
 K = 3
+CLEAN_MIN_VALUES = 5  # three one-value reports must not earn a layout's trust
 f, r, ri, lay = schema.report_values, schema.reports, schema.review_queue, schema.layouts
 OPEN = ("extracted", "needs_review", "auto_checked")
 
@@ -31,6 +32,8 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
         return  # not finished
     if corrected or any(s in ("rejected", "replaced") for s in statuses):
         return  # finished, but not clean
+    if statuses.count("verified") < CLEAN_MIN_VALUES:
+        return  # too small to say much about the layout
     if rep.amends is not None or rep.resent_of is not None or "already_shown" in statuses:
         return  # a copy or an amendment: its values were mostly checked on the earlier report, not here
     photo = conn.execute(select(schema.pages.c.id).join(schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id)

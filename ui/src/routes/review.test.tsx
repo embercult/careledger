@@ -58,7 +58,7 @@ test("reject requires a reason", async () => {
   expect(confirm).toBeDisabled();
   await userEvent.click(screen.getByLabelText("Duplicate row"));
   await userEvent.click(confirm);
-  await waitFor(() => expect(posted(server, "/reject")[0]!.body).toEqual({ version: 1, reason: "Duplicate row" }));
+  await waitFor(() => expect(posted(server, "/reject")[0]!.body).toEqual({ version: 1, reason: "duplicate_row" }));
 });
 
 test("review shows conflict and reloads", async () => {

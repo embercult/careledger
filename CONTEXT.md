@@ -147,7 +147,7 @@ A layout whose values may be auto-checked, earned by 3 clean reports and lost at
 _Avoid_: known layout
 
 **Clean report**:
-A report whose every value a caregiver verified with no correction or rejection (apart from repeated rows), all of it on text pages, its lab identified, and not a resent report or an amendment. Only clean reports earn a layout's trust.
+A report whose every value, at least five of them, a caregiver verified with no correction and no rejection, all of it on text pages, its lab identified, and not a resent report or an amendment. Only clean reports earn a layout's trust; a rejected repeated row keeps a layout's trust but leaves the report not clean.
 _Avoid_: verified report, good report
 
 ### How a value is trusted

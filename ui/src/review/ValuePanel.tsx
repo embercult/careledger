@@ -3,14 +3,18 @@ import type { ValueView } from "../api/client";
 import { GROUNDING_REASONS, whyReview } from "../copy";
 import { useShortcuts } from "./useShortcuts";
 
-export const REJECT_REASONS = ["Not a test result", "Duplicate row", "Unreadable", "Other"];
+export type RejectReason = "not_a_test_result" | "duplicate_row" | "unreadable" | "other";
+export const REJECT_REASONS: [code: RejectReason, label: string][] = [
+  ["not_a_test_result", "Not a test result"], ["duplicate_row", "Duplicate row"], ["unreadable", "Unreadable"],
+  ["other", "Other"],
+];
 export type Change = { value?: string; unit?: string };
 
 interface Props {
   reportValue: ValueView;
   busy: boolean;
   onVerify: (change?: Change) => void;
-  onReject: (reason: string) => void;
+  onReject: (reason: RejectReason) => void;
   onSkip: () => void;
 }
 
@@ -20,7 +24,7 @@ const SETTLE_MS = 300;  // ignore Enter just after a new value appears, so it is
 
 export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Props) {
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
-  const [reason, setReason] = useState<string | null>(null);
+  const [reason, setReason] = useState<RejectReason | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const shownAt = useRef(Date.now());
   const firstReason = useRef<HTMLInputElement>(null);
@@ -117,10 +121,10 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
       {mode === "reject" && (
         <fieldset className="reject">
           <legend>Why reject this value?</legend>
-          {REJECT_REASONS.map((r, i) => (
+          {REJECT_REASONS.map(([r, label], i) => (
             <label key={r}>
               <input ref={i === 0 ? firstReason : undefined} type="radio" name="reason" value={r}
-                     checked={reason === r} onChange={() => setReason(r)} /> {r}
+                     checked={reason === r} onChange={() => setReason(r)} /> {label}
             </label>
           ))}
           <button className="primary" disabled={!reason || busy} onClick={() => reason && onReject(reason)}>Reject</button>

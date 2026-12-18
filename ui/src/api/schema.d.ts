@@ -465,8 +465,11 @@ export interface components {
         };
         /** RejectBody */
         RejectBody: {
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_a_test_result" | "duplicate_row" | "unreadable" | "other";
             /** Version */
             version: number;
         };

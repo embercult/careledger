@@ -86,7 +86,59 @@ def test_assign_patient_reroutes(db, settings):
 def test_rejection_is_not_clean(db, settings):
     docs = _setup(db, settings, 1)
     first, *rest = _report_values(db, docs[0]["document_id"])
-    review.reject(db, first.id, 1, version=first.version, reason="Duplicate row")
+    review.reject(db, first.id, 1, version=first.version, reason="duplicate_row")
     for f in rest:
         review.verify(db, f.id, 1, version=f.version)
     assert _layout(db).clean_verified_reports == 0
+
+
+def _keep_only(db, document_id, n):
+    """Leave the report with only its first n values, as a short report would have."""
+    ids = [f.id for f in _report_values(db, document_id)][n:]
+    with db.begin() as c:
+        c.execute(text("DELETE FROM review_queue WHERE value_id = ANY(:i)"), {"i": ids})
+        c.execute(text("DELETE FROM report_values WHERE id = ANY(:i)"), {"i": ids})
+
+
+def test_small_reports_do_not_earn_trust(db, settings):
+    docs = _setup(db, settings, 3)
+    for d in docs:
+        _keep_only(db, d["document_id"], 2)
+        _verify_all(db, d["document_id"])
+    layout = _layout(db)
+    assert layout.clean_verified_reports == 0 and not layout.trusted
+
+
+def test_report_finished_by_dismiss_counts(db, settings):
+    (d,) = _setup(db, settings, 1)
+    rid = _report_of(db, d["document_id"])
+    with db.begin() as c:
+        page = c.execute(text("SELECT page_id FROM report_pages WHERE report_id = :r LIMIT 1"), {"r": rid}).scalar()
+        item = c.execute(text("INSERT INTO review_queue (kind, report_id, page_id, reason) "
+                              "VALUES ('unreadable_page', :r, :p, 'no_rows_found') RETURNING id"),
+                         {"r": rid, "p": page}).scalar()
+    _verify_all(db, d["document_id"])
+    assert _layout(db).clean_verified_reports == 0  # a page is still waiting
+    review.dismiss(db, item, 1, reason="page_reviewed_manually")
+    assert _layout(db).clean_verified_reports == 1
+
+
+def test_duplicate_row_rejection_keeps_trust_but_not_clean(db, settings):
+    docs = _setup(db, settings, 4, start=11, unknown_parent=True)
+    for d in docs[:3]:
+        _verify_all(db, d["document_id"])
+    assert _layout(db).trusted
+    review.assign_patient(db, _report_of(db, docs[3]["document_id"]), 1, 1)
+    first, *rest = _report_values(db, docs[3]["document_id"])
+    review.reject(db, first.id, 1, version=first.version, reason="duplicate_row")
+    layout = _layout(db)
+    assert layout.trusted and layout.revoked_at is None and layout.clean_verified_reports == 3
+
+
+def test_reject_reason_must_be_a_code(db, settings):
+    import pytest
+
+    (d,) = _setup(db, settings, 1)
+    first = _report_values(db, d["document_id"])[0]
+    with pytest.raises(ValueError):
+        review.reject(db, first.id, 1, version=first.version, reason="I think this is wrong, it was 5.4 last time")

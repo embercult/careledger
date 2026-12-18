@@ -94,9 +94,9 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
         truth = match_truth(report_value, truth_rows)
         action, value, unit = decide(report_value, truth, claimed=truth is not None and id(truth) in claimed)
         if action == "reject":
-            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="Not a test result")
+            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="not_a_test_result")
         elif action == "duplicate":
-            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="Duplicate row")
+            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="duplicate_row")
         else:
             claimed.add(id(truth))
             review.verify(engine, report_value.id, user_id, version=report_value.version, value=value, unit=unit)

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { api, ApiError, unwrap } from "../api/client";
-import { type Change, ValuePanel } from "../review/ValuePanel";
+import { type Change, type RejectReason, ValuePanel } from "../review/ValuePanel";
 import { PageCrop } from "../review/PageCrop";
 import { GroupingPanel } from "../review/GroupingPanel";
 import { UnreadablePage } from "../review/UnreadablePage";
@@ -38,7 +38,7 @@ export function ReviewPage() {
       { onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
   }, [reportValue, act]);
 
-  const reject = useCallback((reason: string) => {
+  const reject = useCallback((reason: RejectReason) => {
     if (!reportValue) return;
     act.mutate(() => api.POST("/api/values/{value_id}/reject", { params: { path: { value_id: reportValue.id } }, body: { version: reportValue.version, reason } }),
       { onSuccess: () => setMsg({ kind: "status", text: `Rejected · ${reportValue.label_text ?? reportValue.label_raw}` }) });

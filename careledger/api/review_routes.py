@@ -6,6 +6,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from typing import Literal
+
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -21,7 +23,7 @@ class VerifyBody(BaseModel):
 
 class RejectBody(BaseModel):
     version: int
-    reason: str
+    reason: Literal["not_a_test_result", "duplicate_row", "unreadable", "other"]
 
 
 class DismissBody(BaseModel):

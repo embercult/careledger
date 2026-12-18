@@ -186,7 +186,7 @@ def test_reject_during_routing_is_never_undone(db, settings):
 
     def reject():
         try:
-            review.reject(db, victim.id, 1, version=victim.version, reason="Duplicate row")
+            review.reject(db, victim.id, 1, version=victim.version, reason="duplicate_row")
             outcome.append("rejected")
         except Conflict:
             outcome.append("conflict")

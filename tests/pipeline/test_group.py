@@ -347,7 +347,7 @@ def test_rejecting_the_originals_value_brings_back_the_hidden_copy(db, settings,
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "r2"), ground_truth(_resent(a)), truths)
     [orig], [dup] = _reports(db, first), _reports(db, second)
     target = _report_values(db, orig.id)[0]
-    review.reject(db, target.id, 1, version=target.version, reason="Unreadable")
+    review.reject(db, target.id, 1, version=target.version, reason="unreadable")
     back = [x for x in _report_values(db, dup.id) if x.label_raw == target.label_raw]
     assert back and back[0].status == "needs_review"
 
@@ -360,7 +360,7 @@ def test_a_resend_of_a_report_whose_values_were_all_rejected_is_not_hidden(db, s
     truths = {}
     first = _run(db, settings, _pdf(tmp_path, a, "z1"), ground_truth(a), truths)
     for x in _report_values(db, _reports(db, first)[0].id):
-        review.reject(db, x.id, 1, version=x.version, reason="Unreadable")
+        review.reject(db, x.id, 1, version=x.version, reason="unreadable")
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "z2"), ground_truth(_resent(a)), truths)
     assert _reports(db, second)[0].resent_of is None
 

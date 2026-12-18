@@ -498,6 +498,12 @@
    "RejectBody": {
     "properties": {
      "reason": {
+      "enum": [
+       "not_a_test_result",
+       "duplicate_row",
+       "unreadable",
+       "other"
+      ],
       "title": "Reason",
       "type": "string"
      },

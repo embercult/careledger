@@ -107,7 +107,8 @@ def test_stale_version_is_409(logged_in, db, settings):
 def test_reject_requires_reason(logged_in, db, settings):
     _, _, _, report_values = seed_report(db, settings)
     assert logged_in.post(f"/api/values/{report_values[0]}/reject", json={"version": 1, "reason": " "}).status_code == 422
-    assert logged_in.post(f"/api/values/{report_values[0]}/reject", json={"version": 1, "reason": "not a test result"}).status_code == 200
+    assert logged_in.post(f"/api/values/{report_values[0]}/reject", json={"version": 1, "reason": "free text"}).status_code == 422
+    assert logged_in.post(f"/api/values/{report_values[0]}/reject", json={"version": 1, "reason": "not_a_test_result"}).status_code == 200
     assert _report_value(db, report_values[0]).status == "rejected"
 
 
@@ -152,7 +153,7 @@ def test_audit_chain_verifies_after_review_actions(logged_in, db, settings):
     _, report, _, report_values = seed_report(db, settings)
     logged_in.post(f"/api/values/{report_values[0]}/verify", json={"version": 1})
     logged_in.post(f"/api/values/{report_values[1]}/verify", json={"version": 1, "value": "99"})
-    logged_in.post(f"/api/values/{report_values[2]}/reject", json={"version": 1, "reason": "duplicate row"})
+    logged_in.post(f"/api/values/{report_values[2]}/reject", json={"version": 1, "reason": "duplicate_row"})
     logged_in.post(f"/api/reports/{report}/patient", json={"patient_id": 1})
     report_ = verify_chain(db, settings.data_dir / "audit_anchor")
     assert report_.ok and report_.anchor_ok and report_.rows == 4
