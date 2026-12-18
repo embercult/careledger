@@ -47,3 +47,12 @@ def test_dates():
     assert date_ok(date(2099, 1, 1), None).result == "fail"
     assert date_ok(date(1985, 1, 1), None).result == "fail"
     assert date_ok(None, None).result == "fail"
+
+
+def test_value_on_strict_bound_is_abnormal():
+    from careledger.validate import abnormal, flag_consistent
+
+    assert abnormal(200, "<200", None) and flag_consistent(200, "", "<200").result == "fail"
+    assert not abnormal(200, "<=200", None) and flag_consistent(200, "", "<=200").result == "pass"
+    assert abnormal(5, ">5", None) and not abnormal(5, ">=5", None)
+    assert not abnormal(12.0, "12.0 - 15.5", None)  # a printed interval includes its ends

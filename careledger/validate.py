@@ -24,22 +24,28 @@ def _f(s: str) -> float:
     return float(s.replace(",", ""))
 
 
-def parse_range(text: str | None) -> tuple[float | None, float | None] | None:
+def _bounds(text: str | None) -> tuple[float | None, float | None, bool, bool] | None:
+    """(low, high, low_strict, high_strict): "<200" excludes 200 itself; "12.0 - 15.5" and "<=200" include their ends."""
     t = (text or "").strip()
     if m := re.fullmatch(rf"{_NUM}\s*[-–]\s*{_NUM}", t):
-        return _f(m.group(1)), _f(m.group(2))
-    if m := re.fullmatch(rf"<=?\s*{_NUM}", t):
-        return None, _f(m.group(1))
-    if m := re.fullmatch(rf">=?\s*{_NUM}", t):
-        return _f(m.group(1)), None
+        return _f(m.group(1)), _f(m.group(2)), False, False
+    if m := re.fullmatch(rf"<(=?)\s*{_NUM}", t):
+        return None, _f(m.group(2)), False, m.group(1) == ""
+    if m := re.fullmatch(rf">(=?)\s*{_NUM}", t):
+        return _f(m.group(2)), None, m.group(1) == "", False
     return None
 
 
-def _outside(value: float, rng: tuple[float | None, float | None]) -> str:
-    low, high = rng
-    if low is not None and value < low:
+def parse_range(text: str | None) -> tuple[float | None, float | None] | None:
+    b = _bounds(text)
+    return None if b is None else (b[0], b[1])
+
+
+def _outside(value: float, b: tuple[float | None, float | None, bool, bool]) -> str:
+    low, high, low_strict, high_strict = b
+    if low is not None and (value < low or (low_strict and value == low)):
         return "L"
-    if high is not None and value > high:
+    if high is not None and (value > high or (high_strict and value == high)):
         return "H"
     return ""
 
@@ -54,7 +60,7 @@ def plausible(n: Normalised, lab_test: LabTest | None) -> Check:
 
 
 def flag_consistent(value: float | None, flag_raw: str | None, range_raw: str | None) -> Check:
-    rng = parse_range(range_raw)
+    rng = _bounds(range_raw)
     if value is None or rng is None:
         return Check("n/a", "no numeric value or printed range")
     expected = _outside(value, rng)
@@ -70,7 +76,7 @@ def flag_consistent(value: float | None, flag_raw: str | None, range_raw: str | 
 def abnormal(value: float | None, range_raw: str | None, flag_raw: str | None) -> bool:
     if (flag_raw or "").strip():
         return True
-    rng = parse_range(range_raw)
+    rng = _bounds(range_raw)
     return value is not None and rng is not None and bool(_outside(value, rng))
 
 

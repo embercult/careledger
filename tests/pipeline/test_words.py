@@ -74,3 +74,20 @@ def test_scanned_pdf_falls_back_to_ocr(db, settings, report18):
     _page_image(pdf).save(buf, format="PDF", resolution=200)
     pages, words, _ = _run(db, settings, buf.getvalue())
     assert pages[0].word_source == "ocr" and pages[0].text_layer_ok is False and len(words[1]) > 50
+
+
+def test_text_over_page_image_is_not_a_usable_text_layer(tmp_path, report18):
+    from io import BytesIO
+
+    from PIL import Image
+
+    from careledger.pipeline.words import page_image_coverage, text_layer_usable
+    from careledger.words import Word
+
+    buf = BytesIO()
+    Image.new("RGB", (1240, 1754), "white").save(buf, format="PDF")  # a scanner app's page: one full-page image
+    scanned = buf.getvalue()
+    pdf, _ = report18
+    assert page_image_coverage(scanned, 1) > 0.9 and page_image_coverage(pdf, 1) < 0.5
+    words = [Word(f"w{i}", "x", 0, 0, 1, 1) for i in range(30)]
+    assert text_layer_usable(words, coverage=0.95) is False and text_layer_usable(words, coverage=0.1) is True

@@ -44,6 +44,28 @@ def text_layer_ok(words: list[Word]) -> bool:
     return len(words) >= MIN_TEXT_LAYER_WORDS and not any("\ufffd" in w.text for w in words)
 
 
+MAX_IMAGE_COVERAGE = 0.5  # more than this under the text: a scan with another app's text layer, i.e. a photo
+
+
+def page_image_coverage(pdf_bytes: bytes, page_no: int) -> float:
+    """Share of the page covered by its largest image."""
+    import pdfplumber
+
+    with pdfplumber.open(BytesIO(pdf_bytes)) as pdf:
+        page = pdf.pages[page_no - 1]
+        area = float(page.width * page.height) or 1.0
+        best = 0.0
+        for im in page.images:
+            w = max(0.0, min(im["x1"], page.width) - max(im["x0"], 0))
+            h = max(0.0, min(im["bottom"], page.height) - max(im["top"], 0))
+            best = max(best, w * h / area)
+    return best
+
+
+def text_layer_usable(words: list[Word], *, coverage: float) -> bool:
+    return text_layer_ok(words) and coverage <= MAX_IMAGE_COVERAGE
+
+
 def handle_words(engine: Engine, claim: Claim, *, data_dir: Path) -> str | None:
     data_dir = Path(data_dir)
     with engine.connect() as c:
@@ -57,7 +79,7 @@ def handle_words(engine: Engine, claim: Claim, *, data_dir: Path) -> str | None:
         words, source, ok = [], "ocr", None
         if is_pdf:
             words = text_layer_words(original, p.page_no)
-            ok = text_layer_ok(words)
+            ok = text_layer_usable(words, coverage=page_image_coverage(original, p.page_no))
             source = "text_layer" if ok else "ocr"
         if source == "ocr":
             words = ocr_words(Image.open(data_dir / p.image_ref))
