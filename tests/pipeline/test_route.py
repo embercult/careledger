@@ -182,7 +182,7 @@ def test_reject_during_routing_is_never_undone(db, settings):
     outcome = []
     conn = db.connect()
     tx = conn.begin()
-    route_report(conn, report)  # holds the report's report_value locks until commit
+    route_report(conn, report)  # holds the report's value locks until commit
 
     def reject():
         try:

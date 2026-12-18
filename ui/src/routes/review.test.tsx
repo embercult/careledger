@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { factItem } from "../review/fixtures";
+import { valueItem } from "../review/fixtures";
 import { json, mockServer } from "../test/server";
 import { ME, renderApp } from "../test/render";
 
@@ -15,17 +15,17 @@ function setup(first: unknown) {
   return server;
 }
 
-/** Enter is ignored for 300 ms after a value appears, so a reviewer sees it before accepting it. */
+/** Enter is ignored for 300 ms after a value appears, so a caregiver sees it before accepting it. */
 const settle = () => new Promise((r) => setTimeout(r, 350));
 
 const posted = (server: ReturnType<typeof setup>, suffix: string) =>
   server.calls.filter((c) => c.method === "POST" && c.path.endsWith(suffix));
 
 test("enter verifies and loads the next item", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/verify", () => {
-    server.on("GET /api/review/next", factItem({ id: "f2", label_text: "Urea", value_raw: "32" }));
-    return json({ fact_id: "f1", status: "verified", corrected: false });
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/verify", () => {
+    server.on("GET /api/review/next", valueItem({ id: "f2", label_text: "Urea", value_raw: "32" }));
+    return json({ value_id: "f1", status: "verified", corrected: false });
   });
   renderApp("/review");
   expect(await screen.findByText("12.4")).toBeInTheDocument();
@@ -37,8 +37,8 @@ test("enter verifies and loads the next item", async () => {
 });
 
 test("edit then enter saves a correction", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/verify", { value_id: "f9", status: "verified", corrected: true });
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("e");
@@ -49,8 +49,8 @@ test("edit then enter saves a correction", async () => {
 });
 
 test("reject requires a reason", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/reject", { fact_id: "f1", status: "rejected" });
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/reject", { value_id: "f1", status: "rejected" });
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("r");
@@ -62,9 +62,9 @@ test("reject requires a reason", async () => {
 });
 
 test("review shows conflict and reloads", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/verify", () => {
-    server.on("GET /api/review/next", factItem({ id: "f2", label_text: "Creatinine", value_raw: "0.9" }));
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/verify", () => {
+    server.on("GET /api/review/next", valueItem({ id: "f2", label_text: "Creatinine", value_raw: "0.9" }));
     return json({ detail: "changed" }, 409);
   });
   renderApp("/review");
@@ -76,7 +76,7 @@ test("review shows conflict and reloads", async () => {
 });
 
 test("ungrounded badge explains the reason", async () => {
-  setup(factItem({ gates: { grounded: { result: "fail", reasons: ["not_same_row"] },
+  setup(valueItem({ gates: { grounded: { result: "fail", reasons: ["not_same_row"] },
                             unit_matches_evidence: { result: "fail" } }, unit_raw: "gm/dl", unit_text: "gm/md" }, "ungrounded"));
   renderApp("/review");
   expect(await screen.findByText(/could not confirm this value on the page/i)).toBeInTheDocument();
@@ -85,17 +85,17 @@ test("ungrounded badge explains the reason", async () => {
 });
 
 test("on a photo, a garbled OCR unit is evidence and the model's unit is shown", async () => {
-  setup(factItem({ gates: { grounded: { result: "pass" }, image_page: true,
+  setup(valueItem({ gates: { grounded: { result: "pass" }, image_page: true,
                             unit_matches_evidence: { result: "fail", page_text: "7p/6" } }, unit_raw: "g/dL", unit_text: null }));
   renderApp("/review");
   expect(await screen.findByText(/model read the unit as “g\/dL”; the page text \(OCR\) reads “7p\/6”/i)).toBeInTheDocument();
 });
 
 test("a disputed photo unit needs an explicit choice: Enter does not verify", async () => {
-  const server = setup(factItem({ gates: { grounded: { result: "pass" }, image_page: true,
+  const server = setup(valueItem({ gates: { grounded: { result: "pass" }, image_page: true,
                                            unit_matches_evidence: { result: "fail", page_text: "mmol/L" } },
                                   unit_raw: "mg/dL", unit_text: null }));
-  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  server.on("POST /api/values/f1/verify", { value_id: "f9", status: "verified", corrected: true });
   renderApp("/review");
   await screen.findByText("12.4");
   await settle();
@@ -108,7 +108,7 @@ test("a disputed photo unit needs an explicit choice: Enter does not verify", as
 
 test("same-report question: Y merges, Enter does nothing", async () => {
   const page = (id: number) => ({ page_id: id, page_image_url: `/api/pages/${id}/image`, page_width_px: 1000, page_height_px: 1400 });
-  const server = setup({ item_id: 7, kind: "grouping", reason: "same_report: test", report_id: "r2", fact: null,
+  const server = setup({ item_id: 7, kind: "grouping", reason: "same_report: test", report_id: "r2", report_value: null,
                          page: page(2), other_report_id: "r1", other_page: page(1) });
   server.on("POST /api/review/7/grouping", () => {
     server.on("GET /api/review/next", null);
@@ -124,14 +124,14 @@ test("same-report question: Y merges, Enter does nothing", async () => {
 });
 
 test("an amended value says what it changed from", async () => {
-  setup(factItem({ gates: { grounded: { result: "pass" },
+  setup(valueItem({ gates: { grounded: { result: "pass" },
                             grouping_certain: { result: "fail", detail: "changed from 6.1 in the report of 12/08/2026 it amends" } } }));
   renderApp("/review");
   expect(await screen.findByText(/changed from 6\.1 in the report of 12\/08\/2026/i)).toBeInTheDocument();
 });
 
 test("patient item assigns with key 1", async () => {
-  const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null, page: null });
+  const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", report_value: null, page: null });
   server.on("POST /api/reports/r1/patient", () => {
     server.on("GET /api/review/next", null);
     return json({ report_id: "r1", patient_id: 1 });
@@ -144,7 +144,7 @@ test("patient item assigns with key 1", async () => {
 });
 
 test("page item can be dismissed", async () => {
-  const server = setup({ item_id: 9, kind: "page", reason: "page_unreadable_by_model", report_id: "r1", fact: null,
+  const server = setup({ item_id: 9, kind: "unreadable_page", reason: "page_unreadable_by_model", report_id: "r1", report_value: null,
     page: { page_id: 7, page_image_url: "/api/pages/7/image", page_width_px: 2000, page_height_px: 2828 } });
   server.on("POST /api/review/9/dismiss", { item_id: 9, status: "dismissed" });
   renderApp("/review");
@@ -155,8 +155,8 @@ test("page item can be dismissed", async () => {
 });
 
 test("enter on a focused button does not verify", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/verify", { fact_id: "f1", status: "verified", corrected: false });
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/verify", { value_id: "f1", status: "verified", corrected: false });
   renderApp("/review");
   await screen.findByText("12.4");
   await settle();
@@ -170,7 +170,7 @@ test("enter on a focused button does not verify", async () => {
 });
 
 test("enter right after a value appears is ignored", async () => {
-  const server = setup(factItem());
+  const server = setup(valueItem());
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("{Enter}");
@@ -178,12 +178,12 @@ test("enter right after a value appears is ignored", async () => {
 });
 
 test("a held-down Enter verifies one value, not a run of them", async () => {
-  const server = setup(factItem());
+  const server = setup(valueItem());
   let n = 0;
-  server.on("POST /api/facts/f1/verify", () => {
+  server.on("POST /api/values/f1/verify", () => {
     n += 1;
-    server.on("GET /api/review/next", factItem({ id: `f${n + 1}`, label_text: `Test${n}` }));
-    return json({ fact_id: "f1", status: "verified", corrected: false });
+    server.on("GET /api/review/next", valueItem({ id: `f${n + 1}`, label_text: `Test${n}` }));
+    return json({ value_id: "f1", status: "verified", corrected: false });
   });
   renderApp("/review");
   await screen.findByText("12.4");
@@ -206,8 +206,8 @@ test("a failed queue load is an error, not an all-clear", async () => {
 });
 
 test("saving an unchanged edit is a plain verify", async () => {
-  const server = setup(factItem({ unit_raw: null, unit_text: null }));
-  server.on("POST /api/facts/f1/verify", { fact_id: "f1", status: "verified", corrected: false });
+  const server = setup(valueItem({ unit_raw: null, unit_text: null }));
+  server.on("POST /api/values/f1/verify", { value_id: "f1", status: "verified", corrected: false });
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("e");
@@ -216,8 +216,8 @@ test("saving an unchanged edit is a plain verify", async () => {
 });
 
 test("only the changed field is sent as a correction", async () => {
-  const server = setup(factItem());
-  server.on("POST /api/facts/f1/verify", { fact_id: "f9", status: "verified", corrected: true });
+  const server = setup(valueItem());
+  server.on("POST /api/values/f1/verify", { value_id: "f9", status: "verified", corrected: true });
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("e");
@@ -228,7 +228,7 @@ test("only the changed field is sent as a correction", async () => {
 });
 
 test("an empty value cannot be saved", async () => {
-  const server = setup(factItem());
+  const server = setup(valueItem());
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("e");
@@ -240,7 +240,7 @@ test("an empty value cannot be saved", async () => {
 });
 
 test("escape leaves edit mode from inside the field", async () => {
-  setup(factItem());
+  setup(valueItem());
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("e");
@@ -250,7 +250,7 @@ test("escape leaves edit mode from inside the field", async () => {
 });
 
 test("reject focuses the reasons and forgets a cancelled choice", async () => {
-  setup(factItem());
+  setup(valueItem());
   renderApp("/review");
   await screen.findByText("12.4");
   await userEvent.keyboard("r");
@@ -262,16 +262,16 @@ test("reject focuses the reasons and forgets a cancelled choice", async () => {
 });
 
 test("the patient question shows the report's first page", async () => {
-  setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", fact: null,
+  setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", report_value: null,
           page: { page_id: 7, page_image_url: "/api/pages/7/image", page_width_px: 2000, page_height_px: 2828 } });
   renderApp("/review");
   expect(await screen.findByText(/whose report is this/i)).toBeInTheDocument();
   expect(screen.getByAltText("Original report page")).toHaveAttribute("src", "/api/pages/7/image");
 });
 
-test("fact panel lists why the value needs review", async () => {
-  setup(factItem({ gates: { grounded: { result: "pass", reasons: [] }, layout_trusted: { result: "fail", detail: "" },
-                            patient_resolved: { result: "fail" }, read_b_agrees: { result: "pass" },
+test("reportValue panel lists why the value needs review", async () => {
+  setup(valueItem({ gates: { grounded: { result: "pass", reasons: [] }, layout_trusted: { result: "fail", detail: "" },
+                            patient_resolved: { result: "fail" }, table_read_agrees: { result: "pass" },
                             always_review: { abnormal: true, image_page: false } } }));
   renderApp("/review");
   const why = await screen.findByRole("list", { name: /why this needs your review/i });

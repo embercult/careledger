@@ -1,4 +1,4 @@
-"""Run one slice through the real pipeline, then the simulated caregiver, and score every report_value."""
+"""Run one slice through the real pipeline, then the simulated caregiver, and score every value."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -95,7 +95,7 @@ def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
 
 def score_values(report_values, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_parent: set = frozenset()
                 ) -> list[ValueOutcome]:
-    """`routed`: report_value id -> the row as routing left it, before the simulated caregiver acted. An auto-checked value
+    """`routed`: value id -> the row as routing left it, before the simulated caregiver acted. An auto-checked value
     is judged on that snapshot: a later correction (after a revocation) does not undo what a user saw meanwhile."""
     out = []
     for f in report_values:

@@ -2,7 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
-export type FactView = Schemas["FactView"];
+export type ValueView = Schemas["ValueView"];
 export type ReviewItem = Schemas["ReviewItem"];
 export type DocumentRow = Schemas["DocumentRow"];
 export type Patient = Schemas["Patient"];

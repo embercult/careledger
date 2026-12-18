@@ -6,8 +6,8 @@ import "./trace.css";
 
 const GATE_ORDER = Object.keys(GATE_TEXT);
 const STATUS_TEXT: Record<string, string> = {
-  auto_accepted: "auto-checked, not yet reviewed", needs_review: "waiting for review", verified: "checked by a family member",
-  rejected: "rejected", superseded: "replaced by a correction", extracted: "extracted",
+  auto_checked: "auto-checked, not yet reviewed", needs_review: "waiting for review", verified: "checked by a family member",
+  rejected: "rejected", replaced: "replaced by a correction", extracted: "extracted",
 };
 
 type Gate = { result?: string; detail?: string };
@@ -55,7 +55,7 @@ export function TracePage() {
       <div className="gates-wrap">
         <table aria-label="Gates per value" className="gates">
           <thead><tr><th>Value</th><th>Status</th>{GATE_ORDER.map((g) => <th key={g} title={GATE_TEXT[g]}>{g.replace(/_/g, " ")}</th>)}<th>Always review</th></tr></thead>
-          <tbody>{t.facts.map((f: Schemas["TraceFact"]) => {
+          <tbody>{t.report_values.map((f: Schemas["TraceValue"]) => {
             const always = Object.entries((f.gates["always_review"] ?? {}) as Record<string, boolean>).filter(([, on]) => on);
             return (
               <tr key={f.id}>

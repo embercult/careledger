@@ -1,4 +1,4 @@
-"""Scoring: what a user would be shown (auto-checked or verified report_values) against the ground truth."""
+"""Scoring: what a user would be shown (auto-checked or verified values) against the ground truth."""
 from __future__ import annotations
 
 import re
@@ -16,7 +16,7 @@ class ValueOutcome:
     doc_id: str
     routed_status: str  # after routing, before the simulated caregiver
     final_status: str  # after the simulated caregiver
-    matched: bool  # extracted report_value corresponds to a ground-truth row
+    matched: bool  # extracted value corresponds to a ground-truth row
     value_ok: bool  # model read's value (before review) equals the truth
     shown: bool  # final status is auto_checked or verified
     critical: bool  # shown, and its value/unit/lab_test is wrong or it is not a real row
@@ -96,7 +96,7 @@ def f1(p: float, r: float) -> float:
 
 
 def bootstrap_ci(docs: list[DocOutcome], n: int = 2000, seed: int = 0) -> tuple[float, float]:
-    """95 % interval for the critical-error rate among shown report_values, resampling whole documents (report_values of one
+    """95 % interval for the critical-error rate among shown values, resampling whole documents (values of one
     report are correlated)."""
     per_doc = np.array([[sum(1 for f in d.report_values if f.shown and f.critical), sum(1 for f in d.report_values if f.shown)]
                         for d in docs], dtype=float)

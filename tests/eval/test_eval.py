@@ -37,7 +37,7 @@ def test_bootstrap_resamples_documents():
     docs = [DocOutcome("bad", "A", "digital", 10, [_report_value("bad", critical=True) for _ in range(10)], 1, 1.0)]
     docs += [DocOutcome(f"d{i}", "A", "digital", 10, [_report_value(f"d{i}") for _ in range(10)], 1, 1.0) for i in range(9)]
     lo, hi = bootstrap_ci(docs, n=2000, seed=0)
-    assert lo == 0.0 and hi >= 0.15  # report_value-level resampling would give roughly 0.05-0.16
+    assert lo == 0.0 and hi >= 0.15  # value-level resampling would give roughly 0.05-0.16
 
 
 def test_zero_errors_reported_as_upper_bound():

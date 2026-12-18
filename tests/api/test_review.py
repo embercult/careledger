@@ -13,7 +13,7 @@ from tests.runner.helpers import make_document
 
 
 def seed_report(db, settings, n=3, statuses=None, patient=None, collection=date(2026, 2, 15)):
-    """A document with one page, one report and n report_values (and their review items), without running the pipeline."""
+    """A document with one page, one report and n values (and their review items), without running the pipeline."""
     doc = make_document(db)
     from careledger.blobs import store
 

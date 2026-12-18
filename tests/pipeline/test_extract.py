@@ -183,7 +183,7 @@ def test_unreadable_page_becomes_a_page_item_that_can_be_dismissed(db, settings,
     _extract_with(db, settings, sdk)
     (item,) = _q(db, "SELECT id, kind, reason, page_id FROM review_queue WHERE kind = 'unreadable_page'")
     assert item.reason == "page_unreadable_by_model" and item.page_id is not None
-    for f in _report_values(db):  # clear the report_value items
+    for f in _report_values(db):  # clear the value items
         logged_in_client.post(f"/api/values/{f.id}/verify", json={"version": f.version})
     nxt = logged_in_client.get("/api/review/next").json()
     assert nxt["kind"] == "unreadable_page" and nxt["item_id"] == item.id

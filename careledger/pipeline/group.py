@@ -62,7 +62,7 @@ def group_document(conn: Connection, document_id) -> list:
     reports = conn.execute(select(r).where(r.c.document_id == document_id).order_by(r.c.created_at)).all()
     if not reports:
         return []
-    # Lock the document's report_values before anything takes the audit lock (route_report's locking rule).
+    # Lock the document's values before anything takes the audit lock (route_report's locking rule).
     conn.execute(select(f.c.id).where(f.c.report_id.in_([x.id for x in reports])).order_by(f.c.id).with_for_update())
     if all(x.grouped for x in reports):
         return [x.id for x in reports]
@@ -148,7 +148,7 @@ def _label(x) -> str:
 
 
 def _values(conn, report_id) -> tuple[dict[str, tuple], set[str]]:
-    """(label -> (value as printed, normalised value, report_value id) for labels printed once; labels printed more than
+    """(label -> (value as printed, normalised value, value id) for labels printed once; labels printed more than
     once). A repeated label (glucose fasting and PP both 'Glucose', % and absolute counts) is never matched by name."""
     rows = _live(conn, report_id)
     counts: dict[str, int] = {}

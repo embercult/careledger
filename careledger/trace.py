@@ -1,4 +1,4 @@
-"""Per-document trace (design §2 goal 9): every step attempt, every Gemini call, every report_value's gates."""
+"""Per-document trace (design §2 goal 9): every step attempt, every Gemini call, every value's gates."""
 from __future__ import annotations
 
 from sqlalchemy import select

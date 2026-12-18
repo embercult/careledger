@@ -7,12 +7,12 @@ import { ME, renderApp } from "../test/render";
 const BRIEF = {
   patient: { id: 1, display_name: "Sushila Devi" },
   note: "Only human-verified values are included.",
-  analytes: [
-    { analyte_key: "hba1c", label: "HbA1c", values: [
-      { fact_id: "a", value: "6.4", unit: "%", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" },
-      { fact_id: "b", value: "6.1", unit: "%", collection_date: "2026-01-10", document_id: "9a77b001-2222", page_no: 2, reviewed_by: "Sibling" }] },
-    { analyte_key: "urea", label: "Urea", values: [
-      { fact_id: "c", value: "32", unit: "mg/dL", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" }] },
+  lab_tests: [
+    { lab_test_key: "hba1c", label: "HbA1c", values: [
+      { value_id: "a", value: "6.4", unit: "%", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" },
+      { value_id: "b", value: "6.1", unit: "%", collection_date: "2026-01-10", document_id: "9a77b001-2222", page_no: 2, reviewed_by: "Sibling" }] },
+    { lab_test_key: "urea", label: "Urea", values: [
+      { value_id: "c", value: "32", unit: "mg/dL", collection_date: "2026-04-02", document_id: "0f3c9a2e-1111", page_no: 1, reviewed_by: "Viplav" }] },
   ],
 };
 
@@ -34,7 +34,7 @@ test("brief shows exactly the server's verified list and says so", async () => {
   expect(rows[0]).toHaveTextContent("6.1");
 });
 
-test("each value cites page and reviewer", async () => {
+test("each value cites page and caregiver", async () => {
   setup();
   renderApp("/patients/1/brief");
   expect(await screen.findAllByText(/report 0f3c9a2e, page 1, checked by Viplav/i)).toHaveLength(2);  // HbA1c and Urea

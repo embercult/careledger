@@ -86,7 +86,7 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
               {d.reports_note && <span className="muted"> · {d.reports_note}</span>}
               {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
             </td>
-            <td>{d.channel === "whatsapp" ? `WhatsApp · ${d.sender ?? "a family phone"}` : (d.uploaded_by ?? "—")}</td>
+            <td>{d.channel === "whatsapp" ? `WhatsApp · ${d.sent_by ?? "a family phone"}` : (d.uploaded_by ?? "—")}</td>
             <td>{d.status !== "rejected" && (
               <Link to="/documents/$documentId/trace" params={{ documentId: d.id }}>Trace</Link>
             )}</td>

@@ -10,7 +10,7 @@ interface Props {
   citedIds: string[];
 }
 
-/** The original page with the fact's row outlined and the cited words filled. The SVG overlay works in page
+/** The original page with the reportValue's row outlined and the cited words filled. The SVG overlay works in page
  *  pixels (viewBox) so the highlight stays on the words at whatever size the image is displayed. */
 export function PageCrop({ imageUrl, pageWidth, pageHeight, bbox, words, citedIds }: Props) {
   const frame = useRef<HTMLDivElement>(null);

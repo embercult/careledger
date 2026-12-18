@@ -108,4 +108,4 @@ def test_the_documents_list_shows_the_channel_and_the_family_member(client, db, 
     _run(db, settings, media)
     assert client.post("/api/login", json={"name": "Viplav", "password": "pw"}).status_code == 200
     [doc] = client.get("/api/documents").json()
-    assert doc["channel"] == "whatsapp" and doc["family_phone"] == "Mum"  # the allowed family_phone's label, not the number
+    assert doc["channel"] == "whatsapp" and doc["sent_by"] == "Mum"  # the family phone's label, not the number

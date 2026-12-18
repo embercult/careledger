@@ -50,7 +50,7 @@ export function reasonText(code: string | null | undefined): string {
 export const GATE_TEXT: Record<string, string> = {
   approved_source: "the file is not from an approved source",
   grounded: "the value could not be confirmed on the page",
-  read_b_agrees: "the second, rule-based read of the table did not find the same value",
+  table_read_agrees: "the second, rule-based read of the table did not find the same value",
   exact_alias_loinc: "the test name is not one CareLedger knows exactly",
   unit_valid: "the unit is not in the unit table",
   value_plausible: "the value is outside plausible limits — possibly a misread",

@@ -8,7 +8,7 @@ from careledger.eval.metrics import DocOutcome, bootstrap_ci, f1, summarise
 
 def format_rate(errors: int, n: int, ci: tuple[float, float] | None = None) -> str:
     if n == 0:
-        return "no report_values shown"
+        return "no values shown"
     if errors == 0:
         return f"0 of {n} (≤ {300 / n:.1f} %, 95 % upper bound 3/N)"
     text = f"{errors} of {n} ({100 * errors / n:.1f} %"

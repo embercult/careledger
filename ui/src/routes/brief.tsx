@@ -3,7 +3,7 @@ import { api, type Brief, unwrap } from "../api/client";
 import { briefRoute } from "../router";
 import "./brief.css";
 
-const cite = (v: Brief["analytes"][number]["values"][number]) =>
+const cite = (v: Brief["lab_tests"][number]["values"][number]) =>
   `report ${v.document_id.slice(0, 8)}, page ${v.page_no}, checked by ${v.reviewed_by ?? "unknown"}`;
 
 export function BriefPage() {
@@ -25,13 +25,13 @@ export function BriefPage() {
           Each value names the report page it came from and who checked it.</p>
         <button className="no-print" onClick={() => window.print()}>Print</button>
       </header>
-      {b.analytes.length === 0 ? (
+      {b.lab_tests.length === 0 ? (
         <p className="muted">No checked values yet.</p>
       ) : (
         <table>
           <thead><tr><th>Test</th><th>Latest</th><th>Date</th><th>Earlier</th></tr></thead>
           <tbody>
-            {b.analytes.map((a) => {
+            {b.lab_tests.map((a) => {
               const [latest, ...earlier] = a.values;
               return (
                 <tr key={a.label}>
@@ -39,7 +39,7 @@ export function BriefPage() {
                   <td><strong>{latest?.value} {latest?.unit}</strong>{latest && <div className="cite">{cite(latest)}</div>}</td>
                   <td>{latest?.collection_date ?? "—"}</td>
                   <td>{earlier.slice(0, 3).map((v) => (
-                    <div key={v.fact_id}>{v.value} {v.unit} <span className="muted">({v.collection_date ?? "date unknown"})</span>
+                    <div key={v.value_id}>{v.value} {v.unit} <span className="muted">({v.collection_date ?? "date unknown"})</span>
                       <div className="cite">{cite(v)}</div></div>
                   ))}</td>
                 </tr>

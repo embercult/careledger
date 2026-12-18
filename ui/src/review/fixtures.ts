@@ -1,6 +1,6 @@
-import type { FactView, ReviewItem } from "../api/client";
+import type { ValueView, ReviewItem } from "../api/client";
 
-export function fact(over: Partial<FactView> = {}): FactView {
+export function reportValue(over: Partial<ValueView> = {}): ValueView {
   return {
     id: "f1", report_id: "r1", page_id: 7, page_no: 1, page_image_url: "/api/pages/7/image",
     page_width_px: 2000, page_height_px: 2828, label_raw: "Haemoglobin", label_text: "Haemoglobin",
@@ -13,6 +13,6 @@ export function fact(over: Partial<FactView> = {}): FactView {
   };
 }
 
-export function factItem(over: Partial<FactView> = {}, reason = "step2_review_all"): ReviewItem {
-  return { item_id: 1, kind: "fact", reason, report_id: "r1", fact: fact(over), page: null };
+export function valueItem(over: Partial<ValueView> = {}, reason = "step2_review_all"): ReviewItem {
+  return { item_id: 1, kind: "value", reason, report_id: "r1", report_value: reportValue(over), page: null };
 }

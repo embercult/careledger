@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         if reason:
             return JSONResponse({"reason": reason}, status_code=400)
         result = ingest(engine, settings, guard, data=data, filename=file.filename or "", mime=file.content_type or "",
-                        channel="upload", channel_message_id=None, family_phone=user["name"], user_id=user["id"])
+                        channel="upload", channel_message_id=None, family_phone=None, user_id=user["id"])
         body = {"document_id": str(result.document_id), "status": result.status,
                 "duplicate_of": str(result.duplicate_of) if result.duplicate_of else None, "reason": result.reason}
         return JSONResponse(body, status_code=422 if result.status == "rejected" else 201)
@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
                  "reports_note": _reports_note(by_doc.get(r.id, [])), "channel": r.channel,
                  # a family member's label (never the phone number) for WhatsApp; the uploader for the web
-                 "family_phone": (r.sender_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
+                 "sent_by": (r.sender_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
                 for r in rows]
 
     _mount_ui(app)

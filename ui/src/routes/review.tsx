@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { api, ApiError, unwrap } from "../api/client";
-import { type Change, FactPanel } from "../review/FactPanel";
+import { type Change, ValuePanel } from "../review/ValuePanel";
 import { PageCrop } from "../review/PageCrop";
 import { GroupingPanel } from "../review/GroupingPanel";
 import { PageItem } from "../review/PageItem";
@@ -29,20 +29,20 @@ export function ReviewPage() {
   });
 
   const item = next.data;
-  const fact = item?.fact ?? null;
+  const reportValue = item?.report_value ?? null;
 
   const verify = useCallback((change?: Change) => {
-    if (!fact) return;
-    const body = { version: fact.version, ...(change ?? {}) };
-    act.mutate(() => api.POST("/api/facts/{fact_id}/verify", { params: { path: { fact_id: fact.id } }, body }),
-      { onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${fact.label_text ?? fact.label_raw} ${change?.value ?? fact.value_raw} ${change?.unit ?? fact.unit_text ?? ""}` }) });
-  }, [fact, act]);
+    if (!reportValue) return;
+    const body = { version: reportValue.version, ...(change ?? {}) };
+    act.mutate(() => api.POST("/api/values/{value_id}/verify", { params: { path: { value_id: reportValue.id } }, body }),
+      { onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
+  }, [reportValue, act]);
 
   const reject = useCallback((reason: string) => {
-    if (!fact) return;
-    act.mutate(() => api.POST("/api/facts/{fact_id}/reject", { params: { path: { fact_id: fact.id } }, body: { version: fact.version, reason } }),
-      { onSuccess: () => setMsg({ kind: "status", text: `Rejected · ${fact.label_text ?? fact.label_raw}` }) });
-  }, [fact, act]);
+    if (!reportValue) return;
+    act.mutate(() => api.POST("/api/values/{value_id}/reject", { params: { path: { value_id: reportValue.id } }, body: { version: reportValue.version, reason } }),
+      { onSuccess: () => setMsg({ kind: "status", text: `Rejected · ${reportValue.label_text ?? reportValue.label_raw}` }) });
+  }, [reportValue, act]);
 
   const assign = useCallback((patientId: number) => {
     if (!item?.report_id) return;
@@ -93,19 +93,19 @@ export function ReviewPage() {
     <section className="review">
       {banner}
       {skipped.includes(item.item_id) && <p className="muted">You skipped this one; it is the next in line again.</p>}
-      {item.kind === "fact" && fact && (
+      {item.kind === "value" && reportValue && (
         <div className="review-grid">
-          <PageCrop key={fact.id} imageUrl={fact.page_image_url} pageWidth={fact.page_width_px} pageHeight={fact.page_height_px}
-                    bbox={fact.bbox ?? null} words={fact.row_words} citedIds={fact.cited_word_ids} />
-          <FactPanel key={`${fact.id}:${fact.version}`} fact={fact} busy={act.isPending} onVerify={verify} onReject={reject} onSkip={skip} />
+          <PageCrop key={reportValue.id} imageUrl={reportValue.page_image_url} pageWidth={reportValue.page_width_px} pageHeight={reportValue.page_height_px}
+                    bbox={reportValue.bbox ?? null} words={reportValue.row_words} citedIds={reportValue.cited_word_ids} />
+          <ValuePanel key={`${reportValue.id}:${reportValue.version}`} reportValue={reportValue} busy={act.isPending} onVerify={verify} onReject={reject} onSkip={skip} />
         </div>
       )}
       {item.kind === "patient" && <PatientPicker patients={patients.data ?? []} page={item.page} busy={act.isPending} onPick={assign} />}
-      {((item.kind === "fact" && !fact) || (item.kind === "page" && !item.page)) && (
+      {((item.kind === "value" && !reportValue) || (item.kind === "unreadable_page" && !item.page)) && (
         <p role="alert" className="toast alert">This review item is incomplete; reload the page.</p>
       )}
       {item.kind === "grouping" && <GroupingPanel item={item} busy={act.isPending} onAnswer={answerGrouping} />}
-      {item.kind === "page" && item.page && <PageItem item={item} busy={act.isPending} onDismiss={dismiss} />}
+      {item.kind === "unreadable_page" && item.page && <PageItem item={item} busy={act.isPending} onDismiss={dismiss} />}
     </section>
   );
 }

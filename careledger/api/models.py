@@ -40,7 +40,7 @@ class DocumentRow(BaseModel):
     uploaded_by: str | None
     reports_note: str | None = None
     channel: str = "upload"
-    family_phone: str | None = None
+    sent_by: str | None = None  # "WhatsApp · Mum" label or the uploader; never a phone number
 
 
 class RowWord(BaseModel):
@@ -192,7 +192,7 @@ class TraceCall(BaseModel):
     ts: str | None
 
 
-class TraceFact(BaseModel):
+class TraceValue(BaseModel):
     id: str
     label: str
     value: str
@@ -212,4 +212,4 @@ class Trace(BaseModel):
     document: TraceDocument
     steps: list[TraceStep]
     llm_calls: list[TraceCall]
-    report_values: list[TraceFact]
+    report_values: list[TraceValue]

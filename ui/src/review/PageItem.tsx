@@ -10,7 +10,7 @@ export function PageItem({ item, busy, onDismiss }: { item: Schemas["ReviewItem"
     <div className="review-grid">
       <PageCrop imageUrl={page.page_image_url} pageWidth={page.page_width_px} pageHeight={page.page_height_px}
                 bbox={null} words={[]} citedIds={[]} />
-      <section className="fact-panel">
+      <section className="reportValue-panel">
         <h2>{PAGE_REASONS[item.reason] ?? "This page needs a look."}</h2>
         <p className="muted">Look at the page. If it has results you need, note them; then close this item.</p>
         <fieldset className="reject">

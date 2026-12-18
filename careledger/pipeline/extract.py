@@ -1,6 +1,6 @@
-"""`extract` step: model read per page → grounding → at most one retry with the reasons → report_values for review.
+"""`extract` step: model read per page → grounding → at most one retry with the reasons → values for review.
 
-Step 2 routes every report_value to review (table read, normalisation and auto-check are step 3). Gemini's calls happen
+Step 2 routes every value to review (table read, normalisation and auto-check are step 3). Gemini's calls happen
 before the write transaction; all writes for the document happen in one lease-fenced transaction.
 """
 from __future__ import annotations
@@ -205,6 +205,6 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
 
         enqueue(c, claim.document_id, "route")
         audit(c, actor="worker:extract", action="pipeline.extract", entity_ref=f"document:{claim.document_id}",
-              document_id=claim.document_id, reason=f"{n_values} report_values, {n_grounded} grounded")
+              document_id=claim.document_id, reason=f"{n_values} values, {n_grounded} grounded")
     write_anchor(engine, data_dir / "audit_anchor")
-    return f"{n_values} report_values, {n_grounded} grounded"
+    return f"{n_values} values, {n_grounded} grounded"

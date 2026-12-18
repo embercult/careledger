@@ -36,11 +36,11 @@
    },
    "Brief": {
     "properties": {
-     "analytes": {
+     "lab_tests": {
       "items": {
-       "$ref": "#/components/schemas/BriefAnalyte"
+       "$ref": "#/components/schemas/BriefLabTest"
       },
-      "title": "Analytes",
+      "title": "Lab Tests",
       "type": "array"
      },
      "note": {
@@ -53,15 +53,15 @@
     },
     "required": [
      "patient",
-     "analytes",
+     "lab_tests",
      "note"
     ],
     "title": "Brief",
     "type": "object"
    },
-   "BriefAnalyte": {
+   "BriefLabTest": {
     "properties": {
-     "analyte_key": {
+     "lab_test_key": {
       "anyOf": [
        {
         "type": "string"
@@ -70,7 +70,7 @@
         "type": "null"
        }
       ],
-      "title": "Analyte Key"
+      "title": "Lab Test Key"
      },
      "label": {
       "title": "Label",
@@ -85,11 +85,11 @@
      }
     },
     "required": [
-     "analyte_key",
+     "lab_test_key",
      "label",
      "values"
     ],
-    "title": "BriefAnalyte",
+    "title": "BriefLabTest",
     "type": "object"
    },
    "BriefPatient": {
@@ -127,10 +127,6 @@
       "title": "Document Id",
       "type": "string"
      },
-     "fact_id": {
-      "title": "Fact Id",
-      "type": "string"
-     },
      "page_no": {
       "title": "Page No",
       "type": "integer"
@@ -160,10 +156,14 @@
      "value": {
       "title": "Value",
       "type": "string"
+     },
+     "value_id": {
+      "title": "Value Id",
+      "type": "string"
      }
     },
     "required": [
-     "fact_id",
+     "value_id",
      "value",
      "unit",
      "collection_date",
@@ -253,7 +253,7 @@
       ],
       "title": "Reports Note"
      },
-     "sender": {
+     "sent_by": {
       "anyOf": [
        {
         "type": "string"
@@ -262,7 +262,7 @@
         "type": "null"
        }
       ],
-      "title": "Sender"
+      "title": "Sent By"
      },
      "source": {
       "title": "Source",
@@ -294,166 +294,6 @@
      "uploaded_by"
     ],
     "title": "DocumentRow",
-    "type": "object"
-   },
-   "FactView": {
-    "properties": {
-     "bbox": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "number"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Bbox"
-     },
-     "cited_word_ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Cited Word Ids",
-      "type": "array"
-     },
-     "flag_raw": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Flag Raw"
-     },
-     "gates": {
-      "additionalProperties": true,
-      "title": "Gates",
-      "type": "object"
-     },
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "label_raw": {
-      "title": "Label Raw",
-      "type": "string"
-     },
-     "label_text": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Label Text"
-     },
-     "page_height_px": {
-      "title": "Page Height Px",
-      "type": "integer"
-     },
-     "page_id": {
-      "title": "Page Id",
-      "type": "integer"
-     },
-     "page_image_url": {
-      "title": "Page Image Url",
-      "type": "string"
-     },
-     "page_no": {
-      "title": "Page No",
-      "type": "integer"
-     },
-     "page_width_px": {
-      "title": "Page Width Px",
-      "type": "integer"
-     },
-     "range_raw": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Range Raw"
-     },
-     "report_id": {
-      "title": "Report Id",
-      "type": "string"
-     },
-     "row_words": {
-      "items": {
-       "$ref": "#/components/schemas/RowWord"
-      },
-      "title": "Row Words",
-      "type": "array"
-     },
-     "status": {
-      "title": "Status",
-      "type": "string"
-     },
-     "unit_raw": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Unit Raw"
-     },
-     "unit_text": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Unit Text"
-     },
-     "value_raw": {
-      "title": "Value Raw",
-      "type": "string"
-     },
-     "version": {
-      "title": "Version",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "id",
-     "report_id",
-     "page_id",
-     "page_no",
-     "page_image_url",
-     "page_width_px",
-     "page_height_px",
-     "label_raw",
-     "label_text",
-     "value_raw",
-     "unit_raw",
-     "unit_text",
-     "range_raw",
-     "flag_raw",
-     "bbox",
-     "cited_word_ids",
-     "row_words",
-     "gates",
-     "status",
-     "version"
-    ],
-    "title": "FactView",
     "type": "object"
    },
    "GroupingBody": {
@@ -664,17 +504,17 @@
    },
    "RejectResult": {
     "properties": {
-     "fact_id": {
-      "title": "Fact Id",
-      "type": "string"
-     },
      "status": {
       "title": "Status",
+      "type": "string"
+     },
+     "value_id": {
+      "title": "Value Id",
       "type": "string"
      }
     },
     "required": [
-     "fact_id",
+     "value_id",
      "status"
     ],
     "title": "RejectResult",
@@ -682,25 +522,15 @@
    },
    "ReviewItem": {
     "properties": {
-     "fact": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/FactView"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "item_id": {
       "title": "Item Id",
       "type": "integer"
      },
      "kind": {
       "enum": [
-       "fact",
+       "value",
        "patient",
-       "page",
+       "unreadable_page",
        "grouping"
       ],
       "title": "Kind",
@@ -751,6 +581,16 @@
        }
       ],
       "title": "Report Id"
+     },
+     "report_value": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ValueView"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -790,17 +630,6 @@
    },
    "TimelinePoint": {
     "properties": {
-     "analyte_key": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Analyte Key"
-     },
      "collection_date": {
       "anyOf": [
        {
@@ -812,13 +641,20 @@
       ],
       "title": "Collection Date"
      },
-     "fact_id": {
-      "title": "Fact Id",
-      "type": "string"
-     },
      "human_verified": {
       "title": "Human Verified",
       "type": "boolean"
+     },
+     "lab_test_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lab Test Key"
      },
      "label": {
       "title": "Label",
@@ -842,11 +678,15 @@
      "value": {
       "title": "Value",
       "type": "string"
+     },
+     "value_id": {
+      "title": "Value Id",
+      "type": "string"
      }
     },
     "required": [
-     "fact_id",
-     "analyte_key",
+     "value_id",
+     "lab_test_key",
      "label",
      "value",
      "unit",
@@ -862,18 +702,18 @@
      "document": {
       "$ref": "#/components/schemas/TraceDocument"
      },
-     "facts": {
-      "items": {
-       "$ref": "#/components/schemas/TraceFact"
-      },
-      "title": "Facts",
-      "type": "array"
-     },
      "llm_calls": {
       "items": {
        "$ref": "#/components/schemas/TraceCall"
       },
       "title": "Llm Calls",
+      "type": "array"
+     },
+     "report_values": {
+      "items": {
+       "$ref": "#/components/schemas/TraceValue"
+      },
+      "title": "Report Values",
       "type": "array"
      },
      "steps": {
@@ -888,7 +728,7 @@
      "document",
      "steps",
      "llm_calls",
-     "facts"
+     "report_values"
     ],
     "title": "Trace",
     "type": "object"
@@ -1082,52 +922,6 @@
     "title": "TraceDocument",
     "type": "object"
    },
-   "TraceFact": {
-    "properties": {
-     "gates": {
-      "additionalProperties": true,
-      "title": "Gates",
-      "type": "object"
-     },
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "label": {
-      "title": "Label",
-      "type": "string"
-     },
-     "status": {
-      "title": "Status",
-      "type": "string"
-     },
-     "unit": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Unit"
-     },
-     "value": {
-      "title": "Value",
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "label",
-     "value",
-     "unit",
-     "status",
-     "gates"
-    ],
-    "title": "TraceFact",
-    "type": "object"
-   },
    "TraceStep": {
     "properties": {
      "attempts": {
@@ -1186,6 +980,52 @@
      "attempts_detail"
     ],
     "title": "TraceStep",
+    "type": "object"
+   },
+   "TraceValue": {
+    "properties": {
+     "gates": {
+      "additionalProperties": true,
+      "title": "Gates",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "value",
+     "unit",
+     "status",
+     "gates"
+    ],
+    "title": "TraceValue",
     "type": "object"
    },
    "UploadResult": {
@@ -1288,6 +1128,166 @@
     "title": "ValidationError",
     "type": "object"
    },
+   "ValueView": {
+    "properties": {
+     "bbox": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bbox"
+     },
+     "cited_word_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Cited Word Ids",
+      "type": "array"
+     },
+     "flag_raw": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flag Raw"
+     },
+     "gates": {
+      "additionalProperties": true,
+      "title": "Gates",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label_raw": {
+      "title": "Label Raw",
+      "type": "string"
+     },
+     "label_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Text"
+     },
+     "page_height_px": {
+      "title": "Page Height Px",
+      "type": "integer"
+     },
+     "page_id": {
+      "title": "Page Id",
+      "type": "integer"
+     },
+     "page_image_url": {
+      "title": "Page Image Url",
+      "type": "string"
+     },
+     "page_no": {
+      "title": "Page No",
+      "type": "integer"
+     },
+     "page_width_px": {
+      "title": "Page Width Px",
+      "type": "integer"
+     },
+     "range_raw": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Range Raw"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     },
+     "row_words": {
+      "items": {
+       "$ref": "#/components/schemas/RowWord"
+      },
+      "title": "Row Words",
+      "type": "array"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "unit_raw": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Raw"
+     },
+     "unit_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Text"
+     },
+     "value_raw": {
+      "title": "Value Raw",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "report_id",
+     "page_id",
+     "page_no",
+     "page_image_url",
+     "page_width_px",
+     "page_height_px",
+     "label_raw",
+     "label_text",
+     "value_raw",
+     "unit_raw",
+     "unit_text",
+     "range_raw",
+     "flag_raw",
+     "bbox",
+     "cited_word_ids",
+     "row_words",
+     "gates",
+     "status",
+     "version"
+    ],
+    "title": "ValueView",
+    "type": "object"
+   },
    "VerifyBody": {
     "properties": {
      "unit": {
@@ -1329,17 +1329,17 @@
       "title": "Corrected",
       "type": "boolean"
      },
-     "fact_id": {
-      "title": "Fact Id",
-      "type": "string"
-     },
      "status": {
       "title": "Status",
+      "type": "string"
+     },
+     "value_id": {
+      "title": "Value Id",
       "type": "string"
      }
     },
     "required": [
-     "fact_id",
+     "value_id",
      "status",
      "corrected"
     ],
@@ -1483,146 +1483,6 @@
      }
     },
     "summary": "Trace"
-   }
-  },
-  "/api/facts/{fact_id}": {
-   "get": {
-    "operationId": "get_fact_api_facts__fact_id__get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "fact_id",
-      "required": true,
-      "schema": {
-       "format": "uuid",
-       "title": "Fact Id",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/FactView"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Get Fact"
-   }
-  },
-  "/api/facts/{fact_id}/reject": {
-   "post": {
-    "operationId": "reject_api_facts__fact_id__reject_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "fact_id",
-      "required": true,
-      "schema": {
-       "format": "uuid",
-       "title": "Fact Id",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/RejectBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/RejectResult"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Reject"
-   }
-  },
-  "/api/facts/{fact_id}/verify": {
-   "post": {
-    "operationId": "verify_api_facts__fact_id__verify_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "fact_id",
-      "required": true,
-      "schema": {
-       "format": "uuid",
-       "title": "Fact Id",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/VerifyBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/VerifyResult"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Verify"
    }
   },
   "/api/login": {
@@ -2015,6 +1875,146 @@
      }
     },
     "summary": "Answer Grouping"
+   }
+  },
+  "/api/values/{value_id}": {
+   "get": {
+    "operationId": "get_value_api_values__value_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "value_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Value Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ValueView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Value"
+   }
+  },
+  "/api/values/{value_id}/reject": {
+   "post": {
+    "operationId": "reject_api_values__value_id__reject_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "value_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Value Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RejectResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reject"
+   }
+  },
+  "/api/values/{value_id}/verify": {
+   "post": {
+    "operationId": "verify_api_values__value_id__verify_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "value_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Value Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VerifyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VerifyResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Verify"
    }
   },
   "/api/whatsapp/webhook": {

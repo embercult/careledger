@@ -76,7 +76,7 @@ test("a file whose report was already received says its values are not repeated"
 });
 
 test("a file sent on WhatsApp says so and names the family member, not the number", async () => {
-  setup([doc({ channel: "whatsapp", sender: "Mum", uploaded_by: null })]);
+  setup([doc({ channel: "whatsapp", sent_by: "Mum", uploaded_by: null })]);
   renderApp("/");
   expect(await screen.findByText("WhatsApp · Mum")).toBeInTheDocument();
 });

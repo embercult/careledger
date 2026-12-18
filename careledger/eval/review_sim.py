@@ -1,8 +1,8 @@
 """The simulated caregiver (design §9 'simulated-review run'): acts only on what the review queue shows it.
 
-For each open review item of a report: chooses the true parent; for a report_value, finds the ground-truth row it
+For each open review item of a report: chooses the true parent; for a value, finds the ground-truth row it
 stands for (by lab_test, else by label) — verifies it if the value matches the page, corrects it to the printed
-value if not, rejects it if no such row exists; closes page items. It never touches auto-checked report_values:
+value if not, rejects it if no such row exists; closes page items. It never touches auto-checked values:
 those are exactly what the evaluation measures.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ def label_similarity(report_value, truth_label: str) -> float:
 
 def decide(report_value, truth: dict | None, claimed: bool = False) -> tuple[str, str | None, str | None]:
     """What the caregiver does with one shown value: ('verify'|'correct'|'reject'|'duplicate', new value, new unit).
-    `claimed`: another report_value of this report already stands for that row (e.g. the S.I.-unit line of a test the labels
+    `claimed`: another value of this report already stands for that row (e.g. the S.I.-unit line of a test the labels
     record once, or an older column of a cumulative table): a careful person rejects it as a duplicate."""
     if truth is None:
         return "reject", None, None
@@ -68,7 +68,7 @@ def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
 
 
 def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int) -> None:
-    with engine.connect() as c:  # rows already stood for by auto-checked report_values count as claimed
+    with engine.connect() as c:  # rows already stood for by auto-checked values count as claimed
         claimed = {id(t) for f in c.execute(select(schema.report_values).where(schema.report_values.c.report_id == report_id,
                                                                        schema.report_values.c.status == "auto_checked"))
                    if (t := match_truth(f, truth_rows)) is not None}
@@ -87,7 +87,7 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
             review.dismiss(engine, item.id, user_id, reason="page_reviewed_manually")
             continue
         if report_value is None or report_value.status not in ("needs_review", "extracted"):
-            with engine.begin() as c:  # stale item (report_value already decided)
+            with engine.begin() as c:  # stale item (value already decided)
                 c.execute(schema.review_queue.update().where(schema.review_queue.c.id == item.id)
                           .values(resolved_by=user_id, resolved_at=_dt.datetime.now(_dt.timezone.utc)))
             continue

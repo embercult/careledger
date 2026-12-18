@@ -73,6 +73,6 @@ def revoke(conn: Connection, report_id, actor: str, reason: str) -> None:
     conn.execute(update(lay).where(lay.c.fingerprint == fp)
                  .values(trusted=False, clean_verified_reports=0, revoked_at=_now()))
     # Re-route every report on the layout: values it auto-checked go back to review with their gates
-    # recomputed ('layout trust revoked'), a report_value.routed audit event and a review item.
+    # recomputed ('layout trust revoked'), a value.routed audit event and a review item.
     reroute_layout(conn, fp)
     audit(conn, actor=actor, action="layout.revoked", entity_ref=f"layout:{fp}", reason=reason)

@@ -1,8 +1,8 @@
-"""Human review: verify, correct or reject report_values; choose the patient; timeline and doctor brief (design §6).
+"""Human review: verify, correct or reject values; choose the patient; timeline and doctor brief (design §6).
 
 Every state change writes its audit event in the same transaction (actor `user:<name>`). Concurrent
 reviewers are handled by an optimistic version check: the loser gets Conflict and nothing is written.
-The doctor brief contains only `verified` report_values (decision 010).
+The doctor brief contains only `verified` values (decision 010).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ f, r, ri, p, d = schema.report_values, schema.reports, schema.review_queue, sche
 
 
 class Conflict(Exception):
-    """The report_value changed since the caregiver loaded it (or it is no longer open)."""
+    """The value changed since the caregiver loaded it (or it is no longer open)."""
 
 
 class NotFound(Exception):
@@ -139,7 +139,7 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
                         .values(status=new_status, version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.id)).first()
         if won is None:
-            raise Conflict(f"report_value {value_id} changed or is no longer open")
+            raise Conflict(f"value {value_id} changed or is no longer open")
         name, doc = _user_name(c, user_id), _doc_of(c, value_id)
         result_id = value_id
         if corrected:
@@ -177,7 +177,7 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
         from careledger import layouts
 
         if corrected:
-            layouts.revoke(c, current.report_id, f"user:{name}", f"correction of report_value {value_id}")
+            layouts.revoke(c, current.report_id, f"user:{name}", f"correction of value {value_id}")
         else:
             layouts.record_review_outcome(c, current.report_id, f"user:{name}")
     _anchor(engine, anchor)
@@ -185,7 +185,7 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
 
 
 def _amended_values(c, report_value) -> list:
-    """The amended report's live report_values for the same test, if this report_value's report amends one (locked)."""
+    """The amended report's live values for the same test, if this value's report amends one (locked)."""
     amends = c.execute(select(schema.reports.c.amends).where(schema.reports.c.id == report_value.report_id)).scalar()
     if amends is None:
         return []
@@ -204,20 +204,20 @@ def _amended_values(c, report_value) -> list:
 
 def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
     if not (reason or "").strip():
-        raise ValueError("a reason is required to reject a report_value")
+        raise ValueError("a reason is required to reject a value")
     with engine.begin() as c:
         won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.value_raw)).first()
         if won is None:
-            raise Conflict(f"report_value {value_id} changed or is no longer open")
+            raise Conflict(f"value {value_id} changed or is no longer open")
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="value.rejected", entity_ref=f"value:{value_id}",
               document_id=_doc_of(c, value_id), before={"value": won.value_raw}, reason=reason.strip())
         _resolve_items(c, user_id, value_id=value_id)
         from careledger import layouts
 
         report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
-        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of report_value {value_id}")
+        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
         from careledger.pipeline.group import unsuppress_label
         from careledger.route import route_report
 
@@ -233,7 +233,7 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
 def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anchor: Path | None = None) -> dict:
     with engine.begin() as c:
         exists = c.execute(select(schema.patients.c.id).where(schema.patients.c.id == patient_id)).first()
-        # Lock order: the report's report_values first (as routing and verify do), then the report row.
+        # Lock order: the report's values first (as routing and verify do), then the report row.
         c.execute(select(f.c.id).where(f.c.report_id == report_id).order_by(f.c.id).with_for_update())
         report = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
         if exists is None or report is None:
@@ -256,7 +256,7 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
             touched = unlink_copies(c, report_id, f"user:{_user_name(c, user_id)}", "the report's parent changed")
             _link_copies(c, report_id, report.document_id)  # and it may be a copy of the new parent's report
         for rid in dict.fromkeys(touched):
-            route_report(c, rid)  # the patient gate changed; locks report_values before the audit lock below
+            route_report(c, rid)  # the patient gate changed; locks values before the audit lock below
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_changed" if changed else "report.patient_assigned",
               entity_ref=f"report:{report_id}", document_id=report.document_id,
               before={"patient_id": report.patient_id}, after={"patient_id": patient_id},
@@ -266,7 +266,7 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
 
 
 def _label(report_value) -> str:
-    """Display name of the report_value's lab_test when normalised (so 'Blood Urea' and 'UREA' are one series)."""
+    """Display name of the value's lab_test when normalised (so 'Blood Urea' and 'UREA' are one series)."""
     if report_value.lab_test_key:
         from careledger.data import load_lab_tests
 
@@ -287,7 +287,7 @@ def timeline(engine: Engine, patient_id: int) -> list[dict]:
 
 
 def doctor_brief(engine: Engine, patient_id: int) -> dict:
-    """Human-verified report_values only, grouped by test, newest first, each traceable to its page and caregiver."""
+    """Human-verified values only, grouped by test, newest first, each traceable to its page and caregiver."""
     u = schema.users
     with engine.connect() as c:
         patient = c.execute(select(schema.patients).where(schema.patients.c.id == patient_id)).first()
@@ -315,7 +315,7 @@ DISMISS_REASONS = {"page_not_a_lab_table", "page_reviewed_manually", "duplicate_
 
 
 def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, anchor: Path | None = None) -> dict:
-    """Answer "same report?". Same: the newer report's pages and report_values join the earlier report, decided report_values go
+    """Answer "same report?". Same: the newer report's pages and values join the earlier report, decided values go
     back to review (regrouping, design §6) and the newer report is removed. Different: both stay. Both re-route."""
     from careledger.route import route_report
 
@@ -326,7 +326,7 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
         if item.kind != "grouping" or item.resolved_at is not None:
             raise Conflict("this question was already answered")
         new, old = item.report_id, item.other_report_id
-        # Routing's lock order: report_values first, then the audit lock.
+        # Routing's lock order: values first, then the audit lock.
         c.execute(select(f.c.id).where(f.c.report_id.in_([new, old])).order_by(f.c.id).with_for_update())
         name = _user_name(c, user_id)
         doc = c.execute(select(r.c.document_id).where(r.c.id == new)).scalar()

@@ -8,11 +8,11 @@ import "./timeline.css";
 const UNREVIEWED = "auto-checked, not yet reviewed";
 const REVIEWED = "checked by a family member";
 
-/** One series per analyte (LOINC) when known, so 'Urea' and 'Blood Urea' are one line; else per printed name. */
+/** One series per labTest (LOINC) when known, so 'Urea' and 'Blood Urea' are one line; else per printed name. */
 function byLabel(points: TimelinePoint[]): [string, TimelinePoint[]][] {
   const groups = new Map<string, TimelinePoint[]>();
   for (const p of points) {
-    const key = p.analyte_key ?? `label:${p.label}`;
+    const key = p.lab_test_key ?? `label:${p.label}`;
     groups.set(key, [...(groups.get(key) ?? []), p]);
   }
   return [...groups.values()].map((pts): [string, TimelinePoint[]] => [pts[0]!.label, pts])
@@ -42,7 +42,7 @@ export function TimelinePage() {
       </p>
       {points.isLoading && <p className="muted">Loading…</p>}
       {points.data?.length === 0 && <p className="muted">No reviewed values yet. Values appear here once they are checked in Review.</p>}
-      <div className="analytes">
+      <div className="labTests">
         {byLabel(points.data ?? []).map(([label, pts]) => <Analyte key={label} label={label} points={pts} />)}
       </div>
     </section>
@@ -55,7 +55,7 @@ function Analyte({ label, points }: { label: string; points: TimelinePoint[] }) 
     .map((p) => ({ date: p.collection_date!, value: num(p.value), reviewed: p.human_verified }));
   const newestFirst = [...points].sort((a, b) => (b.collection_date ?? "").localeCompare(a.collection_date ?? ""));
   return (
-    <article className="analyte">
+    <article className="labTest">
       <h2>{label}</h2>
       {dated.length >= 2 && (
         <LineChart width={360} height={140} data={dated} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
@@ -75,7 +75,7 @@ function Analyte({ label, points }: { label: string; points: TimelinePoint[] }) 
         <thead><tr><th>Date</th><th>Value</th><th>Status</th></tr></thead>
         <tbody>
           {newestFirst.map((p) => (
-            <tr key={p.fact_id} className={p.human_verified ? "reviewed" : "unreviewed"}>
+            <tr key={p.value_id} className={p.human_verified ? "reviewed" : "unreviewed"}>
               <td>{p.collection_date ?? "date unknown"}</td>
               <td>{p.value} {p.unit}</td>
               <td>{p.human_verified ? REVIEWED : UNREVIEWED}</td>

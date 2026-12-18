@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { FactView } from "../api/client";
+import type { ValueView } from "../api/client";
 import { GROUNDING_REASONS, whyReview } from "../copy";
 import { useShortcuts } from "./useShortcuts";
 
@@ -7,7 +7,7 @@ export const REJECT_REASONS = ["Not a test result", "Duplicate row", "Unreadable
 export type Change = { value?: string; unit?: string };
 
 interface Props {
-  fact: FactView;
+  reportValue: ValueView;
   busy: boolean;
   onVerify: (change?: Change) => void;
   onReject: (reason: string) => void;
@@ -18,16 +18,16 @@ type Gate = { result?: string; reasons?: string[]; page_text?: string };
 const ESC = ["Escape"];
 const SETTLE_MS = 300;  // ignore Enter just after a new value appears, so it is seen before it is accepted
 
-export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
+export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Props) {
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const shownAt = useRef(Date.now());
   const firstReason = useRef<HTMLInputElement>(null);
-  const grounded = (fact.gates["grounded"] ?? {}) as Gate;
-  const unitGate = (fact.gates["unit_matches_evidence"] ?? {}) as Gate;
-  const label = fact.label_text || fact.label_raw;
-  const unit = fact.unit_text ?? fact.unit_raw ?? "";
+  const grounded = (reportValue.gates["grounded"] ?? {}) as Gate;
+  const unitGate = (reportValue.gates["unit_matches_evidence"] ?? {}) as Gate;
+  const label = reportValue.label_text || reportValue.label_raw;
+  const unit = reportValue.unit_text ?? reportValue.unit_raw ?? "";
   // On a photo where OCR and the model read the unit differently, neither is the default: the person picks one.
   const disputedUnit = unitGate.result === "fail" && unitGate.page_text ? unitGate.page_text : null;
 
@@ -56,18 +56,18 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
       return;
     }
     const change: Change = {};
-    if (value !== fact.value_raw) change.value = value;
+    if (value !== reportValue.value_raw) change.value = value;
     if (newUnit !== unit) change.unit = newUnit;
     onVerify(Object.keys(change).length ? change : undefined);
   }
 
   return (
-    <section className="fact-panel" aria-label="Extracted value">
-      <p className="muted">Page {fact.page_no}</p>
+    <section className="reportValue-panel" aria-label="Extracted value">
+      <p className="muted">Page {reportValue.page_no}</p>
       <h2>{label}</h2>
-      <p className="value"><span>{fact.value_raw}</span> <span className="unit">{unit}</span>
-        {fact.flag_raw && <span className="flag"> {fact.flag_raw}</span>}</p>
-      {fact.range_raw && <p className="muted">Printed range: {fact.range_raw}</p>}
+      <p className="value"><span>{reportValue.value_raw}</span> <span className="unit">{unit}</span>
+        {reportValue.flag_raw && <span className="flag"> {reportValue.flag_raw}</span>}</p>
+      {reportValue.range_raw && <p className="muted">Printed range: {reportValue.range_raw}</p>}
 
       {grounded.result === "fail" && (
         <div className="badge warn">
@@ -76,17 +76,17 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
           Check the highlighted page carefully before accepting it.
         </div>
       )}
-      {whyReview(fact.gates).length > 0 && (
+      {whyReview(reportValue.gates).length > 0 && (
         <div className="why">
           <p className="muted">Why this needs your review:</p>
-          <ul aria-label="Why this needs your review">{whyReview(fact.gates).map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul aria-label="Why this needs your review">{whyReview(reportValue.gates).map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       )}
       {unitGate.result === "fail" && (
         <div className="badge note">
           {unitGate.page_text
-            ? <>The model read the unit as “{fact.unit_raw}”; the page text (OCR) reads “{unitGate.page_text}”.</>
-            : <>The model read the unit as “{fact.unit_raw}”; the page text says “{fact.unit_text}”.</>}
+            ? <>The model read the unit as “{reportValue.unit_raw}”; the page text (OCR) reads “{unitGate.page_text}”.</>
+            : <>The model read the unit as “{reportValue.unit_raw}”; the page text says “{reportValue.unit_text}”.</>}
         </div>
       )}
 
@@ -94,7 +94,7 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
         <div className="actions">
           {disputedUnit ? (
             <>
-              <button disabled={busy} onClick={() => onVerify({ unit: fact.unit_raw ?? "" })}>Unit is “{fact.unit_raw}” (model)</button>
+              <button disabled={busy} onClick={() => onVerify({ unit: reportValue.unit_raw ?? "" })}>Unit is “{reportValue.unit_raw}” (model)</button>
               <button disabled={busy} onClick={() => onVerify({ unit: disputedUnit })}>Unit is “{disputedUnit}” (page text)</button>
             </>
           ) : (
@@ -107,7 +107,7 @@ export function FactPanel({ fact, busy, onVerify, onReject, onSkip }: Props) {
       )}
       {mode === "edit" && (
         <form className="edit" onSubmit={saveEdit} noValidate>
-          <label>Value<input name="value" defaultValue={fact.value_raw} autoFocus /></label>
+          <label>Value<input name="value" defaultValue={reportValue.value_raw} autoFocus /></label>
           <label>Unit<input name="unit" defaultValue={unit} /></label>
           {editError && <p className="error" role="alert">{editError}</p>}
           <button className="primary" type="submit" disabled={busy}>Save correction <kbd>Enter</kbd></button>

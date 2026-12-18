@@ -1,7 +1,7 @@
-"""Routing (design §5 step 12, §7): compute every gate for every open report_value and decide.
+"""Routing (design §5 step 12, §7): compute every gate for every open value and decide.
 
-A report_value is auto-checked only when every gate passes and no always-review condition holds; otherwise it goes
-to review with the failing gates named. Verified, rejected and replaced report_values are never touched. Routing
+A value is auto-checked only when every gate passes and no always-review condition holds; otherwise it goes
+to review with the failing gates named. Verified, rejected and replaced values are never touched. Routing
 is idempotent and re-runs when a patient is assigned or a layout's trust changes.
 """
 from __future__ import annotations
@@ -69,7 +69,7 @@ def _g(result: str, detail: str = "") -> dict:
 def route_report(conn: Connection, report_id) -> RouteSummary:
     by_key, lab_tests, units = _tables()
     rep = conn.execute(select(r).where(r.c.id == report_id)).one()
-    # One locking rule: lock this report's open report_values first (in id order), before anything takes the audit lock,
+    # One locking rule: lock this report's open values first (in id order), before anything takes the audit lock,
     # so a caregiver's concurrent verify/reject either waits for routing or routing sees its result.
     open_values = conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.in_(OPEN))
                               .order_by(f.c.id).with_for_update()).all()
@@ -108,7 +108,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     dates = date_ok(rep.collection_date, rep.report_date)
     summary = RouteSummary()
 
-    # Descriptive columns (lab_test, LOINC, canonical value) for report_values people already decided, e.g. verified
+    # Descriptive columns (lab_test, LOINC, canonical value) for values people already decided, e.g. verified
     # before this report was routed; their status and gates are never touched.
     for done in conn.execute(select(f).where(f.c.report_id == report_id, f.c.status.not_in(OPEN),
                                              f.c.lab_test_key.is_(None))).all():
