@@ -28,7 +28,7 @@ from careledger.patient_match import match_patient, normalise_name
 from careledger.pipeline.extract import parse_report_date
 from careledger.pipeline.words import load_words
 
-r, f, p, rp, ri = schema.reports, schema.facts, schema.pages, schema.report_pages, schema.review_items
+r, f, p, rp, ri = schema.reports, schema.report_values, schema.pages, schema.report_pages, schema.review_queue
 ACTOR = "worker:group"
 
 
@@ -62,7 +62,7 @@ def group_document(conn: Connection, document_id) -> list:
     reports = conn.execute(select(r).where(r.c.document_id == document_id).order_by(r.c.created_at)).all()
     if not reports:
         return []
-    # Lock the document's facts before anything takes the audit lock (route_report's locking rule).
+    # Lock the document's report_values before anything takes the audit lock (route_report's locking rule).
     conn.execute(select(f.c.id).where(f.c.report_id.in_([x.id for x in reports])).order_by(f.c.id).with_for_update())
     if all(x.grouped for x in reports):
         return [x.id for x in reports]
@@ -82,7 +82,7 @@ def group_document(conn: Connection, document_id) -> list:
         moved = conn.execute(update(f).where(f.c.report_id == first.id, f.c.page_id.in_(page_ids))
                              .values(report_id=rid).returning(f.c.id)).scalars().all()
         if moved:
-            conn.execute(update(ri).where(ri.c.fact_id.in_(moved)).values(report_id=rid))
+            conn.execute(update(ri).where(ri.c.value_id.in_(moved)).values(report_id=rid))
         conn.execute(update(ri).where(ri.c.report_id == first.id, ri.c.page_id.in_(page_ids)).values(report_id=rid))
         conn.execute(insert(ri).values(kind="patient", report_id=rid, reason="choose_patient"))
         audit(conn, actor=ACTOR, action="report.split", entity_ref=f"report:{rid}", document_id=document_id,
@@ -118,7 +118,7 @@ def _resolve_patient(conn, report_id, pages, patients, document_id) -> None:
           document_id=document_id, before={"patient_id": None}, after={"patient_id": pid}, reason=why)
 
 
-GONE = ("rejected", "superseded", "suppressed_duplicate")
+GONE = ("rejected", "replaced", "resent")
 SAME_REPORT_WINDOW_S = 72 * 3600
 
 
@@ -148,7 +148,7 @@ def _label(x) -> str:
 
 
 def _values(conn, report_id) -> tuple[dict[str, tuple], set[str]]:
-    """(label -> (value as printed, normalised value, fact id) for labels printed once; labels printed more than
+    """(label -> (value as printed, normalised value, report_value id) for labels printed once; labels printed more than
     once). A repeated label (glucose fasting and PP both 'Glucose', % and absolute counts) is never matched by name."""
     rows = _live(conn, report_id)
     counts: dict[str, int] = {}
@@ -167,14 +167,14 @@ def content_signature(lab: str | None, collection_date, who: str, pairs) -> str:
     return hashlib.sha256(json.dumps(canon, ensure_ascii=False).encode()).hexdigest()
 
 
-def _suppress(conn, fact_ids) -> None:
+def _suppress(conn, value_ids) -> None:
     from careledger.review import _now
 
-    if not fact_ids:
+    if not value_ids:
         return
-    conn.execute(update(f).where(f.c.id.in_(fact_ids), f.c.status.in_(("extracted", "needs_review", "auto_accepted")))
-                 .values(status="suppressed_duplicate", version=f.c.version + 1))
-    conn.execute(update(ri).where(ri.c.fact_id.in_(fact_ids), ri.c.resolved_at.is_(None)).values(resolved_at=_now()))
+    conn.execute(update(f).where(f.c.id.in_(value_ids), f.c.status.in_(("extracted", "needs_review", "auto_checked")))
+                 .values(status="resent", version=f.c.version + 1))
+    conn.execute(update(ri).where(ri.c.value_id.in_(value_ids), ri.c.resolved_at.is_(None)).values(resolved_at=_now()))
 
 
 def _link_copies(conn, report_id, document_id) -> None:
@@ -197,8 +197,8 @@ def _link_copies(conn, report_id, document_id) -> None:
         _suppress(conn, [x.id for x in _live(conn, report_id)])
         conn.execute(update(r).where(r.c.id == report_id).values(duplicate_of=original.id))
         conn.execute(update(ri).where(ri.c.report_id == report_id, ri.c.resolved_at.is_(None),
-                                      ri.c.kind.in_(("fact", "patient"))).values(resolved_at=_now()))
-        audit(conn, actor=ACTOR, action="report.duplicate_suppressed", entity_ref=f"report:{report_id}",
+                                      ri.c.kind.in_(("value", "patient"))).values(resolved_at=_now()))
+        audit(conn, actor=ACTOR, action="report.resent", entity_ref=f"report:{report_id}",
               document_id=document_id, reason=f"same lab, date, parent and all {len(pairs)} values as report:{original.id}")
         return
     candidates = [e for e in conn.execute(select(r).where(r.c.id != report_id, r.c.duplicate_of.is_(None),
@@ -243,11 +243,11 @@ def unlink_copies(conn, report_id, actor: str, why: str) -> list:
         (r.c.duplicate_of == report_id) | (r.c.amends == report_id))).scalars())
     for rid in touched:
         doc = conn.execute(select(r.c.document_id).where(r.c.id == rid)).scalar()
-        hidden = conn.execute(update(f).where(f.c.report_id == rid, f.c.status == "suppressed_duplicate")
+        hidden = conn.execute(update(f).where(f.c.report_id == rid, f.c.status == "resent")
                               .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
         for fid in hidden:
-            conn.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=rid, reason="unlinked"))
-            audit(conn, actor=actor, action="fact.unsuppressed", entity_ref=f"fact:{fid}", document_id=doc, reason=why)
+            conn.execute(insert(ri).values(kind="value", value_id=fid, report_id=rid, reason="unlinked"))
+            audit(conn, actor=actor, action="value.shown_again", entity_ref=f"value:{fid}", document_id=doc, reason=why)
         conn.execute(update(r).where(r.c.id == rid).values(duplicate_of=None, amends=None))
     return touched
 
@@ -257,11 +257,11 @@ def unsuppress_label(conn, report_id, label: str, actor: str, why: str) -> list:
     out = []
     for rid in conn.execute(select(r.c.id).where((r.c.duplicate_of == report_id) | (r.c.amends == report_id))).scalars():
         doc = conn.execute(select(r.c.document_id).where(r.c.id == rid)).scalar()
-        for x in conn.execute(select(f).where(f.c.report_id == rid, f.c.status == "suppressed_duplicate")).all():
+        for x in conn.execute(select(f).where(f.c.report_id == rid, f.c.status == "resent")).all():
             if _label(x) != label:
                 continue
             conn.execute(update(f).where(f.c.id == x.id).values(status="needs_review", version=f.c.version + 1))
-            conn.execute(insert(ri).values(kind="fact", fact_id=x.id, report_id=rid, reason="unlinked"))
-            audit(conn, actor=actor, action="fact.unsuppressed", entity_ref=f"fact:{x.id}", document_id=doc, reason=why)
+            conn.execute(insert(ri).values(kind="value", value_id=x.id, report_id=rid, reason="unlinked"))
+            audit(conn, actor=actor, action="value.shown_again", entity_ref=f"value:{x.id}", document_id=doc, reason=why)
             out.append(rid)
     return out

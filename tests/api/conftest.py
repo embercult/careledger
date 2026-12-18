@@ -3,7 +3,7 @@ import random
 import pytest
 from fastapi.testclient import TestClient
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, make_report, render_pdf
 from careledger.settings import Settings
 from careledger.users import seed_users
@@ -14,7 +14,7 @@ PASSWORD = "pw-test"
 
 @pytest.fixture(scope="session")
 def synthetic_pdf(tmp_path_factory) -> bytes:
-    spec = make_report(random.Random(31), load_analytes(), "basic", PATIENTS[0], n_rows=6)
+    spec = make_report(random.Random(31), load_lab_tests(), "basic", PATIENTS[0], n_rows=6)
     return render_pdf(spec, tmp_path_factory.mktemp("api") / "s.pdf", SECRET).read_bytes()
 
 

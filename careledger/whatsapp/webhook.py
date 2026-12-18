@@ -85,14 +85,14 @@ def make_router(engine, settings) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(400, "not JSON") from exc
         with engine.begin() as c:
-            allowed = set(c.execute(select(schema.allowed_senders.c.phone)).scalars())
+            allowed = set(c.execute(select(schema.family_phones.c.phone)).scalars())
             for msg in messages(payload):
-                kind, sender, mid = msg.get("type"), normalise_phone(str(msg.get("from") or "")), msg.get("id")
+                kind, family_phone, mid = msg.get("type"), normalise_phone(str(msg.get("from") or "")), msg.get("id")
                 if kind not in FILE_KINDS or not isinstance(mid, str) or not mid:
                     continue  # intake only (decision 012): text and reactions are not files
                 media = msg.get(kind) if isinstance(msg.get(kind), dict) else {}
-                ok = sender in allowed
-                row = {"message_id": mid, "sender": sender, "status": "queued" if ok else "ignored",
+                ok = family_phone in allowed
+                row = {"message_id": mid, "family_phone": family_phone, "status": "queued" if ok else "ignored",
                            "media_id": media.get("id") if ok else None, "mime": media.get("mime_type") if ok else None,
                            "filename": media.get("filename") if ok else None}
                 new = c.execute(pg_insert(schema.whatsapp_inbox).values(**row)
@@ -100,7 +100,7 @@ def make_router(engine, settings) -> APIRouter:
                                 .returning(schema.whatsapp_inbox.c.id)).first()
                 if new is not None and not ok:
                     audit(c, actor="whatsapp", action="whatsapp.ignored", entity_ref=f"whatsapp:{new.id}",
-                          reason="sender is not an allowed family phone")
+                          reason="family_phone is not an allowed family phone")
         return {"ok": True}
 
     return router

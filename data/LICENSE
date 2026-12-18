@@ -3,7 +3,7 @@ Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0)
 https://creativecommons.org/licenses/by-sa/4.0/
 
 They are adapted from:
-- EkaCare NidaanKosha-100k (ekacare/NidaanKosha-100k-V1.0 on Hugging Face), CC BY-SA 4.0: analyte names,
+- EkaCare NidaanKosha-100k (ekacare/NidaanKosha-100k-V1.0 on Hugging Face), CC BY-SA 4.0: lab test names,
   units and value distributions in analytes.csv are derived from its statistics.
 - LOINC codes (https://loinc.org): "This material contains content from LOINC (http://loinc.org). LOINC is
   copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)

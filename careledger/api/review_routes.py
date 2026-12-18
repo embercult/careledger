@@ -54,19 +54,19 @@ def make_router(engine, settings, current_user) -> APIRouter:
     def next_item():
         return review.next_item(engine)
 
-    @router.get("/facts/{fact_id}", response_model=m.FactView)
-    def get_fact(fact_id: uuid.UUID):
+    @router.get("/values/{value_id}", response_model=m.ValueView)
+    def get_value(value_id: uuid.UUID):
         with engine.connect() as c:
-            return _call(review.fact_view, c, fact_id)
+            return _call(review.value_view, c, value_id)
 
-    @router.post("/facts/{fact_id}/verify", response_model=m.VerifyResult)
-    def verify(fact_id: uuid.UUID, body: VerifyBody, user: dict = Depends(current_user)):
-        return _call(review.verify, engine, fact_id, user["id"], version=body.version, value=body.value,
+    @router.post("/values/{value_id}/verify", response_model=m.VerifyResult)
+    def verify(value_id: uuid.UUID, body: VerifyBody, user: dict = Depends(current_user)):
+        return _call(review.verify, engine, value_id, user["id"], version=body.version, value=body.value,
                      unit=body.unit, anchor=anchor)
 
-    @router.post("/facts/{fact_id}/reject", response_model=m.RejectResult)
-    def reject(fact_id: uuid.UUID, body: RejectBody, user: dict = Depends(current_user)):
-        return _call(review.reject, engine, fact_id, user["id"], version=body.version, reason=body.reason, anchor=anchor)
+    @router.post("/values/{value_id}/reject", response_model=m.RejectResult)
+    def reject(value_id: uuid.UUID, body: RejectBody, user: dict = Depends(current_user)):
+        return _call(review.reject, engine, value_id, user["id"], version=body.version, reason=body.reason, anchor=anchor)
 
     @router.post("/review/{item_id}/dismiss", response_model=m.DismissResult)
     def dismiss(item_id: int, body: DismissBody, user: dict = Depends(current_user)):

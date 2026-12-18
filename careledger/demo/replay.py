@@ -66,7 +66,7 @@ class RecordingClient:
 
 
 class ReplayClient:
-    def __init__(self, engine, pack_path: Path, *, model: str, schema_version: str = "read_a/1"):
+    def __init__(self, engine, pack_path: Path, *, model: str, schema_version: str = "model_read/1"):
         self.engine, self.model, self.schema_version = engine, model, schema_version
         self.pack_path, self.pack = Path(pack_path), {}
         if self.pack_path.exists():  # a missing pack is a miss on every page, never a crash or a live call

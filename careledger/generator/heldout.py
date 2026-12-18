@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from html import escape
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 
 METHODS = {"hba1c": "HPLC", "glucose_fasting": "Hexokinase", "glucose_pp": "Hexokinase", "cholesterol_total": "CHOD-PAP",
            "hdl": "Direct", "ldl": "Direct", "triglycerides": "GPO-PAP", "creatinine": "Jaffe", "urea": "Urease",
@@ -41,54 +41,54 @@ def _fmt(v: float, d: int) -> str:
 
 def printed_rows(spec) -> list[dict]:
     """What the held-out layout prints for each row: label, value cell, unit, range cell, flag — plus the
-    canonical value (in the analyte's own unit) for scoring."""
-    a = {x.key: x for x in load_analytes()}
+    canonical value (in the lab_test's own unit) for scoring."""
+    a = {x.key: x for x in load_lab_tests()}
     female = spec.patient.sex == "F"
     rows = []
     for row in spec.rows:
-        an = a[row.analyte_key]
+        an = a[row.lab_test_key]
         d, lo, hi, unit, v = an.decimals, an.ref_low, an.ref_high, an.unit, row.value
         fmt = lambda x: _fmt(x, d)  # noqa: E731
         if spec.layout == "heldout_1":
-            if row.analyte_key in ("platelets", "wbc"):
-                k = 100000 if row.analyte_key == "platelets" else 1
+            if row.lab_test_key in ("platelets", "wbc"):
+                k = 100000 if row.lab_test_key == "platelets" else 1
                 value, unit_p = _grouped(int(round(v * k))), "/cumm"
                 rng = f"{_grouped(int(lo * k))} - {_grouped(int(hi * k))}"
             else:
                 value, unit_p = fmt(v), unit
                 rng = (f"{fmt(lo)} - {fmt(hi)}" if lo is not None and hi is not None else
                        f"Less than {fmt(hi)}" if hi is not None else f"More than {fmt(lo)}")
-            if row.analyte_key == "hba1c":
+            if row.lab_test_key == "hba1c":
                 rng = "Non-diabetic: < 5.7\nPre-diabetic: 5.7 - 6.4\nDiabetic: >= 6.5"
-            if row.analyte_key == "haemoglobin":
+            if row.lab_test_key == "haemoglobin":
                 rng = f"{'Female' if female else 'Male'}: {rng}"
             flag = row.flag
             value_cell = value
         elif spec.layout == "heldout_2":
-            if row.analyte_key == "wbc":
+            if row.lab_test_key == "wbc":
                 value, unit_p = f"{v / 1000:.2f}", "x10³/µL"
                 rng = f"{lo / 1000:.2f} – {hi / 1000:.2f} ({unit_p})"
             else:
-                value, unit_p = fmt(v), "Lakhs/cumm" if row.analyte_key == "platelets" else unit
-                if row.analyte_key == "cholesterol_total":
+                value, unit_p = fmt(v), "Lakhs/cumm" if row.lab_test_key == "platelets" else unit
+                if row.lab_test_key == "cholesterol_total":
                     rng = f"Desirable: <{fmt(hi)} ({unit_p})"
-                elif row.analyte_key == "triglycerides":
+                elif row.lab_test_key == "triglycerides":
                     rng = f"Normal: <{fmt(hi)} ({unit_p})"
-                elif row.analyte_key == "creatinine":
+                elif row.lab_test_key == "creatinine":
                     rng = f"M: 0.7 – 1.3\nF: 0.6 – 1.1 ({unit_p})"
-                elif row.analyte_key == "vitamin_d":
+                elif row.lab_test_key == "vitamin_d":
                     rng = f"Deficient: <20\nInsufficient: 20 – 30\nSufficient: 30 – 100 ({unit_p})"
                 elif lo is not None and hi is not None:
                     rng = f"{fmt(lo)} – {fmt(hi)} ({unit_p})"
                 elif hi is not None:
-                    rng = f"Upto {fmt(hi)} ({unit_p})" if row.analyte_key == "alt" else f"<{fmt(hi)} ({unit_p})"
+                    rng = f"Upto {fmt(hi)} ({unit_p})" if row.lab_test_key == "alt" else f"<{fmt(hi)} ({unit_p})"
                 else:
                     rng = f">{fmt(lo)} ({unit_p})"
             flag = {"H": "↑", "L": "↓"}.get(row.flag, "")
             value_cell = f"{value} {flag}".strip()
         else:  # heldout_3
-            if row.analyte_key in ("platelets", "wbc"):
-                k = 100000 if row.analyte_key == "platelets" else 1
+            if row.lab_test_key in ("platelets", "wbc"):
+                k = 100000 if row.lab_test_key == "platelets" else 1
                 value, unit_p = str(int(round(v * k))), "/µL"
                 rng = f"{int(lo * k)} to {int(hi * k)}"
             else:
@@ -96,18 +96,18 @@ def printed_rows(spec) -> list[dict]:
                 if lo is not None and hi is not None:
                     rng = f"{fmt(lo)} to {fmt(hi)}"
                 elif hi is not None:
-                    rng = f"<= {fmt(hi)}" if row.analyte_key == "cholesterol_total" else f"< {fmt(hi)}"
+                    rng = f"<= {fmt(hi)}" if row.lab_test_key == "cholesterol_total" else f"< {fmt(hi)}"
                 else:
                     rng = f">= {fmt(lo)}"
             flag = {"H": "High", "L": "Low"}.get(row.flag, "")
             value_cell = f"*{value}" if flag else value
-        rows.append({"analyte_key": row.analyte_key, "label": row.label, "value": v, "value_text": value_cell,
+        rows.append({"lab_test_key": row.lab_test_key, "label": row.label, "value": v, "value_text": value_cell,
                      "number_text": value, "unit": unit_p, "range_text": rng, "flag": flag})
     return rows
 
 
 def _order(spec, printed):
-    by_key = {p["analyte_key"]: p for p in printed}
+    by_key = {p["lab_test_key"]: p for p in printed}
     if spec.layout == "heldout_3":
         return [("", [by_key[k] for k in ORDER_H3 if k in by_key])]
     sections = SECTIONS_H1 if spec.layout == "heldout_1" else SECTIONS_H2
@@ -169,7 +169,7 @@ def table_html(spec) -> str:
             out.append(f'<tr><td class="sec" colspan="5">{name}</td></tr>')
             for r in rows:
                 flag = f'<span class="f{r["flag"]}">{r["flag"]}</span>' if r["flag"] else ""
-                out.append(f'<tr><td>{escape(r["label"])}<div class="m">Method: {METHODS[r["analyte_key"]]}</div></td>'
+                out.append(f'<tr><td>{escape(r["label"])}<div class="m">Method: {METHODS[r["lab_test_key"]]}</div></td>'
                            f'<td class="c">{escape(r["unit"])}</td><td class="rt">{escape(r["value_text"])}</td>'
                            f'<td class="c">{flag}</td><td>{_br(r["range_text"])}</td></tr>')
         out.append("</table>")
@@ -193,7 +193,7 @@ def table_html(spec) -> str:
                 status = r["flag"] or '<span class="n">Normal</span>'
                 out.append(f'<tr><td>{escape(r["label"])}</td><td class="rt">{escape(r["value_text"])}</td><td>{status}</td>'
                            f'<td>{escape(r["unit"])}</td><td>{escape(r["range_text"])}</td>'
-                           f'<td class="m">{METHODS[r["analyte_key"]]}</td></tr>')
+                           f'<td class="m">{METHODS[r["lab_test_key"]]}</td></tr>')
         out.append("</table>")
     return "".join(out)
 

@@ -40,7 +40,7 @@ class DocumentRow(BaseModel):
     uploaded_by: str | None
     reports_note: str | None = None
     channel: str = "upload"
-    sender: str | None = None
+    family_phone: str | None = None
 
 
 class RowWord(BaseModel):
@@ -49,7 +49,7 @@ class RowWord(BaseModel):
     box: list[float]
 
 
-class FactView(BaseModel):
+class ValueView(BaseModel):
     id: str
     report_id: str
     page_id: int
@@ -81,10 +81,10 @@ class PageRef(BaseModel):
 
 class ReviewItem(BaseModel):
     item_id: int
-    kind: Literal["fact", "patient", "page", "grouping"]
+    kind: Literal["value", "patient", "unreadable_page", "grouping"]
     reason: str
     report_id: str | None
-    fact: FactView | None = None
+    report_value: ValueView | None = None
     page: PageRef | None = None
     other_report_id: str | None = None  # grouping: "is this the same report as that one?"
     other_page: PageRef | None = None
@@ -96,13 +96,13 @@ class GroupingResult(BaseModel):
 
 
 class VerifyResult(BaseModel):
-    fact_id: str
+    value_id: str
     status: str
     corrected: bool
 
 
 class RejectResult(BaseModel):
-    fact_id: str
+    value_id: str
     status: str
 
 
@@ -124,8 +124,8 @@ class AssignResult(BaseModel):
 
 
 class TimelinePoint(BaseModel):
-    fact_id: str
-    analyte_key: str | None
+    value_id: str
+    lab_test_key: str | None
     label: str
     value: str
     unit: str | None
@@ -135,7 +135,7 @@ class TimelinePoint(BaseModel):
 
 
 class BriefValue(BaseModel):
-    fact_id: str
+    value_id: str
     value: str
     unit: str | None
     collection_date: str | None
@@ -144,8 +144,8 @@ class BriefValue(BaseModel):
     reviewed_by: str | None
 
 
-class BriefAnalyte(BaseModel):
-    analyte_key: str | None
+class BriefLabTest(BaseModel):
+    lab_test_key: str | None
     label: str
     values: list[BriefValue]
 
@@ -157,7 +157,7 @@ class BriefPatient(BaseModel):
 
 class Brief(BaseModel):
     patient: BriefPatient
-    analytes: list[BriefAnalyte]
+    lab_tests: list[BriefLabTest]
     note: str
 
 
@@ -212,4 +212,4 @@ class Trace(BaseModel):
     document: TraceDocument
     steps: list[TraceStep]
     llm_calls: list[TraceCall]
-    facts: list[TraceFact]
+    report_values: list[TraceFact]

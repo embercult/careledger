@@ -73,8 +73,8 @@ def test_review_flow(server, db, tmp_path):
 
     base, settings = server
     seeded = seed(db, settings, n=1, seed=5)
-    n_facts = seeded[0]["facts"]
-    assert n_facts >= 6
+    n_values = seeded[0]["report_values"]
+    assert n_values >= 6
     shots = ROOT / "docs" / "img" if UPDATE_SHOTS else tmp_path
     shots.mkdir(parents=True, exist_ok=True)
 
@@ -90,12 +90,12 @@ def test_review_flow(server, db, tmp_path):
         assert _cited_word_visible(page), "the highlighted row is not in view"
         page.screenshot(path=str(shots / "review.png"))
         panel = page.get_by_role("region", name="Extracted value")
-        for i in range(n_facts):
+        for i in range(n_values):
             before = panel.locator("h2").inner_text() + panel.locator(".value").inner_text()
             assert _cited_word_visible(page), f"value {i}: the highlighted row is not in view"
             page.wait_for_timeout(350)  # Enter is ignored for 300 ms after a value appears
             page.keyboard.press("Enter")
-            if i < n_facts - 1:
+            if i < n_values - 1:
                 page.wait_for_function(
                     "b => { const p = document.querySelector('[aria-label=\\'Extracted value\\']');"
                     " return p && (p.querySelector('h2').innerText + p.querySelector('.value').innerText) !== b; }",
@@ -119,12 +119,12 @@ def test_review_flow(server, db, tmp_path):
         page.get_by_role("link", name="Doctor brief →").click()
         expect(page.get_by_text("Only values checked by a family member")).to_be_visible()
         rows = page.locator(".brief tbody tr")
-        expect(rows).to_have_count(n_facts)
+        expect(rows).to_have_count(n_values)
         page.screenshot(path=str(shots / "brief.png"), full_page=True)
         browser.close()
 
     with db.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'verified'")).scalar() == n_facts
+        assert c.execute(text("SELECT count(*) FROM report_values WHERE status = 'verified'")).scalar() == n_values
         assert c.execute(text("SELECT actor FROM audit_events WHERE action = 'report.patient_assigned'")).scalar() \
             == "worker:group"
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok
@@ -151,8 +151,8 @@ def test_auto_accept_flow(server, db, tmp_path):
     base, settings = server
     demo = seed_trusted_demo(db, settings, user_name="Viplav")
     with db.connect() as c:
-        auto = c.execute(text("SELECT label_text, value_raw FROM facts WHERE status = 'auto_accepted'")).all()
-        flagged = c.execute(text("SELECT count(*) FROM facts WHERE status = 'needs_review' AND flag_raw <> ''")).scalar()
+        auto = c.execute(text("SELECT label_text, value_raw FROM report_values WHERE status = 'auto_checked'")).all()
+        flagged = c.execute(text("SELECT count(*) FROM report_values WHERE status = 'needs_review' AND flag_raw <> ''")).scalar()
     assert auto and flagged and demo["trusted"]
 
     with sync_playwright() as p:
@@ -184,7 +184,7 @@ def test_auto_accept_flow(server, db, tmp_path):
     for label, value in auto:  # auto-checked values were never in the brief
         assert f"{value} " not in brief_text or label not in brief_text
     with db.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'auto_accepted'")).scalar() == 0
+        assert c.execute(text("SELECT count(*) FROM report_values WHERE status = 'auto_checked'")).scalar() == 0
         assert c.execute(text("SELECT trusted FROM layouts")).scalar() is False
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok
 
@@ -218,5 +218,5 @@ def test_grouping_flow(server, db, tmp_path):
     with db.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports WHERE document_id = :d"),
                          {"d": demo["second_part"]}).scalar() == 0  # joined into the first part's report
-        assert c.execute(text("SELECT count(*) FROM facts WHERE status = 'suppressed_duplicate'")).scalar() > 0
+        assert c.execute(text("SELECT count(*) FROM report_values WHERE status = 'resent'")).scalar() > 0
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok

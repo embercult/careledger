@@ -1,4 +1,4 @@
-"""Run one slice through the real pipeline, then the simulated reviewer, and score every fact."""
+"""Run one slice through the real pipeline, then the simulated caregiver, and score every report_value."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from careledger import schema
 from careledger.eval.cases import Case
-from careledger.eval.metrics import SHOWN, DocOutcome, FactOutcome, same_unit, same_value
+from careledger.eval.metrics import SHOWN, DocOutcome, ValueOutcome, same_unit, same_value
 from careledger.eval.review_sim import choose_patient, match_truth, review_report
 from careledger.intake import ingest
 from careledger.pipeline.extract import handle_extract
@@ -19,7 +19,7 @@ from careledger.sources.guard import SourceGuard
 from careledger.sources.manifest import load_manifest
 from careledger.users import seed_users
 
-REVIEWER = "Evaluator"
+CAREGIVER = "Evaluator"
 
 
 class IncompleteRun(Exception):
@@ -69,13 +69,13 @@ def _drain(engine, handlers) -> None:
         time.sleep(min(30.0, max(1.0, (soonest - datetime.now(timezone.utc)).total_seconds())))
 
 
-def _score(engine, document_id, case: Case, routed: dict, wrong_parent: set = frozenset()) -> list[FactOutcome]:
+def _score(engine, document_id, case: Case, routed: dict, wrong_parent: set = frozenset()) -> list[ValueOutcome]:
     with engine.connect() as c:
-        facts = c.execute(select(schema.facts, schema.pages.c.word_source)
-                          .join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
-                          .join(schema.pages, schema.facts.c.page_id == schema.pages.c.id)
+        report_values = c.execute(select(schema.report_values, schema.pages.c.word_source)
+                          .join(schema.reports, schema.report_values.c.report_id == schema.reports.c.id)
+                          .join(schema.pages, schema.report_values.c.page_id == schema.pages.c.id)
                           .where(schema.reports.c.document_id == document_id)).all()
-    return score_facts(facts, case.truth_rows, routed, doc_id=str(document_id), wrong_parent=wrong_parent)
+    return score_values(report_values, case.truth_rows, routed, doc_id=str(document_id), wrong_parent=wrong_parent)
 
 
 def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
@@ -85,28 +85,28 @@ def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
         return True, "shown but not a row on the page"
     if not same_value(t["value"], row.value_raw):
         return True, f"value {row.value_raw} vs truth {t['value']}"
-    if t.get("analyte_key") and row.analyte_key and row.analyte_key != t["analyte_key"]:
-        return True, f"analyte {row.analyte_key} vs {t['analyte_key']}"
+    if t.get("lab_test_key") and row.lab_test_key and row.lab_test_key != t["lab_test_key"]:
+        return True, f"lab_test {row.lab_test_key} vs {t['lab_test_key']}"
     shown_unit = row.unit_text or row.unit_raw
     if t.get("unit") and shown_unit and not same_unit(shown_unit, t["unit"]):
         return True, f"unit {shown_unit} vs truth {t['unit']}"
     return False, ""
 
 
-def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_parent: set = frozenset()
-                ) -> list[FactOutcome]:
-    """`routed`: fact id -> the row as routing left it, before the simulated reviewer acted. An auto-accepted value
+def score_values(report_values, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_parent: set = frozenset()
+                ) -> list[ValueOutcome]:
+    """`routed`: report_value id -> the row as routing left it, before the simulated caregiver acted. An auto-checked value
     is judged on that snapshot: a later correction (after a revocation) does not undo what a user saw meanwhile."""
     out = []
-    for f in facts:
-        if f.supersedes is not None:
+    for f in report_values:
+        if f.replaces is not None:
             continue  # scored through the original row below
-        final = next((x for x in facts if x.supersedes == f.id), f)
+        final = next((x for x in report_values if x.replaces == f.id), f)
         snap = routed.get(f.id)
         routed_status = snap.status if snap is not None else f.status
         truth = match_truth(f, truth_rows)
         value_ok = bool(truth) and same_value(truth["value"], f.value_raw)
-        if routed_status == "auto_accepted":
+        if routed_status == "auto_checked":
             shown, (critical, detail) = True, _judge(snap, truth_rows)
         else:
             shown = final.status in SHOWN
@@ -114,8 +114,8 @@ def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str, wro
         if shown and not critical and f.report_id in wrong_parent:
             critical, detail = True, "shown under the wrong parent"
         gates = f.gates or {}
-        out.append(FactOutcome(doc_id, routed_status, final.status, truth is not None, value_ok, shown, critical,
-                               (gates.get("read_b_agrees") or {}).get("result", "n/a"), f.word_source != "text_layer",
+        out.append(ValueOutcome(doc_id, routed_status, final.status, truth is not None, value_ok, shown, critical,
+                               (gates.get("table_read_agrees") or {}).get("result", "n/a"), f.word_source != "text_layer",
                                detail, next((i for i, t in enumerate(truth_rows) if t is truth), None)))
     return out
 
@@ -123,8 +123,8 @@ def score_facts(facts, truth_rows: list[dict], routed: dict, *, doc_id: str, wro
 def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name: str) -> list[DocOutcome]:
     seed_users(engine, "eval")
     with engine.begin() as c:
-        c.execute(text("INSERT INTO users (name, password_hash) VALUES (:n, 'x') ON CONFLICT DO NOTHING"), {"n": REVIEWER})
-        user_id = c.execute(text("SELECT id FROM users WHERE name = :n"), {"n": REVIEWER}).scalar_one()
+        c.execute(text("INSERT INTO users (name, password_hash) VALUES (:n, 'x') ON CONFLICT DO NOTHING"), {"n": CAREGIVER})
+        user_id = c.execute(text("SELECT id FROM users WHERE name = :n"), {"n": CAREGIVER}).scalar_one()
         patient_ids = [r[0] for r in c.execute(text("SELECT id FROM patients ORDER BY id"))]
     guard = SourceGuard(settings.qr_secret, load_manifest())
     truths: dict = {}
@@ -138,7 +138,7 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
     outcomes = []
     for case in cases:
         res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="upload",
-                     channel_message_id=None, sender="eval", user_id=None)
+                     channel_message_id=None, family_phone="eval", user_id=None)
         if res.status != "received" or res.duplicate_of is not None:
             raise IncompleteRun(f"{case.name}: intake {res.status} {res.reason or 'duplicate'}")
         truths[res.document_id] = case.truth
@@ -155,7 +155,7 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
             wrong_parent = set(c.execute(select(schema.reports.c.id).where(
                 schema.reports.c.id.in_(report_ids), schema.reports.c.patient_id != patient_id)).scalars()) \
                 if report_ids else set()
-            routed = {r.id: r for r in c.execute(select(schema.facts).where(schema.facts.c.report_id.in_(report_ids)))} \
+            routed = {r.id: r for r in c.execute(select(schema.report_values).where(schema.report_values.c.report_id.in_(report_ids)))} \
                 if report_ids else {}
             calls = c.execute(text("SELECT count(*), coalesce(sum(latency_s), 0) FROM llm_calls WHERE document_id = :d "
                                    "AND NOT cache_hit"), {"d": res.document_id}).one()

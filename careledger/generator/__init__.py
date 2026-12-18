@@ -1,4 +1,4 @@
-"""Synthetic lab reports: fictional lab, fictional patients, values drawn from data/analytes.csv,
+"""Synthetic lab reports: fictional lab, fictional patients, values drawn from data/lab_tests.csv,
 a SYNTHETIC watermark and a signed QR on every page (design §3, decisions 014, 018, 033)."""
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import random
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from careledger.data import Analyte
+from careledger.data import LabTest
 from careledger.generator.render import render_pdf  # noqa: F401  (re-export)
 
 LAB_NAME = "CareLedger Test Laboratory — SYNTHETIC"
@@ -24,7 +24,7 @@ PATIENTS = (Patient("Sushila Devi", "F", 68), Patient("Ramesh Kumar", "M", 72))
 
 @dataclass(frozen=True)
 class RowSpec:
-    analyte_key: str
+    lab_test_key: str
     label: str
     value: float
     value_text: str
@@ -64,7 +64,7 @@ def format_value(value: float, decimals: int) -> str:
     return f"{value:.{decimals}f}"
 
 
-def range_text(a: Analyte) -> str:
+def range_text(a: LabTest) -> str:
     fmt = lambda v: format_value(v, a.decimals if a.decimals else 0)  # noqa: E731
     if a.ref_low is not None and a.ref_high is not None:
         return f"{fmt(a.ref_low)} - {fmt(a.ref_high)}"
@@ -75,7 +75,7 @@ def range_text(a: Analyte) -> str:
     return ""
 
 
-def flag_for(a: Analyte, value: float) -> str:
+def flag_for(a: LabTest, value: float) -> str:
     if a.ref_low is not None and value < a.ref_low:
         return "L"
     if a.ref_high is not None and value > a.ref_high:
@@ -83,10 +83,10 @@ def flag_for(a: Analyte, value: float) -> str:
     return ""
 
 
-def make_report(rng: random.Random, analytes: list[Analyte], layout: str, patient: Patient,
+def make_report(rng: random.Random, lab_tests: list[LabTest], layout: str, patient: Patient,
                 n_rows: int | None = None) -> ReportSpec:
-    n = n_rows if n_rows is not None else rng.randint(min(6, len(analytes)), len(analytes))
-    chosen = rng.sample(analytes, n)
+    n = n_rows if n_rows is not None else rng.randint(min(6, len(lab_tests)), len(lab_tests))
+    chosen = rng.sample(lab_tests, n)
     rows = []
     for a in chosen:
         raw = rng.uniform(a.sample_low, a.sample_high)
@@ -115,7 +115,7 @@ def ground_truth(spec: ReportSpec) -> dict:
         "report_id": spec.report_id, "layout": spec.layout, "lab_name": LAB_NAME,
         "patient": {"name": spec.patient.name, "sex": spec.patient.sex, "age": spec.patient.age},
         "collection_date": spec.collection_date, "report_date": spec.report_date,
-        "rows": [{"analyte_key": r.analyte_key, "label": r.label, "value_text": r.value_text, "value": r.value,
+        "rows": [{"lab_test_key": r.lab_test_key, "label": r.label, "value_text": r.value_text, "value": r.value,
                   "unit": r.unit, "range_text": r.range_text, "flag": r.flag, "page_no": i // per_page + 1}
                  for i, r in enumerate(spec.rows)],
     }

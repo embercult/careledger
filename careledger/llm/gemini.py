@@ -109,7 +109,7 @@ def _rate_limited(exc: errors.ClientError, now: datetime) -> RateLimited:
 
 class GeminiClient:
     def __init__(self, engine: Engine, *, model: str, api_key: str, sdk_client=None, timeout_ms: int = 180_000,
-                 schema_version: str = "read_a/1"):
+                 schema_version: str = "model_read/1"):
         self.engine, self.model, self.timeout_ms, self.schema_version = engine, model, timeout_ms, schema_version
         if sdk_client is None:
             from google import genai

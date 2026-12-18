@@ -55,7 +55,7 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
     now = _now(now)
     token = uuid.uuid4()
     scope = ("AND document_id = :doc" if document_id is not None else
-             "AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = steps.document_id AND d.sender = :demo)")
+             "AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = steps.document_id AND d.family_phone = :demo)")
     with engine.begin() as c:
         while True:
             row = c.execute(text(f"""

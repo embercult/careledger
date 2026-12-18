@@ -14,7 +14,7 @@ def test_trace_lists_steps_attempts_calls_and_gates(logged_in, db, settings):
     assert [s["step"] for s in t["steps"]] == ["pages", "words", "extract", "route"]
     assert all(s["status"] == "done" and s["attempts_detail"][0]["outcome"] == "ok" for s in t["steps"])
     assert t["llm_calls"][0]["latency_s"] == 2.5
-    assert len(t["facts"]) == d["facts"] and "layout_trusted" in t["facts"][0]["gates"]
+    assert len(t["report_values"]) == d["report_values"] and "layout_trusted" in t["report_values"][0]["gates"]
     assert logged_in.get("/api/documents/00000000-0000-0000-0000-000000000000/trace").status_code == 404
 
 
@@ -22,18 +22,18 @@ def test_timeline_groups_by_loinc(logged_in, db, settings):
     docs = seed(db, settings, n=2, seed=3)
     with db.begin() as c:
         c.execute(text("UPDATE reports SET patient_id = 1"))
-        rows = c.execute(text("SELECT id FROM facts WHERE analyte_key = 'urea'")).all()
+        rows = c.execute(text("SELECT id FROM report_values WHERE lab_test_key = 'urea'")).all()
     if len(rows) < 2:  # make sure both reports carry urea under different printed names
         with db.begin() as c:
-            c.execute(text("UPDATE facts SET analyte_key = 'urea', label_text = 'Blood Urea' WHERE id = "
-                           "(SELECT id FROM facts WHERE report_id = (SELECT id FROM reports WHERE document_id = :d) LIMIT 1)"),
+            c.execute(text("UPDATE report_values SET lab_test_key = 'urea', label_text = 'Blood Urea' WHERE id = "
+                           "(SELECT id FROM report_values WHERE report_id = (SELECT id FROM reports WHERE document_id = :d) LIMIT 1)"),
                       {"d": docs[0]["document_id"]})
-            c.execute(text("UPDATE facts SET analyte_key = 'urea', label_text = 'UREA' WHERE id = "
-                           "(SELECT id FROM facts WHERE report_id = (SELECT id FROM reports WHERE document_id = :d) LIMIT 1)"),
+            c.execute(text("UPDATE report_values SET lab_test_key = 'urea', label_text = 'UREA' WHERE id = "
+                           "(SELECT id FROM report_values WHERE report_id = (SELECT id FROM reports WHERE document_id = :d) LIMIT 1)"),
                       {"d": docs[1]["document_id"]})
     with db.begin() as c:
-        c.execute(text("UPDATE facts SET status = 'verified' WHERE analyte_key = 'urea'"))
-    labels = {p["label"] for p in logged_in.get("/api/patients/1/timeline").json() if p["analyte_key"] == "urea"}
+        c.execute(text("UPDATE report_values SET status = 'verified' WHERE lab_test_key = 'urea'"))
+    labels = {p["label"] for p in logged_in.get("/api/patients/1/timeline").json() if p["lab_test_key"] == "urea"}
     assert labels == {"Urea"}
     brief = logged_in.get("/api/patients/1/brief").json()
-    assert [a["label"] for a in brief["analytes"]].count("Urea") == 1
+    assert [a["label"] for a in brief["lab_tests"]].count("Urea") == 1

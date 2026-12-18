@@ -18,7 +18,7 @@ def settings(db, db_url, tmp_path) -> Settings:
 
     seed_users(db, "pw")
     with db.begin() as c:
-        c.execute(text("INSERT INTO allowed_senders (phone, label) VALUES (:p, 'Mum') ON CONFLICT DO NOTHING"),
+        c.execute(text("INSERT INTO family_phones (phone, label) VALUES (:p, 'Mum') ON CONFLICT DO NOTHING"),
                   {"p": MUM})
     return Settings(database_url=db_url, data_dir=tmp_path / "var", qr_secret=b"k" * 32, session_secret="s",
                     seed_password="pw", whatsapp_app_secret=APP_SECRET, whatsapp_verify_token=VERIFY_TOKEN)
@@ -32,8 +32,8 @@ def client(settings):
         yield c
 
 
-def message(msg_id="wamid.1", sender=MUM, kind="document", media_id="m1", mime="application/pdf", filename="r.pdf"):
-    body = {"type": kind, "from": sender, "id": msg_id, "timestamp": "1766000000"}
+def message(msg_id="wamid.1", family_phone=MUM, kind="document", media_id="m1", mime="application/pdf", filename="r.pdf"):
+    body = {"type": kind, "from": family_phone, "id": msg_id, "timestamp": "1766000000"}
     if kind == "document":
         body["document"] = {"id": media_id, "mime_type": mime, "filename": filename}
     elif kind == "image":
@@ -41,7 +41,7 @@ def message(msg_id="wamid.1", sender=MUM, kind="document", media_id="m1", mime="
     else:
         body["text"] = {"body": "hello"}
     return {"object": "whatsapp_business_account", "entry": [{"id": "waba", "changes": [{"field": "messages", "value": {
-        "messaging_product": "whatsapp", "contacts": [{"wa_id": sender}], "messages": [body]}}]}]}
+        "messaging_product": "whatsapp", "contacts": [{"wa_id": family_phone}], "messages": [body]}}]}]}
 
 
 def post(client, payload, secret=APP_SECRET):

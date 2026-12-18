@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.intake import ingest
 from careledger.runner.queue import claim
@@ -22,14 +22,14 @@ def settings(db, db_url, tmp_path) -> Settings:
 @pytest.fixture(scope="session")
 def report18(tmp_path_factory):
     """An 18-row basic report (2 pages) and its ground truth."""
-    spec = make_report(random.Random(41), load_analytes(), "basic", PATIENTS[0], n_rows=18)
+    spec = make_report(random.Random(41), load_lab_tests(), "basic", PATIENTS[0], n_rows=18)
     pdf = render_pdf(spec, tmp_path_factory.mktemp("p") / "r18.pdf", SECRET).read_bytes()
     return pdf, ground_truth(spec)
 
 
 def upload(db, settings, data: bytes, manifest=None):
     return ingest(db, settings, SourceGuard(SECRET, manifest or {}), data=data, filename="f", mime="",
-                  channel="upload", channel_message_id=None, sender=None, user_id=None).document_id
+                  channel="upload", channel_message_id=None, family_phone=None, user_id=None).document_id
 
 
 def claim_step(db, step: str):

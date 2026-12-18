@@ -2,11 +2,11 @@ from datetime import date
 
 import pytest
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.normalise import load_units, normalise
 from careledger.validate import abnormal, date_ok, flag_consistent, parse_range, plausible
 
-A = {a.key: a for a in load_analytes()}
+A = {a.key: a for a in load_lab_tests()}
 U = load_units()
 
 

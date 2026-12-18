@@ -1,7 +1,7 @@
 """python -m careledger.eval [--slices A,B,C] [--n-a 24] [--n-b 12] [--flash-sample 20] [--faults 5]
 
 Runs the evaluation against real Gemini (GEMINI_MODEL, default gemini-3.5-flash-lite) in throwaway databases on
-the local Postgres, then writes eval/RESULTS.md and eval/facts.csv. Never touches the dev database.
+the local Postgres, then writes eval/RESULTS.md and eval/values.csv. Never touches the dev database.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> None:
     stem = results_name(wanted, [k for k, v in results.items() if v])
     partial = stem != "RESULTS.md"
     grouping_md = ""
-    if "G" in wanted:  # step 5 grouping check: ground-truth read A, no quota
+    if "G" in wanted:  # step 5 grouping check: ground-truth model read, no quota
         url = _fresh_db(base.database_url, "careledger_eval_grouping")
         engine = make_engine(url)
         grouping_md = render_grouping(run_grouping(engine, replace(base, database_url=url,
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> None:
         settings = replace(base, database_url=url, data_dir=Path("var/eval/faults"))
         faults = run_faults(engine, settings, n_per_kind=args.faults, seed=7)
         engine.dispose()
-        lines = ["", "## Fault injection (ground-truth read A, no quota)", "", "| Fault | Injected | Caught | Escaped | Harmless | Not tested |",
+        lines = ["", "## Fault injection (ground-truth model read, no quota)", "", "| Fault | Injected | Caught | Escaped | Harmless | Not tested |",
                  "|---|---|---|---|---|---|"]
         for kind in sorted({f.kind for f in faults}):
             ks = [f for f in faults if f.kind == kind]
@@ -120,43 +120,43 @@ def main(argv: list[str] | None = None) -> None:
                          f"{sum(f.outcome == 'not_tested' for f in ks)} |")
         lines += ["", "Every escaped fault:", ""]
         esc = [f for f in faults if f.outcome == "escaped"]
-        lines += [f"- {f.kind}: {f.analyte_key} printed {f.printed} → injected {f.injected}; gates "
+        lines += [f"- {f.kind}: {f.lab_test_key} printed {f.printed} → injected {f.injected}; gates "
                   f"{', '.join(k + '=' + str(v) for k, v in f.gates.items())}" for f in esc] or ["None."]
         faults_md = "\n".join(lines) + "\n"
         with (OUT / ("faults.partial.csv" if partial else "faults.csv")).open("w", newline="", encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, fieldnames=["kind", "report", "analyte_key", "printed", "injected", "outcome"])
+            w = csv.DictWriter(fh, fieldnames=["kind", "report", "lab_test_key", "printed", "injected", "outcome"])
             w.writeheader()
             for f in faults:
                 w.writerow({k: v for k, v in asdict(f).items() if k != "gates"})
     reported = {k: v for k, v in results.items() if v}
-    meta = {"model": f"{model} (read A); simulated reviewer; {datetime.now(timezone.utc):%Y-%m-%d}",
+    meta = {"model": f"{model} (model read); simulated caregiver; {datetime.now(timezone.utc):%Y-%m-%d}",
             "labels": "slices A/B synthetic ground truth; slice C labelled by an AI (Claude), not a person (decision 058)"}
     limits = ["", "## Stated limitations", "",
               "- Synthetic PDFs have perfect text layers; real lab PDFs are messier.",
               "- Slice B has 3 held-out layouts, written by a separate agent after the parser was frozen.",
               "- Slice C is small (single labeller) and its labels are AI-made: shared blind spots would hide errors.",
-              "- The simulated reviewer always fixes what it is shown; real reviewers make mistakes (not measured).",
-              "- Photos never auto-accept by design, so slice C measures extraction and review load, not auto-accept.",
-              "- Where nothing auto-accepts (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.",
+              "- The simulated caregiver always fixes what it is shown; real caregivers make mistakes (not measured).",
+              "- Photos never auto-check by design, so slice C measures extraction and review load, not auto-check.",
+              "- Where nothing auto-checks (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.",
               "- Gemini calls count failed attempts too; a run during a 503 outage shows more calls.",
               "- One run per slice: run-to-run variance of the model is not measured.",
-              "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Read B was not changed.",
+              "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Table read was not changed.",
               "- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.",
               "- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062)."]
     md = render(reported, meta, extra=grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / stem).write_text(md, encoding="utf-8")
     if partial:
         print(f"incomplete run: wrote {OUT / stem}; the published RESULTS.md is unchanged")
-    with (OUT / ("facts.partial.csv" if partial else "facts.csv")).open("w", newline="", encoding="utf-8") as fh:
+    with (OUT / ("values.partial.csv" if partial else "values.csv")).open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["slice", "document", "capture", "routed", "final", "matched", "value_ok", "shown", "critical", "read_b", "image", "detail"])
+        w.writerow(["slice", "document", "capture", "routed", "final", "matched", "value_ok", "shown", "critical", "table_read", "image", "detail"])
         for name, docs in reported.items():
             if name.startswith("C ("):
                 continue
             for d in docs:
-                for f in d.facts:
+                for f in d.report_values:
                     w.writerow([name, d.doc_id, d.capture, f.routed_status, f.final_status, f.matched, f.value_ok, f.shown,
-                                f.critical, f.read_b, f.image_page, f.detail])
+                                f.critical, f.table_read, f.image_page, f.detail])
     print(md)
 
 

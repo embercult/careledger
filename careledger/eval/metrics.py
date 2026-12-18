@@ -1,4 +1,4 @@
-"""Scoring: what a user would be shown (auto-accepted or verified facts) against the ground truth."""
+"""Scoring: what a user would be shown (auto-checked or verified report_values) against the ground truth."""
 from __future__ import annotations
 
 import re
@@ -8,19 +8,19 @@ import numpy as np
 
 from careledger.grounding import normalise_token
 
-SHOWN = ("auto_accepted", "verified")
+SHOWN = ("auto_checked", "verified")
 
 
 @dataclass
-class FactOutcome:
+class ValueOutcome:
     doc_id: str
-    routed_status: str  # after routing, before the simulated reviewer
-    final_status: str  # after the simulated reviewer
-    matched: bool  # extracted fact corresponds to a ground-truth row
-    value_ok: bool  # read A's value (before review) equals the truth
-    shown: bool  # final status is auto_accepted or verified
-    critical: bool  # shown, and its value/unit/analyte is wrong or it is not a real row
-    read_b: str  # pass | fail | n/a
+    routed_status: str  # after routing, before the simulated caregiver
+    final_status: str  # after the simulated caregiver
+    matched: bool  # extracted report_value corresponds to a ground-truth row
+    value_ok: bool  # model read's value (before review) equals the truth
+    shown: bool  # final status is auto_checked or verified
+    critical: bool  # shown, and its value/unit/lab_test is wrong or it is not a real row
+    table_read: str  # pass | fail | n/a
     image_page: bool
     detail: str = ""
     truth_row: int | None = None  # index of the ground-truth row it was matched to
@@ -32,7 +32,7 @@ class DocOutcome:
     slice: str
     capture: str
     truth_rows: int
-    facts: list[FactOutcome] = field(default_factory=list)
+    report_values: list[ValueOutcome] = field(default_factory=list)
     llm_calls: int = 0
     latency_s: float = 0.0
 
@@ -46,7 +46,7 @@ _GLYPHS = str.maketrans({"\u03bc": "u", "\u00b5": "u", "\u00b3": "3", "\u00b2": 
 
 def same_unit(a: str | None, b: str | None) -> bool:
     """Same printed unit, ignoring case, spacing and glyph variants (μ/µ, ³). 'IU/I' vs 'IU/l' stays different
-    (casefold keeps I and l apart): that is a misread letter, which the reviewer is expected to fix."""
+    (casefold keeps I and l apart): that is a misread letter, which the caregiver is expected to fix."""
     def key(u: str | None) -> str:
         return "".join((u or "").translate(_GLYPHS).split()).replace("^", "").casefold()
     return key(a) == key(b)
@@ -63,29 +63,29 @@ def same_value(a: str | None, b: str | None) -> bool:
 
 
 def summarise(docs: list[DocOutcome]) -> dict:
-    facts = [f for d in docs for f in d.facts]
-    shown = [f for f in facts if f.shown]
-    extracted = len(facts)
+    report_values = [f for d in docs for f in d.report_values]
+    shown = [f for f in report_values if f.shown]
+    extracted = len(report_values)
     # A truth row counts once however many times it was extracted: a duplicate is an extra, not a hit.
-    tp = len({(f.doc_id, f.truth_row) for f in facts if f.matched and f.value_ok and f.truth_row is not None})
+    tp = len({(f.doc_id, f.truth_row) for f in report_values if f.matched and f.value_ok and f.truth_row is not None})
     truth = sum(d.truth_rows for d in docs)
-    text_facts = [f for f in facts if not f.image_page]
+    text_values = [f for f in report_values if not f.image_page]
     return {
         "documents": len(docs), "extracted": extracted, "truth_rows": truth, "shown": len(shown),
         "critical_errors": sum(1 for f in shown if f.critical),
-        "review_rate": (sum(1 for f in facts if f.routed_status == "needs_review") / extracted) if extracted else 0.0,
-        "auto_share": (sum(1 for f in facts if f.routed_status == "auto_accepted") / extracted) if extracted else 0.0,
-        "auto_accepted": sum(1 for f in facts if f.routed_status == "auto_accepted"),
-        "auto_critical": sum(1 for f in shown if f.critical and f.routed_status == "auto_accepted"),
-        "auto_docs": sum(1 for d in docs if any(f.routed_status == "auto_accepted" for f in d.facts)),
-        "auto_error_docs": sum(1 for d in docs if any(f.critical and f.routed_status == "auto_accepted" for f in d.facts)),
-        "reviewed_shown": sum(1 for f in shown if f.routed_status != "auto_accepted"),
-        "reviewed_critical": sum(1 for f in shown if f.critical and f.routed_status != "auto_accepted"),
+        "review_rate": (sum(1 for f in report_values if f.routed_status == "needs_review") / extracted) if extracted else 0.0,
+        "auto_share": (sum(1 for f in report_values if f.routed_status == "auto_checked") / extracted) if extracted else 0.0,
+        "auto_checked": sum(1 for f in report_values if f.routed_status == "auto_checked"),
+        "auto_critical": sum(1 for f in shown if f.critical and f.routed_status == "auto_checked"),
+        "auto_docs": sum(1 for d in docs if any(f.routed_status == "auto_checked" for f in d.report_values)),
+        "auto_error_docs": sum(1 for d in docs if any(f.critical and f.routed_status == "auto_checked" for f in d.report_values)),
+        "reviewed_shown": sum(1 for f in shown if f.routed_status != "auto_checked"),
+        "reviewed_critical": sum(1 for f in shown if f.critical and f.routed_status != "auto_checked"),
         # matched a real row yet rejected in review: a second copy (S.I. line, older column) of a row already shown
-        "duplicates": sum(1 for f in facts if f.final_status == "rejected" and f.matched),
+        "duplicates": sum(1 for f in report_values if f.final_status == "rejected" and f.matched),
         "precision": (tp / extracted) if extracted else 0.0,
         "recall": (tp / truth) if truth else 0.0,
-        "ab_agreement": (sum(1 for f in text_facts if f.read_b == "pass") / len(text_facts)) if text_facts else None,
+        "ab_agreement": (sum(1 for f in text_values if f.table_read == "pass") / len(text_values)) if text_values else None,
         "llm_calls": sum(d.llm_calls for d in docs),
         "latency_s": sum(d.latency_s for d in docs),
     }
@@ -96,9 +96,9 @@ def f1(p: float, r: float) -> float:
 
 
 def bootstrap_ci(docs: list[DocOutcome], n: int = 2000, seed: int = 0) -> tuple[float, float]:
-    """95 % interval for the critical-error rate among shown facts, resampling whole documents (facts of one
+    """95 % interval for the critical-error rate among shown report_values, resampling whole documents (report_values of one
     report are correlated)."""
-    per_doc = np.array([[sum(1 for f in d.facts if f.shown and f.critical), sum(1 for f in d.facts if f.shown)]
+    per_doc = np.array([[sum(1 for f in d.report_values if f.shown and f.critical), sum(1 for f in d.report_values if f.shown)]
                         for d in docs], dtype=float)
     if len(per_doc) == 0 or per_doc[:, 1].sum() == 0:
         return 0.0, 0.0

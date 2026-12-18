@@ -11,7 +11,7 @@ def _run(db, settings, media_dir):
 
 def _outbox(db):
     with db.connect() as c:
-        return c.execute(text("SELECT to_phone, body, in_reply_to FROM whatsapp_outbox ORDER BY id")).all()
+        return c.execute(text("SELECT family_phone, body, in_reply_to FROM whatsapp_outbox ORDER BY id")).all()
 
 
 def test_whatsapp_pdf_becomes_a_document_and_is_acknowledged(client, db, settings, tmp_path, synthetic_pdf):
@@ -21,12 +21,12 @@ def test_whatsapp_pdf_becomes_a_document_and_is_acknowledged(client, db, setting
     post(client, message())
     assert _run(db, settings, media) == 1
     with db.connect() as c:
-        doc = c.execute(text("SELECT channel, channel_message_id, sender, status FROM documents")).one()
+        doc = c.execute(text("SELECT channel, channel_message_id, family_phone, status FROM documents")).one()
         row = c.execute(text("SELECT status, document_id FROM whatsapp_inbox")).one()
-    assert (doc.channel, doc.channel_message_id, doc.sender) == ("whatsapp", "wamid.1", MUM)
+    assert (doc.channel, doc.channel_message_id, doc.family_phone) == ("whatsapp", "wamid.1", MUM)
     assert row.status == "done" and row.document_id is not None
     [ack] = _outbox(db)
-    assert ack.to_phone == MUM and ack.in_reply_to == "wamid.1" and "received" in ack.body.lower()
+    assert ack.family_phone == MUM and ack.in_reply_to == "wamid.1" and "received" in ack.body.lower()
 
 
 def test_rejected_file_is_acknowledged_with_its_reason(client, db, settings, tmp_path):
@@ -108,4 +108,4 @@ def test_the_documents_list_shows_the_channel_and_the_family_member(client, db, 
     _run(db, settings, media)
     assert client.post("/api/login", json={"name": "Viplav", "password": "pw"}).status_code == 200
     [doc] = client.get("/api/documents").json()
-    assert doc["channel"] == "whatsapp" and doc["sender"] == "Mum"  # the allowed sender's label, not the number
+    assert doc["channel"] == "whatsapp" and doc["family_phone"] == "Mum"  # the allowed family_phone's label, not the number

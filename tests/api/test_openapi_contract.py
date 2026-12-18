@@ -30,8 +30,8 @@ def test_every_route_has_a_response_schema(settings):
 
 
 def test_fact_view_has_page_size(settings):
-    fact = _app(settings).openapi()["components"]["schemas"]["FactView"]["properties"]
-    assert {"page_width_px", "page_height_px", "row_words", "bbox"} <= set(fact)
+    report_value = _app(settings).openapi()["components"]["schemas"]["ValueView"]["properties"]
+    assert {"page_width_px", "page_height_px", "row_words", "bbox"} <= set(report_value)
 
 
 def test_committed_schema_matches_app():

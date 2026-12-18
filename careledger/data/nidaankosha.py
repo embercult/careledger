@@ -1,4 +1,4 @@
-"""Statistics from EkaCare NidaanKosha-100k (CC BY-SA 4.0) used to build data/analytes.csv.
+"""Statistics from EkaCare NidaanKosha-100k (CC BY-SA 4.0) used to build data/lab_tests.csv.
 
 NidaanKosha rows are (test_name, value, unit, loinc, ...) extracted from Indian lab reports by an LLM, so
 its LOINC codes are only a grouping key here; they are verified by hand in step 3 before any use.
@@ -24,7 +24,7 @@ def fetch_shards(out_dir: Path = OUT_DIR) -> list[Path]:
                                  token=os.environ.get("HF_TOKEN"))) for s in SHARDS]
 
 
-def analyte_stats(parquet_paths: list[Path], top_n: int = 40) -> list[dict]:
+def lab_test_stats(parquet_paths: list[Path], top_n: int = 40) -> list[dict]:
     """Per LOINC: row count, 5 most common names, majority unit and its share, p05/p50/p95 of numeric values
     in that unit. Non-numeric values are ignored."""
     df = pd.concat([pd.read_parquet(p, columns=["test_name", "value", "unit", "loinc"]) for p in parquet_paths])
@@ -49,10 +49,10 @@ def analyte_stats(parquet_paths: list[Path], top_n: int = 40) -> list[dict]:
 
 def main() -> None:
     paths = fetch_shards()
-    stats = analyte_stats(paths, top_n=80)
+    stats = lab_test_stats(paths, top_n=80)
     df = pd.DataFrame(stats)
     df["top_names"] = df["top_names"].map(" | ".join)
-    df.to_csv(OUT_DIR / "analyte_stats.csv", index=False)
+    df.to_csv(OUT_DIR / "lab_test_stats.csv", index=False)
     print(df.to_string(max_colwidth=70))
 
 

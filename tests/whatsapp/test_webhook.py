@@ -30,7 +30,7 @@ def test_allowed_sender_file_is_queued(client, db):
 
 
 def test_unknown_sender_is_ignored(client, db):
-    assert post(client, message(sender="919999999999")).status_code == 200  # Meta must still get its 200
+    assert post(client, message(family_phone="919999999999")).status_code == 200  # Meta must still get its 200
     [row] = _inbox(db)
     assert row.status == "ignored" and row.media_id is None  # nothing kept from a stranger
     with db.connect() as c:

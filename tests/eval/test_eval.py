@@ -2,23 +2,23 @@ import pytest
 from sqlalchemy import text
 
 from careledger.eval.cases import synthetic_cases
-from careledger.eval.metrics import DocOutcome, FactOutcome, bootstrap_ci, summarise
+from careledger.eval.metrics import DocOutcome, ValueOutcome, bootstrap_ci, summarise
 from careledger.eval.report import format_rate, render
 from careledger.eval.run import IncompleteRun, run_slice
 
 _rows = iter(range(10**6))
 
 
-def _fact(doc, shown=True, critical=False, matched=True, value_ok=True, routed="needs_review", final="verified",
+def _report_value(doc, shown=True, critical=False, matched=True, value_ok=True, routed="needs_review", final="verified",
           truth_row=None):
-    return FactOutcome(doc_id=doc, routed_status=routed, final_status=final, matched=matched, value_ok=value_ok,
-                       shown=shown, critical=critical, read_b="pass", image_page=False,
+    return ValueOutcome(doc_id=doc, routed_status=routed, final_status=final, matched=matched, value_ok=value_ok,
+                       shown=shown, critical=critical, table_read="pass", image_page=False,
                        truth_row=next(_rows) if truth_row is None and matched else truth_row)
 
 
 def test_missed_rows_count_in_recall_not_errors():
     doc = DocOutcome(doc_id="d1", slice="A", capture="digital", truth_rows=5,
-                     facts=[_fact("d1") for _ in range(3)], llm_calls=1, latency_s=1.0)
+                     report_values=[_report_value("d1") for _ in range(3)], llm_calls=1, latency_s=1.0)
     s = summarise([doc])
     assert s["critical_errors"] == 0 and s["shown"] == 3
     assert s["recall"] == pytest.approx(3 / 5) and s["precision"] == 1.0
@@ -27,17 +27,17 @@ def test_missed_rows_count_in_recall_not_errors():
 def test_a_row_extracted_twice_counts_once_in_recall():
     # Real images: recall came out at 103 % because duplicate extractions of one row were counted twice.
     doc = DocOutcome(doc_id="d1", slice="C", capture="digital", truth_rows=2,
-                     facts=[_fact("d1", truth_row=0), _fact("d1", truth_row=0), _fact("d1", truth_row=1)])
+                     report_values=[_report_value("d1", truth_row=0), _report_value("d1", truth_row=0), _report_value("d1", truth_row=1)])
     s = summarise([doc])
     assert s["recall"] == 1.0 and s["precision"] == pytest.approx(2 / 3)
 
 
 def test_bootstrap_resamples_documents():
     # one bad document with 10 errors and nine clean ones: document resampling gives a wide interval
-    docs = [DocOutcome("bad", "A", "digital", 10, [_fact("bad", critical=True) for _ in range(10)], 1, 1.0)]
-    docs += [DocOutcome(f"d{i}", "A", "digital", 10, [_fact(f"d{i}") for _ in range(10)], 1, 1.0) for i in range(9)]
+    docs = [DocOutcome("bad", "A", "digital", 10, [_report_value("bad", critical=True) for _ in range(10)], 1, 1.0)]
+    docs += [DocOutcome(f"d{i}", "A", "digital", 10, [_report_value(f"d{i}") for _ in range(10)], 1, 1.0) for i in range(9)]
     lo, hi = bootstrap_ci(docs, n=2000, seed=0)
-    assert lo == 0.0 and hi >= 0.15  # fact-level resampling would give roughly 0.05-0.16
+    assert lo == 0.0 and hi >= 0.15  # report_value-level resampling would give roughly 0.05-0.16
 
 
 def test_zero_errors_reported_as_upper_bound():
@@ -55,12 +55,12 @@ def test_reviewer_never_touches_auto_accepted(db, settings):
 
     cases = synthetic_cases(["basic"], n=5, seed=11, secret=settings.qr_secret)
     outcomes = run_slice(db, settings, cases, client_factory=lambda e, truths: GroundTruthClient(e, truths), slice_name="A")
-    auto = [f for d in outcomes for f in d.facts if f.routed_status == "auto_accepted"]
-    assert auto, "the later reports should be auto-accepted once the layout is trusted"
-    assert all(f.final_status == "auto_accepted" for f in auto)
+    auto = [f for d in outcomes for f in d.report_values if f.routed_status == "auto_checked"]
+    assert auto, "the later reports should be auto-checked once the layout is trusted"
+    assert all(f.final_status == "auto_checked" for f in auto)
     with db.connect() as c:
         touched = c.execute(text("SELECT count(*) FROM audit_events WHERE actor = 'user:Evaluator' AND entity_ref IN "
-                                 "(SELECT 'fact:' || id FROM facts WHERE status = 'auto_accepted')")).scalar()
+                                 "(SELECT 'value:' || id FROM report_values WHERE status = 'auto_checked')")).scalar()
     assert touched == 0
 
 
@@ -81,7 +81,7 @@ def test_end_to_end_small_eval(db, settings):
     cases = synthetic_cases(["basic", "dense"], n=3, seed=4, secret=settings.qr_secret)
     outcomes = run_slice(db, settings, cases, client_factory=lambda e, truths: GroundTruthClient(e, truths), slice_name="A")
     md = render({"A": outcomes}, meta={"model": "ground-truth stand-in", "labels": "synthetic ground truth"})
-    assert "| A |" in md and "Critical errors among auto-accepted values" in md and "Review rate" in md
+    assert "| A |" in md and "Critical errors among auto-checked values" in md and "Review rate" in md
     s = summarise(outcomes)
     assert s["critical_errors"] == 0 and s["recall"] == 1.0
 
@@ -110,43 +110,43 @@ def test_transient_dead_steps_are_revived_within_budget(db):
 
 
 def test_auto_accepted_value_is_judged_as_routed_even_if_review_later_fixes_it():
-    # A correction elsewhere revokes trust and sends auto-accepted values back to review, where the simulated
-    # reviewer would fix them; the error a user saw while it was auto-accepted must still count.
+    # A correction elsewhere revokes trust and sends auto-checked values back to review, where the simulated
+    # caregiver would fix them; the error a user saw while it was auto-checked must still count.
     from types import SimpleNamespace
 
-    from careledger.eval.run import score_facts
+    from careledger.eval.run import score_values
 
-    truth = [{"analyte_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
-    wrong = SimpleNamespace(id=1, supersedes=None, status="superseded", analyte_key="ldl", label_text="LDL",
+    truth = [{"lab_test_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
+    wrong = SimpleNamespace(id=1, replaces=None, status="replaced", lab_test_key="ldl", label_text="LDL",
                             label_raw="LDL", value_raw="256", unit_text="mg/dL", unit_raw="mg/dL", gates={},
                             word_source="text_layer")
-    fixed = SimpleNamespace(**{**vars(wrong), "id": 2, "supersedes": 1, "status": "verified", "value_raw": "156"})
-    [out] = score_facts([wrong, fixed], truth, routed={1: wrong.__class__(**{**vars(wrong), "status": "auto_accepted"})},
+    fixed = SimpleNamespace(**{**vars(wrong), "id": 2, "replaces": 1, "status": "verified", "value_raw": "156"})
+    [out] = score_values([wrong, fixed], truth, routed={1: wrong.__class__(**{**vars(wrong), "status": "auto_checked"})},
                         doc_id="d")
-    assert out.routed_status == "auto_accepted" and out.shown and out.critical
+    assert out.routed_status == "auto_checked" and out.shown and out.critical
 
 
 def test_headline_bounds_auto_accepts_by_document_and_gives_reviewed_values_no_bound():
     docs = [DocOutcome(doc_id=f"d{i}", slice="A", capture="digital", truth_rows=2,
-                       facts=[_fact(f"d{i}", routed="auto_accepted", final="auto_accepted"), _fact(f"d{i}")])
+                       report_values=[_report_value(f"d{i}", routed="auto_checked", final="auto_checked"), _report_value(f"d{i}")])
             for i in range(30)]
     docs.append(DocOutcome(doc_id="x", slice="A", capture="digital", truth_rows=1,
-                           facts=[_fact("x", final="rejected", shown=False)]))  # a duplicate rejected in review
+                           report_values=[_report_value("x", final="rejected", shown=False)]))  # a duplicate rejected in review
     md = render({"A": docs}, meta={"model": "m", "labels": "l"})
-    assert "0 of 30 auto-accepted values wrong; 0 of 30 documents (≤ 10.0 %, rule of three over documents)" in md
+    assert "0 of 30 auto-checked values wrong; 0 of 30 documents (≤ 10.0 %, rule of three over documents)" in md
     assert "| A | 31 | 30 | 0 | 1 |" in md  # reviewed: shown, wrong after review, duplicates rejected — no bound
 
 
 def test_a_value_shown_under_the_wrong_parent_is_critical():
     from types import SimpleNamespace
 
-    from careledger.eval.run import score_facts
+    from careledger.eval.run import score_values
 
-    truth = [{"analyte_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
-    fact = SimpleNamespace(id=1, report_id="r", supersedes=None, status="verified", analyte_key="ldl", label_text="LDL",
+    truth = [{"lab_test_key": "ldl", "label": "LDL", "value": "156", "unit": "mg/dL"}]
+    report_value = SimpleNamespace(id=1, report_id="r", replaces=None, status="verified", lab_test_key="ldl", label_text="LDL",
                            label_raw="LDL", value_raw="156", unit_text="mg/dL", unit_raw="mg/dL", gates={},
                            word_source="text_layer")
-    [out] = score_facts([fact], truth, routed={}, doc_id="d", wrong_parent={"r"})
+    [out] = score_values([report_value], truth, routed={}, doc_id="d", wrong_parent={"r"})
     assert out.critical and out.detail == "shown under the wrong parent"
 
 

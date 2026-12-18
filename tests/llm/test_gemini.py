@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from careledger import schema
 from careledger.llm.gemini import (BadJson, Blocked, GeminiClient, RateLimited, SourceNotApproved, TimedOut, Truncated,
                                    Unavailable)
-from careledger.llm.read_a import READ_A_SCHEMA, build_prompt
+from careledger.llm.model_read import READ_A_SCHEMA, build_prompt
 from careledger.words import Word
 from tests.llm.fakes import FakeSdk, quota_error, response
 from tests.runner.helpers import make_document
@@ -129,3 +129,13 @@ def test_unapproved_source_never_reads_the_cache(db):
     with pytest.raises(SourceNotApproved):
         _call(client, doc)
     assert sdk.calls == 1
+
+
+def test_model_read_schema_id_is_in_the_cache_key():
+    # Step 9 renamed the schema id; an answer cached under the old id must be a miss, never a wrong hit.
+    from careledger.llm.gemini import GeminiClient
+
+    a = GeminiClient(None, model="m", api_key="x", sdk_client=object())
+    b = GeminiClient(None, model="m", api_key="x", sdk_client=object(), schema_version="read_a/1")
+    assert a.schema_version == "model_read/1"
+    assert a._cache_key("d", 1, b"png", "p") != b._cache_key("d", 1, b"png", "p")

@@ -1,9 +1,9 @@
-"""Read A: Gemini reads one page image plus its id-tagged words and returns rows citing word ids (004)."""
+"""Model read: Gemini reads one page image plus its id-tagged words and returns rows citing word ids (004)."""
 from __future__ import annotations
 
 from careledger.words import Word
 
-SCHEMA_VERSION = "read_a/1"
+SCHEMA_VERSION = "model_read/1"
 _IDS = {"type": "array", "items": {"type": "string"}}
 READ_A_SCHEMA = {
     "type": "object",

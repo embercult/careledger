@@ -18,15 +18,15 @@ def add_sender(engine, phone: str, label: str | None) -> str:
     if len(digits) < 8:
         raise ValueError(f"not a phone number: {phone!r}")
     with engine.begin() as c:
-        c.execute(insert(schema.allowed_senders).values(phone=digits, label=label)
+        c.execute(insert(schema.family_phones).values(phone=digits, label=label)
                   .on_conflict_do_update(index_elements=["phone"], set_={"label": label}))
     return digits
 
 
 def list_senders(engine) -> list[tuple[str, str | None]]:
     with engine.connect() as c:
-        return [tuple(r) for r in c.execute(select(schema.allowed_senders.c.phone, schema.allowed_senders.c.label)
-                                            .order_by(schema.allowed_senders.c.phone))]
+        return [tuple(r) for r in c.execute(select(schema.family_phones.c.phone, schema.family_phones.c.label)
+                                            .order_by(schema.family_phones.c.phone))]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"allowed: {add_sender(engine, args.phone, args.label)}")
     elif args.action == "remove":
         with engine.begin() as c:
-            c.execute(delete(schema.allowed_senders).where(schema.allowed_senders.c.phone == normalise_phone(args.phone)))
+            c.execute(delete(schema.family_phones).where(schema.family_phones.c.phone == normalise_phone(args.phone)))
     for phone, label in list_senders(engine):
         print(f"{phone}  {label or ''}")
 

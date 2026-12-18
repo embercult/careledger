@@ -1,4 +1,4 @@
-analyte_key,unit_printed,factor,canonical_unit
+lab_test_key,unit_printed,factor,canonical_unit
 glucose_fasting,mg/dl,1,mg/dL
 glucose_fasting,mg/dL,1,mg/dL
 glucose_fasting,mg%,1,mg/dL

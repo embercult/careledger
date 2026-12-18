@@ -64,7 +64,7 @@ def test_concurrent_duplicate_uploads_link(db, settings, synthetic_pdf):
         barrier.wait()
         results.append(ingest(engine, settings, guard, data=synthetic_pdf, filename="r.pdf",
                               mime="application/pdf", channel="upload", channel_message_id=None,
-                              sender=None, user_id=None))
+                              family_phone=None, user_id=None))
 
     threads = [threading.Thread(target=go) for _ in range(2)]
     [t.start() for t in threads]
@@ -112,7 +112,7 @@ def test_simultaneous_duplicates_link_without_a_slow_guard(db, settings):
         def go():
             barrier.wait()
             results.append(ingest(engine, settings, _InstantGuard(), data=data, filename="r.pdf", mime="application/pdf",
-                                  channel="upload", channel_message_id=None, sender=None, user_id=None))
+                                  channel="upload", channel_message_id=None, family_phone=None, user_id=None))
 
         threads = [threading.Thread(target=go) for _ in range(4)]
         [t.start() for t in threads]

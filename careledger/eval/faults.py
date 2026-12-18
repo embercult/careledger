@@ -1,12 +1,12 @@
 """Fault injection (design §9, secondary): corrupt a report on a trusted layout and see whether the gates catch it.
 
 Kinds:
-- read_a_only: read A reports a different number than the page shows (words intact).
+- model_read_only: model read reports a different number than the page shows (words intact).
 - word_digit: one digit of a value word is changed in the stored words (an OCR-style misread both reads share).
 - word_decimal: the decimal point of a value word moves one place.
 - both_reads_shift: the value words of two adjacent rows are swapped, so both reads take the neighbour's value.
-'caught' = the faulted value went to review (or never became a fact); 'escaped' = auto-accepted with the wrong
-value; 'harmless' = auto-accepted and still correct (the fault did not change the value); 'not_tested' = the layout was not
+'caught' = the faulted value went to review (or never became a value); 'escaped' = auto-checked with the wrong
+value; 'harmless' = auto-checked and still correct (the fault did not change the value); 'not_tested' = the layout was not
 trusted when the fault arrived. Every escape is published. Fault reports are not reviewed here: a person correcting a
 caught fault would (rightly) revoke the layout's trust, and then the next fault would test nothing.
 """
@@ -35,14 +35,14 @@ from careledger.runner.worker import run_once
 from careledger.sources.guard import SourceGuard
 from careledger.users import seed_users
 
-FAULT_KINDS = ("read_a_only", "word_digit", "word_decimal", "both_reads_shift")
+FAULT_KINDS = ("model_read_only", "word_digit", "word_decimal", "both_reads_shift")
 
 
 @dataclass
 class FaultResult:
     kind: str
     report: str
-    analyte_key: str
+    lab_test_key: str
     printed: str
     injected: str
     outcome: str
@@ -52,7 +52,7 @@ class FaultResult:
 def classify(*, routed: str | None, value_ok: bool, trusted: bool = True) -> str:
     if not trusted:
         return "not_tested"  # the layout was not trusted, so review was certain whatever the gates saw
-    if routed == "auto_accepted":
+    if routed == "auto_checked":
         return "harmless" if value_ok else "escaped"
     return "caught"
 
@@ -96,7 +96,7 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
 
     def ingest_case(case):
         res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="upload",
-                     channel_message_id=None, sender="faults", user_id=None)
+                     channel_message_id=None, family_phone="faults", user_id=None)
         truths[res.document_id] = case.truth
         return res.document_id
 
@@ -122,9 +122,9 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
         rows = [r for r in truth["rows"] if r["page_no"] == 1 and re.search(r"[0-9]", r["value_text"])]
         target = rng.choice(rows[:-1] if kind == "both_reads_shift" else rows)
         printed = target["value_text"]
-        if kind == "read_a_only":
+        if kind == "model_read_only":
             injected = _corrupt_digit(printed, rng)
-            client_override = (target["analyte_key"], injected)
+            client_override = (target["lab_test_key"], injected)
         else:
             client_override = None
             if kind == "both_reads_shift":
@@ -146,13 +146,13 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
         rid = _report(engine, doc)
         choose_patient(engine, rid, 1, user_id)
         with engine.connect() as conn:
-            fact = conn.execute(select(schema.facts).where(schema.facts.c.report_id == rid,
-                                                           schema.facts.c.analyte_key == target["analyte_key"])).first()
-        value_ok = fact is not None and same_value(fact.value_raw, printed)
-        gates = {k: v.get("result") for k, v in (fact.gates or {}).items()
-                 if isinstance(v, dict) and "result" in v} if fact else {}
-        results.append(FaultResult(kind, case.name, target["analyte_key"], printed, injected,
-                                   classify(routed=fact.status if fact else None, value_ok=value_ok,
+            report_value = conn.execute(select(schema.report_values).where(schema.report_values.c.report_id == rid,
+                                                           schema.report_values.c.lab_test_key == target["lab_test_key"])).first()
+        value_ok = report_value is not None and same_value(report_value.value_raw, printed)
+        gates = {k: v.get("result") for k, v in (report_value.gates or {}).items()
+                 if isinstance(v, dict) and "result" in v} if report_value else {}
+        results.append(FaultResult(kind, case.name, target["lab_test_key"], printed, injected,
+                                   classify(routed=report_value.status if report_value else None, value_ok=value_ok,
                                             trusted=_layout_trusted(engine, rid)), gates))
     return results
 
@@ -172,9 +172,9 @@ class _OverrideClient:
 
 
 def _key_of(label: str) -> str | None:
-    from careledger.data import load_analytes
+    from careledger.data import load_lab_tests
 
-    for a in load_analytes():
+    for a in load_lab_tests():
         if label in a.aliases or label == a.display_name:
             return a.key
     return None
@@ -182,7 +182,7 @@ def _key_of(label: str) -> str | None:
 
 def _layout_trusted(engine, report_id) -> bool:
     with engine.connect() as c:
-        gates = c.execute(select(schema.facts.c.gates).where(schema.facts.c.report_id == report_id)).scalars().all()
+        gates = c.execute(select(schema.report_values.c.gates).where(schema.report_values.c.report_id == report_id)).scalars().all()
     return any((g or {}).get("layout_trusted", {}).get("result") == "pass" for g in gates)
 
 

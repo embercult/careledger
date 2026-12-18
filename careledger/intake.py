@@ -40,11 +40,11 @@ def precheck(data: bytes) -> str | None:
 
 
 def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: bytes, filename: str, mime: str,
-           channel: str, channel_message_id: str | None, sender: str | None, user_id: int | None) -> IntakeResult:
+           channel: str, channel_message_id: str | None, family_phone: str | None, user_id: int | None) -> IntakeResult:
     sha = hashlib.sha256(data).hexdigest()
     verdict = guard.check(data, mime)  # slow (renders PDF pages): done before taking any lock
     doc_id = uuid.uuid4()
-    base = dict(id=doc_id, channel=channel, channel_message_id=channel_message_id, sender=sender, sha256=sha,
+    base = dict(id=doc_id, channel=channel, channel_message_id=channel_message_id, family_phone=family_phone, sha256=sha,
                 uploaded_by=user_id)
 
     if not verdict.approved:

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select, text
 
 from careledger import schema
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.devseed import GroundTruthClient
 from careledger.generator import (
     PATIENTS,
@@ -24,7 +24,7 @@ from tests.pipeline.conftest import SECRET, upload
 
 
 def _spec(seed, patient=0, n=6, layout="basic"):
-    return make_report(random.Random(seed), load_analytes(), layout, PATIENTS[patient], n_rows=n)
+    return make_report(random.Random(seed), load_lab_tests(), layout, PATIENTS[patient], n_rows=n)
 
 
 def _pdf(tmp_path, spec_or_specs, name):
@@ -46,7 +46,7 @@ def _run(db, settings, data, truth, truths):
 
 def _reports(db, doc):
     with db.connect() as c:
-        return c.execute(text("""SELECT r.*, (SELECT count(*) FROM facts f WHERE f.report_id = r.id) AS n_facts,
+        return c.execute(text("""SELECT r.*, (SELECT count(*) FROM report_values f WHERE f.report_id = r.id) AS n_values,
                                  (SELECT array_agg(p.page_no ORDER BY p.page_no) FROM report_pages rp
                                   JOIN pages p ON p.id = rp.page_id WHERE rp.report_id = r.id) AS page_nos
                                  FROM reports r WHERE r.document_id = :d ORDER BY page_nos"""), {"d": doc}).all()
@@ -66,7 +66,7 @@ def test_two_reports_in_one_pdf_become_two_reports(db, settings, tmp_path):
     doc = _run(db, settings, _pdf(tmp_path, [a, b], "ab"), ground_truth_multi([a, b]), {})
     reps = _reports(db, doc)
     assert [r.page_nos for r in reps] == [[1], [2]]
-    assert [r.n_facts for r in reps] == [len(a.rows), len(b.rows)]
+    assert [r.n_values for r in reps] == [len(a.rows), len(b.rows)]
     with db.connect() as c:
         names = [c.execute(text("SELECT display_name FROM patients WHERE id = :i"), {"i": r.patient_id}).scalar()
                  for r in reps]
@@ -77,9 +77,9 @@ def test_single_report_document_unchanged(db, settings, tmp_path):
     a = _spec(3, n=18)
     doc = _run(db, settings, _pdf(tmp_path, a, "a"), ground_truth(a), {})
     [rep] = _reports(db, doc)
-    assert rep.page_nos == [1, 2] and rep.n_facts == 18 and rep.patient_id is not None
+    assert rep.page_nos == [1, 2] and rep.n_values == 18 and rep.patient_id is not None
     with db.connect() as c:
-        open_patient_items = c.execute(text("SELECT count(*) FROM review_items WHERE kind = 'patient' "
+        open_patient_items = c.execute(text("SELECT count(*) FROM review_queue WHERE kind = 'patient' "
                                             "AND resolved_at IS NULL")).scalar()
         actor = c.execute(text("SELECT actor FROM audit_events WHERE action = 'report.patient_assigned'")).scalar()
     assert open_patient_items == 0 and actor == "worker:group"
@@ -93,7 +93,7 @@ def test_unknown_parent_keeps_the_question(db, settings, tmp_path):
     [rep] = _reports(db, doc)
     assert rep.patient_id is None
     with db.connect() as c:
-        reason = c.execute(text("SELECT reason FROM review_items WHERE kind = 'patient' AND resolved_at IS NULL")).scalar()
+        reason = c.execute(text("SELECT reason FROM review_queue WHERE kind = 'patient' AND resolved_at IS NULL")).scalar()
     assert "Anita Rao" in reason
 
 
@@ -113,10 +113,10 @@ def _amended(spec, i=0):
     return dataclasses.replace(spec, layout="dense", rows=(new, *spec.rows[1:])), row, new
 
 
-def _facts(db, report_id):
+def _report_values(db, report_id):
     with db.connect() as c:
-        return c.execute(select(schema.facts).where(schema.facts.c.report_id == report_id)
-                         .order_by(schema.facts.c.row_index)).all()
+        return c.execute(select(schema.report_values).where(schema.report_values.c.report_id == report_id)
+                         .order_by(schema.report_values.c.row_index)).all()
 
 
 def test_resent_report_is_suppressed_and_linked(db, settings, tmp_path):
@@ -126,11 +126,11 @@ def test_resent_report_is_suppressed_and_linked(db, settings, tmp_path):
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "second"), ground_truth(_resent(a)), truths)
     [orig], [dup] = _reports(db, first), _reports(db, second)
     assert dup.duplicate_of == orig.id and orig.duplicate_of is None
-    assert {x.status for x in _facts(db, dup.id)} == {"suppressed_duplicate"}
+    assert {x.status for x in _report_values(db, dup.id)} == {"resent"}
     with db.connect() as c:
-        open_items = c.execute(text("SELECT count(*) FROM review_items WHERE report_id = :r AND resolved_at IS NULL"),
+        open_items = c.execute(text("SELECT count(*) FROM review_queue WHERE report_id = :r AND resolved_at IS NULL"),
                                {"r": dup.id}).scalar()
-        audited = c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.duplicate_suppressed'")).scalar()
+        audited = c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.resent'")).scalar()
     assert open_items == 0 and str(orig.id) in audited
 
 
@@ -154,13 +154,13 @@ def test_one_changed_value_is_an_amendment_not_a_duplicate(db, settings, tmp_pat
     second = _run(db, settings, _pdf(tmp_path, b, "amended"), ground_truth(b), truths)
     [orig], [amend] = _reports(db, first), _reports(db, second)
     assert amend.duplicate_of is None and amend.amends == orig.id
-    facts = {x.value_raw: x for x in _facts(db, amend.id)}
-    changed = facts[new_row.value_text]
+    report_values = {x.value_raw: x for x in _report_values(db, amend.id)}
+    changed = report_values[new_row.value_text]
     assert changed.status == "needs_review"
     assert changed.gates["grouping_certain"]["result"] == "fail"
     assert old_row.value_text in changed.gates["grouping_certain"]["detail"]
-    unchanged = [x for v, x in facts.items() if v != new_row.value_text]
-    assert unchanged and all(x.status == "suppressed_duplicate" for x in unchanged)  # already on the timeline
+    unchanged = [x for v, x in report_values.items() if v != new_row.value_text]
+    assert unchanged and all(x.status == "resent" for x in unchanged)  # already on the timeline
 
 
 def test_group_step_is_idempotent(db, settings, tmp_path):
@@ -190,12 +190,12 @@ def test_verifying_an_amended_value_retires_the_old_one(db, settings, tmp_path):
     first = _run(db, settings, _pdf(tmp_path, a, "o9"), ground_truth(a), truths)
     second = _run(db, settings, _pdf(tmp_path, b, "a9"), ground_truth(b), truths)
     [orig], [amend] = _reports(db, first), _reports(db, second)
-    old = next(x for x in _facts(db, orig.id) if x.value_raw == old_row.value_text)
-    new = next(x for x in _facts(db, amend.id) if x.value_raw == new_row.value_text)
+    old = next(x for x in _report_values(db, orig.id) if x.value_raw == old_row.value_text)
+    new = next(x for x in _report_values(db, amend.id) if x.value_raw == new_row.value_text)
     review.verify(db, new.id, 1, version=new.version)
-    assert next(x for x in _facts(db, orig.id) if x.id == old.id).status == "superseded"
+    assert next(x for x in _report_values(db, orig.id) if x.id == old.id).status == "replaced"
     with db.connect() as c:
-        why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'fact.superseded_by_amendment'")).scalar()
+        why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'value.replaced_by_amendment'")).scalar()
     assert str(new.id) in why
 
 
@@ -213,14 +213,14 @@ def _two_parts(db, settings, tmp_path, seed=10):
 
 def _grouping_item(db):
     with db.connect() as c:
-        return c.execute(text("SELECT * FROM review_items WHERE kind = 'grouping'")).one()
+        return c.execute(text("SELECT * FROM review_queue WHERE kind = 'grouping'")).one()
 
 
 def test_second_photo_of_a_report_asks_same_report(db, settings, tmp_path):
     first, second = _two_parts(db, settings, tmp_path)
     item = _grouping_item(db)
     assert item.report_id == second.id and item.other_report_id == first.id and item.resolved_at is None
-    assert {x.gates["grouping_certain"]["result"] for x in _facts(db, second.id)} == {"fail"}
+    assert {x.gates["grouping_certain"]["result"] for x in _report_values(db, second.id)} == {"fail"}
 
 
 def test_answer_same_merges_and_reroutes(db, settings, tmp_path):
@@ -234,7 +234,7 @@ def test_answer_same_merges_and_reroutes(db, settings, tmp_path):
         assert c.execute(text("SELECT count(*) FROM reports WHERE id = :r"), {"r": second.id}).scalar() == 0
         pages = c.execute(text("SELECT count(*) FROM report_pages WHERE report_id = :r"), {"r": first.id}).scalar()
         audited = c.execute(text("SELECT count(*) FROM audit_events WHERE action = 'report.merged'")).scalar()
-    merged = _facts(db, first.id)
+    merged = _report_values(db, first.id)
     assert pages == 2 and len(merged) == 12 and audited == 1
     assert {x.gates["grouping_certain"]["result"] for x in merged if x.status == "needs_review"} == {"pass"}
 
@@ -245,10 +245,10 @@ def test_merge_returns_decided_facts_to_review(db, settings, tmp_path):
 
     seed_users(db, "pw")
     first, second = _two_parts(db, settings, tmp_path, seed=12)
-    done = _facts(db, second.id)[0]
+    done = _report_values(db, second.id)[0]
     review.verify(db, done.id, 1, version=done.version)
     review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
-    assert next(x for x in _facts(db, first.id) if x.id == done.id).status == "needs_review"
+    assert next(x for x in _report_values(db, first.id) if x.id == done.id).status == "needs_review"
 
 
 def test_answer_different_keeps_both(db, settings, tmp_path):
@@ -259,7 +259,7 @@ def test_answer_different_keeps_both(db, settings, tmp_path):
     _, second = _two_parts(db, settings, tmp_path, seed=13)
     review.answer_grouping(db, _grouping_item(db).id, same=False, user_id=1)
     assert _grouping_item(db).resolved_at is not None
-    assert {x.gates["grouping_certain"]["result"] for x in _facts(db, second.id)} == {"pass"}
+    assert {x.gates["grouping_certain"]["result"] for x in _report_values(db, second.id)} == {"pass"}
     with pytest.raises(review.Conflict):
         review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
 
@@ -273,10 +273,10 @@ def test_changing_the_parent_returns_decided_values_to_review(db, settings, tmp_
     doc = _run(db, settings, _pdf(tmp_path, a, "p14"), ground_truth(a), {})
     [rep] = _reports(db, doc)
     assert rep.patient_id == 1  # chosen from the header
-    done = _facts(db, rep.id)[0]
+    done = _report_values(db, rep.id)[0]
     review.verify(db, done.id, 1, version=done.version)
     review.assign_patient(db, rep.id, 2, 1)  # a person says it is the other parent's report
-    assert next(x for x in _facts(db, rep.id) if x.id == done.id).status == "needs_review"
+    assert next(x for x in _report_values(db, rep.id) if x.id == done.id).status == "needs_review"
     with db.connect() as c:
         why = c.execute(text("SELECT reason FROM audit_events WHERE action = 'report.patient_changed'")).scalar()
     assert "back to review" in why
@@ -301,7 +301,7 @@ def test_unread_parent_names_never_link_two_reports(db, settings, tmp_path):
     second = _run(db, settings, _pdf(tmp_path, b, "f"), tb, truths)
     [rep] = _reports(db, second)
     assert rep.amends is None and rep.duplicate_of is None
-    assert "suppressed_duplicate" not in {x.status for x in _facts(db, rep.id)}
+    assert "resent" not in {x.status for x in _report_values(db, rep.id)}
 
 
 def test_a_test_printed_twice_is_never_matched_by_name(db, settings, tmp_path):
@@ -317,7 +317,7 @@ def test_a_test_printed_twice_is_never_matched_by_name(db, settings, tmp_path):
     [rep] = _reports(db, second)
     assert rep.duplicate_of is None
     label = " ".join(a.rows[0].label.casefold().split())
-    twins = [x for x in _facts(db, rep.id) if " ".join((x.label_text or x.label_raw).casefold().split()) == label]
+    twins = [x for x in _report_values(db, rep.id) if " ".join((x.label_text or x.label_raw).casefold().split()) == label]
     assert len(twins) == 2 and all(x.status == "needs_review" for x in twins)
     assert all("printed more than once" in x.gates["grouping_certain"]["detail"] for x in twins)
 
@@ -334,7 +334,7 @@ def test_changing_the_parent_of_a_suppressed_copy_brings_its_values_back(db, set
     review.assign_patient(db, dup.id, 2, 1)  # it was the other parent's report after all
     [dup] = _reports(db, second)
     assert dup.duplicate_of is None
-    assert "suppressed_duplicate" not in {x.status for x in _facts(db, dup.id)}
+    assert "resent" not in {x.status for x in _report_values(db, dup.id)}
 
 
 def test_rejecting_the_originals_value_brings_back_the_hidden_copy(db, settings, tmp_path):
@@ -346,9 +346,9 @@ def test_rejecting_the_originals_value_brings_back_the_hidden_copy(db, settings,
     first = _run(db, settings, _pdf(tmp_path, a, "r1"), ground_truth(a), truths)
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "r2"), ground_truth(_resent(a)), truths)
     [orig], [dup] = _reports(db, first), _reports(db, second)
-    target = _facts(db, orig.id)[0]
+    target = _report_values(db, orig.id)[0]
     review.reject(db, target.id, 1, version=target.version, reason="Unreadable")
-    back = [x for x in _facts(db, dup.id) if x.label_raw == target.label_raw]
+    back = [x for x in _report_values(db, dup.id) if x.label_raw == target.label_raw]
     assert back and back[0].status == "needs_review"
 
 
@@ -359,7 +359,7 @@ def test_a_resend_of_a_report_whose_values_were_all_rejected_is_not_hidden(db, s
     a = _spec(24)
     truths = {}
     first = _run(db, settings, _pdf(tmp_path, a, "z1"), ground_truth(a), truths)
-    for x in _facts(db, _reports(db, first)[0].id):
+    for x in _report_values(db, _reports(db, first)[0].id):
         review.reject(db, x.id, 1, version=x.version, reason="Unreadable")
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "z2"), ground_truth(_resent(a)), truths)
     assert _reports(db, second)[0].duplicate_of is None
@@ -370,12 +370,12 @@ def test_a_regrouped_value_waits_for_a_person_even_on_a_trusted_layout(db, setti
 
     _users(db)
     first, second = _two_parts(db, settings, tmp_path, seed=25)
-    done = _facts(db, second.id)[0]
+    done = _report_values(db, second.id)[0]
     review.verify(db, done.id, 1, version=done.version)
     with db.begin() as c:
         c.execute(text("UPDATE layouts SET trusted = true, clean_verified_reports = 3"))
     review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
-    assert next(x for x in _facts(db, first.id) if x.id == done.id).status == "needs_review"
+    assert next(x for x in _report_values(db, first.id) if x.id == done.id).status == "needs_review"
 
 
 def test_merge_repoints_other_questions_about_the_merged_report(db, settings, tmp_path):
@@ -389,13 +389,13 @@ def test_merge_repoints_other_questions_about_the_merged_report(db, settings, tm
     c3 = dataclasses.replace(c3, collection_date="01/01/2020")
     third = _reports(db, _run(db, settings, _pdf(tmp_path, c3, "third"), ground_truth(c3), {}))[0]
     with db.begin() as c:
-        c.execute(text("INSERT INTO review_items (kind, report_id, other_report_id, reason) "
+        c.execute(text("INSERT INTO review_queue (kind, report_id, other_report_id, reason) "
                        "VALUES ('grouping', :t, :s, 'same_report: test')"), {"t": third.id, "s": second.id})
-        item = c.execute(text("SELECT id FROM review_items WHERE kind = 'grouping' AND report_id = :s"),
+        item = c.execute(text("SELECT id FROM review_queue WHERE kind = 'grouping' AND report_id = :s"),
                          {"s": second.id}).scalar()
     review.answer_grouping(db, item, same=True, user_id=1)
     with db.connect() as c:
-        other = c.execute(text("SELECT other_report_id FROM review_items WHERE report_id = :t AND kind = 'grouping'"),
+        other = c.execute(text("SELECT other_report_id FROM review_queue WHERE report_id = :t AND kind = 'grouping'"),
                           {"t": third.id}).scalar()
     assert other == first.id
 
@@ -409,7 +409,7 @@ def test_an_amendment_does_not_count_towards_layout_trust(db, settings, tmp_path
     truths = {}
     _run(db, settings, _pdf(tmp_path, a, "l1"), ground_truth(a), truths)
     [amend] = _reports(db, _run(db, settings, _pdf(tmp_path, b, "l2"), ground_truth(b), truths))
-    for x in _facts(db, amend.id):
+    for x in _report_values(db, amend.id):
         if x.status == "needs_review":
             review.verify(db, x.id, 1, version=x.version)
     [amend] = [r for r in _reports(db, amend.document_id)]

@@ -14,7 +14,7 @@ def test_simulator_signs_like_meta():
 def test_a_report_sent_on_whatsapp_reaches_review_and_gets_a_reply(client, db, settings, tmp_path):
     import random
 
-    from careledger.data import load_analytes
+    from careledger.data import load_lab_tests
     from careledger.devseed import GroundTruthClient
     from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
     from careledger.pipeline.extract import handle_extract
@@ -25,9 +25,9 @@ def test_a_report_sent_on_whatsapp_reaches_review_and_gets_a_reply(client, db, s
     from careledger.sources.guard import SourceGuard
     from careledger.whatsapp.inbox import FolderMedia, OutboxMessenger, process_inbox
 
-    spec = make_report(random.Random(91), load_analytes(), "basic", PATIENTS[0], n_rows=6)
+    spec = make_report(random.Random(91), load_lab_tests(), "basic", PATIENTS[0], n_rows=6)
     pdf = render_pdf(spec, tmp_path / "r.pdf", settings.qr_secret)
-    sent = simulator.send(pdf, sender=MUM, data_dir=settings.data_dir, secret=APP_SECRET,
+    sent = simulator.send(pdf, family_phone=MUM, data_dir=settings.data_dir, secret=APP_SECRET,
                           post=lambda url, content, headers: client.post("/api/whatsapp/webhook", content=content,
                                                                          headers=headers))
     assert sent["status_code"] == 200
@@ -44,9 +44,9 @@ def test_a_report_sent_on_whatsapp_reaches_review_and_gets_a_reply(client, db, s
     while run_once(db, "w", handlers=handlers):
         pass
     with db.connect() as c:
-        facts = c.execute(text("SELECT count(*) FROM facts")).scalar()
+        report_values = c.execute(text("SELECT count(*) FROM report_values")).scalar()
         parent = c.execute(text("SELECT p.display_name FROM reports r JOIN patients p ON p.id = r.patient_id")).scalar()
-    assert facts == 6 and parent == "Sushila Devi"
+    assert report_values == 6 and parent == "Sushila Devi"
     assert "received" in simulator.outbox(db, MUM)[-1].lower()
 
 

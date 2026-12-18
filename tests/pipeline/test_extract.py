@@ -29,7 +29,7 @@ def _page_words(db, doc, page_no):
 
 
 def answer_from_truth(db, doc, truth, page_no, *, wrong_value_for: int | None = None):
-    """What a perfect read A would return for this page, built from the generator's ground truth."""
+    """What a perfect model read would return for this page, built from the generator's ground truth."""
     words = _page_words(db, doc, page_no)
     rows = []
     truth_rows = [r for r in truth["rows"] if r["page_no"] == page_no]
@@ -54,9 +54,9 @@ def _factory(sdk):
     return lambda engine: GeminiClient(engine, model="fake", api_key="x", sdk_client=sdk)
 
 
-def _facts(db):
+def _report_values(db):
     with db.connect() as c:
-        return c.execute(select(schema.facts).order_by(schema.facts.c.page_id, schema.facts.c.row_index)).all()
+        return c.execute(select(schema.report_values).order_by(schema.report_values.c.page_id, schema.report_values.c.row_index)).all()
 
 
 def _q(db, sql):
@@ -69,19 +69,19 @@ def test_synthetic_report_becomes_facts_for_review(db, settings, report18):
     doc = _prepare(db, settings, pdf)
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
     handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
-    facts = _facts(db)
-    assert len(facts) == 18 and {f.status for f in facts} == {"needs_review"}
-    assert all(f.gates["grounded"]["result"] == "pass" for f in facts), [f.gates for f in facts if f.gates["grounded"]["result"] != "pass"]
-    assert [f.label_text for f in facts] == [r["label"] for r in truth["rows"]]
-    assert [f.value_raw for f in facts] == [r["value_text"] for r in truth["rows"]]
+    report_values = _report_values(db)
+    assert len(report_values) == 18 and {f.status for f in report_values} == {"needs_review"}
+    assert all(f.gates["grounded"]["result"] == "pass" for f in report_values), [f.gates for f in report_values if f.gates["grounded"]["result"] != "pass"]
+    assert [f.label_text for f in report_values] == [r["label"] for r in truth["rows"]]
+    assert [f.value_raw for f in report_values] == [r["value_text"] for r in truth["rows"]]
     assert sdk.calls == 2
-    kinds = _q(db, "SELECT kind, reason FROM review_items ORDER BY id")
-    assert [k for k, _ in kinds].count("patient") == 1 and [k for k, _ in kinds].count("fact") == 18
+    kinds = _q(db, "SELECT kind, reason FROM review_queue ORDER BY id")
+    assert [k for k, _ in kinds].count("patient") == 1 and [k for k, _ in kinds].count("value") == 18
     (report,) = _q(db, "SELECT lab_name, collection_date FROM reports")
     assert report.lab_name == truth["lab_name"] and report.collection_date is not None
     assert _q(db, f"SELECT status FROM documents WHERE id = '{doc}'")[0].status == "done"
     assert verify_chain(db).ok
-    assert len(_q(db, "SELECT 1 FROM audit_events WHERE action = 'fact.extracted'")) == 18
+    assert len(_q(db, "SELECT 1 FROM audit_events WHERE action = 'value.extracted'")) == 18
 
 
 def test_ungrounded_first_answer_retried_once(db, settings, report18):
@@ -90,8 +90,8 @@ def test_ungrounded_first_answer_retried_once(db, settings, report18):
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1, wrong_value_for=0)),
                   response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
     handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
-    first = _facts(db)[0]
-    assert first.gates["grounded"]["result"] == "pass" and first.read_a["attempt"] == 2 and sdk.calls == 3
+    first = _report_values(db)[0]
+    assert first.gates["grounded"]["result"] == "pass" and first.model_read["attempt"] == 2 and sdk.calls == 3
     assert "previous answer" in sdk.kwargs[1]["contents"][1] and "not_same_row" in sdk.kwargs[1]["contents"][1]
 
 
@@ -101,10 +101,10 @@ def test_ungrounded_after_retry_goes_to_review_with_reasons(db, settings, report
     bad = answer_from_truth(db, doc, truth, 1, wrong_value_for=0)
     sdk = FakeSdk(response(bad), response(bad), response(answer_from_truth(db, doc, truth, 2)))
     handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
-    first = _facts(db)[0]
+    first = _report_values(db)[0]
     assert first.status == "needs_review" and first.gates["grounded"]["result"] == "fail"
     assert "not_same_row" in first.gates["grounded"]["reasons"] and sdk.calls == 3
-    reasons = [r for _, r in _q(db, "SELECT kind, reason FROM review_items WHERE kind = 'fact' ORDER BY id")]
+    reasons = [r for _, r in _q(db, "SELECT kind, reason FROM review_queue WHERE kind = 'value' ORDER BY id")]
     assert reasons[0] == "ungrounded" and set(reasons[1:]) == {"step2_review_all"}
 
 
@@ -118,7 +118,7 @@ def test_quota_defers_without_spending_attempts(db, settings, report18):
     (row,) = _q(db, "SELECT status, attempts, deferrals, run_after FROM steps WHERE step = 'extract'")
     assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1
     assert before + timedelta(seconds=55) < row.run_after < before + timedelta(seconds=70)
-    assert _facts(db) == []
+    assert _report_values(db) == []
 
 
 def test_timeout_retries_through_runner(db, settings, report18):
@@ -129,17 +129,17 @@ def test_timeout_retries_through_runner(db, settings, report18):
     run_once(db, "w", handlers=handlers)
     (row,) = _q(db, "SELECT status, attempts, last_error FROM steps WHERE step = 'extract'")
     assert row.status == "queued" and row.attempts == 1 and "TimedOut" in row.last_error
-    assert _facts(db) == []
+    assert _report_values(db) == []
 
 
-def test_rerun_after_crash_does_not_duplicate_facts(db, settings, report18):
+def test_rerun_after_crash_does_not_duplicate_values(db, settings, report18):
     pdf, truth = report18
     doc = _prepare(db, settings, pdf)
     answers = [response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2))]
     c = claim_step(db, "extract")
     handle_extract(db, c, data_dir=settings.data_dir, client_factory=_factory(FakeSdk(*answers)))
     handle_extract(db, c, data_dir=settings.data_dir, client_factory=_factory(FakeSdk()))
-    assert len(_facts(db)) == 18
+    assert len(_report_values(db)) == 18
 
 
 def test_unapproved_document_never_reaches_gemini(db, settings, report18):
@@ -181,12 +181,12 @@ def test_unreadable_page_becomes_a_page_item_that_can_be_dismissed(db, settings,
     sdk = FakeSdk(resp('{"rows": [', finish="MAX_TOKENS"), resp('{"rows": [', finish="MAX_TOKENS"),
                   response(answer_from_truth(db, doc, truth, 2)))
     _extract_with(db, settings, sdk)
-    (item,) = _q(db, "SELECT id, kind, reason, page_id FROM review_items WHERE kind = 'page'")
+    (item,) = _q(db, "SELECT id, kind, reason, page_id FROM review_queue WHERE kind = 'unreadable_page'")
     assert item.reason == "page_unreadable_by_model" and item.page_id is not None
-    for f in _facts(db):  # clear the fact items
-        logged_in_client.post(f"/api/facts/{f.id}/verify", json={"version": f.version})
+    for f in _report_values(db):  # clear the report_value items
+        logged_in_client.post(f"/api/values/{f.id}/verify", json={"version": f.version})
     nxt = logged_in_client.get("/api/review/next").json()
-    assert nxt["kind"] == "page" and nxt["item_id"] == item.id
+    assert nxt["kind"] == "unreadable_page" and nxt["item_id"] == item.id
     r = logged_in_client.post(f"/api/review/{item.id}/dismiss", json={"reason": "page_not_a_lab_table"})
     assert r.status_code == 200
     assert logged_in_client.get("/api/review/next").json()["kind"] == "patient"
@@ -200,9 +200,9 @@ def test_retry_that_drops_rows_is_not_used(db, settings, report18):
     retry = dict(first, rows=first["rows"][1:])  # the model "fixes" row 0 by dropping it
     sdk = FakeSdk(response(first), response(retry), response(answer_from_truth(db, doc, truth, 2)))
     _extract_with(db, settings, sdk)
-    facts = _facts(db)
-    assert len(facts) == 18 and facts[0].gates["grounded"]["result"] == "fail"
-    assert facts[0].read_a["retry_rows"] == 11 and facts[0].read_a["first_rows"] == 12
+    report_values = _report_values(db)
+    assert len(report_values) == 18 and report_values[0].gates["grounded"]["result"] == "fail"
+    assert report_values[0].model_read["retry_rows"] == 11 and report_values[0].model_read["first_rows"] == 12
 
 
 def test_no_rows_at_all_raises_a_page_item(db, settings, report18):
@@ -211,7 +211,7 @@ def test_no_rows_at_all_raises_a_page_item(db, settings, report18):
     empty = {"doc_type": "lab_report", "rows": []}
     sdk = FakeSdk(response(empty), response(empty), response(answer_from_truth(db, doc, truth, 2)))
     _extract_with(db, settings, sdk)
-    assert [r.reason for r in _q(db, "SELECT reason FROM review_items WHERE kind = 'page'")] == ["no_rows_found"]
+    assert [r.reason for r in _q(db, "SELECT reason FROM review_queue WHERE kind = 'unreadable_page'")] == ["no_rows_found"]
 
 
 def test_quota_on_the_retry_call_defers_and_keeps_nothing(db, settings, report18):
@@ -220,7 +220,7 @@ def test_quota_on_the_retry_call_defers_and_keeps_nothing(db, settings, report18
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1, wrong_value_for=0)), quota_error(per_day=False))
     _extract_with(db, settings, sdk)
     (row,) = _q(db, "SELECT status, attempts, deferrals FROM steps WHERE step = 'extract'")
-    assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1 and _facts(db) == []
+    assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1 and _report_values(db) == []
 
 
 def test_per_day_quota_waits_until_tomorrow(db, settings, report18):
@@ -279,6 +279,6 @@ def test_ocr_unit_that_disagrees_with_the_model_is_evidence_not_the_shown_unit(d
     monkeypatch.setattr(ex, "_check", garbled)
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))
     _extract_with(db, settings, sdk)
-    first = _facts(db)[0]
+    first = _report_values(db)[0]
     assert first.unit_text is None and first.unit_raw
     assert first.gates["unit_matches_evidence"] == {"result": "fail", "page_text": "7p/6"}

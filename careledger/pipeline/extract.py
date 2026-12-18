@@ -1,6 +1,6 @@
-"""`extract` step: read A per page → grounding → at most one retry with the reasons → facts for review.
+"""`extract` step: model read per page → grounding → at most one retry with the reasons → report_values for review.
 
-Step 2 routes every fact to review (read B, normalisation and auto-accept are step 3). Gemini's calls happen
+Step 2 routes every report_value to review (table read, normalisation and auto-check are step 3). Gemini's calls happen
 before the write transaction; all writes for the document happen in one lease-fenced transaction.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from careledger import schema
 from careledger.audit import append as audit, write_anchor
 from careledger.grounding import RowCheck, check_row, row_slopes
 from careledger.llm.gemini import BadJson, Blocked, DemoMiss, GeminiClient, RateLimited, SourceNotApproved, Truncated
-from careledger.llm.read_a import READ_A_SCHEMA, build_prompt
+from careledger.llm.model_read import READ_A_SCHEMA, build_prompt
 from careledger.pipeline.words import load_words
 from careledger.runner.fencing import StepHandled, fenced
 from careledger.runner.queue import Claim, dead_letter, defer
@@ -119,7 +119,7 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
         report_id = c.execute(select(schema.reports.c.id).where(schema.reports.c.document_id == claim.document_id)).scalar()
         done_pages = set()
         if report_id is not None:
-            done_pages = {r[0] for r in c.execute(select(schema.facts.c.page_id).where(schema.facts.c.report_id == report_id))}
+            done_pages = {r[0] for r in c.execute(select(schema.report_values.c.page_id).where(schema.report_values.c.report_id == report_id))}
         words_by_page = {p.id: load_words(c, p.id) for p in pages}
     todo = [p for p in pages if p.id not in done_pages]
     client = client_factory(engine) if todo else None
@@ -144,7 +144,7 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
         dead_letter(engine, claim, f"demo: {exc}")
         raise StepHandled("not in the demo pack") from exc
 
-    n_facts = n_grounded = 0
+    n_values = n_grounded = 0
     with fenced(engine, claim) as c:
         for pid, res in results.items():  # each page's own header: step 5 groups pages into reports by it
             a = res["answer"] or {}
@@ -160,20 +160,20 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                 collection_date=parse_report_date(header.get("collection_date")), report_date=parse_report_date(header.get("report_date"))))
             for p in pages:
                 c.execute(insert(schema.report_pages).values(report_id=report_id, page_id=p.id, ord=p.page_no))
-            c.execute(insert(schema.review_items).values(kind="patient", report_id=report_id, reason="choose_patient"))
+            c.execute(insert(schema.review_queue).values(kind="patient", report_id=report_id, reason="choose_patient"))
             audit(c, actor="worker:extract", action="report.created", entity_ref=f"report:{report_id}",
                   document_id=claim.document_id)
         for p in todo:
             res, words = results[p.id], words_by_page[p.id]
             if res["answer"] is None or not (res["answer"].get("rows") or []):
                 reason = "page_unreadable_by_model" if res["answer"] is None else "no_rows_found"
-                c.execute(insert(schema.review_items).values(kind="page", report_id=report_id, page_id=p.id,
+                c.execute(insert(schema.review_queue).values(kind="unreadable_page", report_id=report_id, page_id=p.id,
                                                              reason=reason))
                 audit(c, actor="worker:extract", action=f"page.{reason}", entity_ref=f"page:{p.id}",
                       document_id=claim.document_id, reason=res["error"])
                 continue
             for i, (row, chk) in enumerate(zip(res["answer"].get("rows") or [], res["checks"])):
-                fact_id = uuid.uuid4()
+                value_id = uuid.uuid4()
                 gates = {"approved_source": {"result": "pass"},
                          "grounded": {"result": "pass" if chk.grounded else "fail", "reasons": chk.reasons},
                          "unit_matches_evidence": {"result": "pass" if chk.unit_ok else "fail"},
@@ -181,30 +181,30 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                 unit_text = chk.unit_text
                 if p.word_source == "ocr" and not chk.unit_ok and chk.unit_text:
                     # OCR of a unit is the weaker read on images (e.g. 'g/dL' -> '7p/6'): keep it as evidence for
-                    # the reviewer, and show the model's unit, which the reviewer confirms against the crop.
+                    # the caregiver, and show the model's unit, which the caregiver confirms against the crop.
                     gates["unit_matches_evidence"]["page_text"] = chk.unit_text
                     unit_text = None
-                c.execute(insert(schema.facts).values(
-                    id=fact_id, report_id=report_id, page_id=p.id, row_index=i, label_raw=row.get("label_raw") or "",
+                c.execute(insert(schema.report_values).values(
+                    id=value_id, report_id=report_id, page_id=p.id, row_index=i, label_raw=row.get("label_raw") or "",
                     value_raw=row.get("value_raw") or "", unit_raw=row.get("unit_raw"), range_raw=row.get("range_raw"),
                     flag_raw=row.get("flag_raw"), label_text=chk.label_text, unit_text=unit_text,
                     provenance={"page_no": p.page_no, "bbox": _bbox(row, words),
                                 "word_ids": {k: row.get(f"{k}_ids") or [] for k in ("label", "value", "unit", "range")}},
-                    read_a={**row, "attempt": res["attempt"], "first_rows": res.get("first_rows"),
+                    model_read={**row, "attempt": res["attempt"], "first_rows": res.get("first_rows"),
                             "retry_rows": res.get("retry_rows")}, gates=gates, status="needs_review"))
-                c.execute(insert(schema.review_items).values(
-                    kind="fact", fact_id=fact_id, report_id=report_id,
+                c.execute(insert(schema.review_queue).values(
+                    kind="value", value_id=value_id, report_id=report_id,
                     reason="step2_review_all" if chk.grounded else "ungrounded"))
-                audit(c, actor="worker:extract", action="fact.extracted", entity_ref=f"fact:{fact_id}",
+                audit(c, actor="worker:extract", action="value.extracted", entity_ref=f"value:{value_id}",
                       document_id=claim.document_id, after={"value": row.get("value_raw"), "unit": row.get("unit_raw")},
                       reason=None if chk.grounded else "ungrounded: " + ",".join(chk.reasons))
-                n_facts += 1
+                n_values += 1
                 n_grounded += chk.grounded
         c.execute(update(schema.documents).where(schema.documents.c.id == claim.document_id).values(status="done"))
         from careledger.runner.queue import enqueue
 
         enqueue(c, claim.document_id, "route")
         audit(c, actor="worker:extract", action="pipeline.extract", entity_ref=f"document:{claim.document_id}",
-              document_id=claim.document_id, reason=f"{n_facts} facts, {n_grounded} grounded")
+              document_id=claim.document_id, reason=f"{n_values} report_values, {n_grounded} grounded")
     write_anchor(engine, data_dir / "audit_anchor")
-    return f"{n_facts} facts, {n_grounded} grounded"
+    return f"{n_values} report_values, {n_grounded} grounded"

@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from careledger.data import Analyte
+from careledger.data import LabTest
 from careledger.normalise import Normalised
 
 _NUM = r"([0-9][0-9,]*(?:\.[0-9]+)?)"
@@ -44,10 +44,10 @@ def _outside(value: float, rng: tuple[float | None, float | None]) -> str:
     return ""
 
 
-def plausible(n: Normalised, analyte: Analyte | None) -> Check:
-    if n.value_canonical is None or analyte is None:
+def plausible(n: Normalised, lab_test: LabTest | None) -> Check:
+    if n.value_canonical is None or lab_test is None:
         return Check("n/a", "not a number in a known unit")
-    lo, hi = analyte.plausible_low, analyte.plausible_high
+    lo, hi = lab_test.plausible_low, lab_test.plausible_high
     if (lo is not None and n.value_canonical < lo) or (hi is not None and n.value_canonical > hi):
         return Check("fail", f"{n.value_canonical} {n.unit_canonical} is outside {lo}–{hi}: probably a misread")
     return Check("pass")

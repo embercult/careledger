@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine, make_url
 
 from careledger import schema
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.intake import ingest
 from careledger.pipeline.extract import handle_extract
@@ -45,9 +45,9 @@ def value_word(words, label: str, value_text: str, used: set):
 
 
 class GroundTruthClient:
-    """Answers read A from the generator's ground truth, citing the page's real word ids."""
+    """Answers model read from the generator's ground truth, citing the page's real word ids."""
 
-    model, schema_version = "ground-truth", "read_a/1"
+    model, schema_version = "ground-truth", "model_read/1"
 
     def __init__(self, engine: Engine, truths: dict[uuid.UUID, dict]):
         self.engine, self.truths = engine, truths
@@ -86,15 +86,15 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1, unkno
     chooses it from the header)."""
     if not _local(settings.database_url):
         raise SystemExit("devseed only runs against a local database")
-    rng, analytes = random.Random(seed), load_analytes()
+    rng, lab_tests = random.Random(seed), load_lab_tests()
     guard = SourceGuard(settings.qr_secret, {})
     truths: dict[uuid.UUID, dict] = {}
     out_dir = Path(settings.data_dir) / "seed"
     for i in range(n):
-        spec = make_report(rng, analytes, "basic", PATIENTS[i % 2], n_rows=rng.randint(6, 12))
+        spec = make_report(rng, lab_tests, "basic", PATIENTS[i % 2], n_rows=rng.randint(6, 12))
         pdf = render_pdf(spec, out_dir / f"{spec.report_id}.pdf", settings.qr_secret).read_bytes()
         result = ingest(engine, settings, guard, data=pdf, filename=f"{spec.report_id}.pdf", mime="application/pdf",
-                        channel="upload", channel_message_id=None, sender="devseed", user_id=None)
+                        channel="upload", channel_message_id=None, family_phone="devseed", user_id=None)
         truths[result.document_id] = ground_truth(spec)
         if unknown_parent:
             truths[result.document_id]["patient"] = {"name": ""}
@@ -109,7 +109,7 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1, unkno
         pass
     with engine.connect() as c:
         return [{"document_id": str(d), "report_id": t["report_id"],
-                 "facts": c.execute(select(schema.facts.c.id).join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
+                 "report_values": c.execute(select(schema.report_values.c.id).join(schema.reports, schema.report_values.c.report_id == schema.reports.c.id)
                                     .where(schema.reports.c.document_id == d)).all().__len__()}
                 for d, t in truths.items()]
 
@@ -152,14 +152,14 @@ def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "V
     first = seed(engine, settings, n=3, seed=11)
     for d in first:
         with engine.connect() as c:
-            facts = c.execute(select(schema.facts.c.id, schema.facts.c.version)
-                              .join(schema.reports, schema.facts.c.report_id == schema.reports.c.id)
+            report_values = c.execute(select(schema.report_values.c.id, schema.report_values.c.version)
+                              .join(schema.reports, schema.report_values.c.report_id == schema.reports.c.id)
                               .where(schema.reports.c.document_id == uuid.UUID(d["document_id"]),
-                                     schema.facts.c.status.in_(("needs_review", "auto_accepted")))).all()
+                                     schema.report_values.c.status.in_(("needs_review", "auto_checked")))).all()
             report_id = c.execute(select(schema.reports.c.id).where(
                 schema.reports.c.document_id == uuid.UUID(d["document_id"]))).scalar_one()
         review.assign_patient(engine, report_id, 1, user_id)
-        for fid, version in facts:
+        for fid, version in report_values:
             review.verify(engine, fid, user_id, version=version)
     (fourth,) = seed(engine, settings, n=1, seed=12)
     with engine.connect() as c:
@@ -180,7 +180,7 @@ def seed_grouping_demo(engine: Engine, settings: Settings) -> dict:
 
     if not _local(settings.database_url):
         raise SystemExit("devseed only runs against a local database")
-    s = Sender(engine, settings, seed=77, sender="devseed")
+    s = Sender(engine, settings, seed=77, family_phone="devseed")
     a = s.spec(0)
     original = s.send(a, ground_truth(a))
     again = dataclasses.replace(a, layout="dense")

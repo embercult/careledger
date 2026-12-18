@@ -7,7 +7,7 @@
 - two reports in one PDF;
 - one report sent as two files.
 
-`record` runs them through the real pipeline with a live read A, wrapped so every answer lands in the pack. `load`
+`record` runs them through the real pipeline with a live model read, wrapped so every answer lands in the pack. `load`
 runs them again with any client, normally the ReplayClient, so a fresh machine shows Gemini's real answers without
 a key.
 """
@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.demo.replay import RecordingClient
 from careledger.generator import (
     PATIENTS,
@@ -45,10 +45,10 @@ class DemoFile:
 
 
 def _specs() -> list[tuple[str, object, dict]]:
-    analytes = load_analytes()
+    lab_tests = load_lab_tests()
 
     def rep(seed, patient=0, n=8):
-        return make_report(random.Random(seed), analytes, "basic", PATIENTS[patient], n_rows=n)
+        return make_report(random.Random(seed), lab_tests, "basic", PATIENTS[patient], n_rows=n)
 
     basic = [rep(700 + i, patient=0) for i in range(4)]
     resent = dataclasses.replace(basic[0], layout="dense")
@@ -88,7 +88,7 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
     guard, docs = SourceGuard(settings.qr_secret, {}), []
     for f in files:
         doc = ingest(engine, settings, guard, data=f.path.read_bytes(), filename=f.path.name, mime="application/pdf",
-                     channel="upload", channel_message_id=None, sender="demo", user_id=None).document_id
+                     channel="upload", channel_message_id=None, family_phone="demo", user_id=None).document_id
         client = client_for(doc, f)
         handlers = {"pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
                     "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),

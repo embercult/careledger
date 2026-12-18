@@ -12,8 +12,8 @@ from careledger import schema
 from careledger.audit import append as audit
 
 K = 3
-f, r, ri, lay = schema.facts, schema.reports, schema.review_items, schema.layouts
-OPEN = ("extracted", "needs_review", "auto_accepted")
+f, r, ri, lay = schema.report_values, schema.reports, schema.review_queue, schema.layouts
+OPEN = ("extracted", "needs_review", "auto_checked")
 
 
 def _now():
@@ -25,18 +25,18 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
     rep = conn.execute(select(r).where(r.c.id == report_id).with_for_update()).one()
     if rep.layout_fingerprint is None or rep.trust_counted:
         return
-    statuses = [x.status for x in conn.execute(select(f.c.status, f.c.supersedes).where(f.c.report_id == report_id))]
-    corrected = conn.execute(select(f.c.id).where(f.c.report_id == report_id, f.c.supersedes.is_not(None))).first()
+    statuses = [x.status for x in conn.execute(select(f.c.status, f.c.replaces).where(f.c.report_id == report_id))]
+    corrected = conn.execute(select(f.c.id).where(f.c.report_id == report_id, f.c.replaces.is_not(None))).first()
     if not statuses or any(s in OPEN for s in statuses):
         return  # not finished
-    if corrected or any(s in ("rejected", "superseded") for s in statuses):
+    if corrected or any(s in ("rejected", "replaced") for s in statuses):
         return  # finished, but not clean
-    if rep.amends is not None or rep.duplicate_of is not None or "suppressed_duplicate" in statuses:
+    if rep.amends is not None or rep.duplicate_of is not None or "resent" in statuses:
         return  # a copy or an amendment: its values were mostly checked on the earlier report, not here
     photo = conn.execute(select(schema.pages.c.id).join(schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id)
                          .where(schema.report_pages.c.report_id == report_id,
                                 schema.pages.c.word_source != "text_layer")).first()
-    open_page_items = conn.execute(select(ri.c.id).where(ri.c.report_id == report_id, ri.c.kind == "page",
+    open_page_items = conn.execute(select(ri.c.id).where(ri.c.report_id == report_id, ri.c.kind == "unreadable_page",
                                                          ri.c.resolved_at.is_(None))).first()
     if photo or open_page_items or not rep.lab_name:
         return  # trust is earned on text pages of an identified lab, with nothing left unread
@@ -72,7 +72,7 @@ def revoke(conn: Connection, report_id, actor: str, reason: str) -> None:
         return
     conn.execute(update(lay).where(lay.c.fingerprint == fp)
                  .values(trusted=False, clean_verified_reports=0, revoked_at=_now()))
-    # Re-route every report on the layout: values it auto-accepted go back to review with their gates
-    # recomputed ('layout trust revoked'), a fact.routed audit event and a review item.
+    # Re-route every report on the layout: values it auto-checked go back to review with their gates
+    # recomputed ('layout trust revoked'), a report_value.routed audit event and a review item.
     reroute_layout(conn, fp)
     audit(conn, actor=actor, action="layout.revoked", entity_ref=f"layout:{fp}", reason=reason)

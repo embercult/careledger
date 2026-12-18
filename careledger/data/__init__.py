@@ -1,15 +1,15 @@
-"""Reference data: the synthetic analyte table (data/analytes.csv) and dataset fetchers."""
+"""Reference data: the synthetic lab_test table (data/lab_tests.csv) and dataset fetchers."""
 from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
 from pathlib import Path
 
-ANALYTES_CSV = Path(__file__).resolve().parents[2] / "data" / "analytes.csv"
+LAB_TESTS_CSV = Path(__file__).resolve().parents[2] / "data" / "lab_tests.csv"
 
 
 @dataclass(frozen=True)
-class Analyte:
+class LabTest:
     key: str
     display_name: str
     loinc: str
@@ -30,9 +30,9 @@ def _num(s: str) -> float | None:
     return float(s) if s.strip() else None
 
 
-def load_analytes(path: Path = ANALYTES_CSV) -> list[Analyte]:
+def load_lab_tests(path: Path = LAB_TESTS_CSV) -> list[LabTest]:
     with path.open(encoding="utf-8", newline="") as f:
-        return [Analyte(key=r["key"], display_name=r["display_name"], loinc=r["loinc"],
+        return [LabTest(key=r["key"], display_name=r["display_name"], loinc=r["loinc"],
                         loinc_verified=r["loinc_verified"].strip().lower() == "true",
                         loinc_name=r.get("loinc_name", ""), unit=r["unit"],
                         decimals=int(r["decimals"]), ref_low=_num(r["ref_low"]), ref_high=_num(r["ref_high"]),

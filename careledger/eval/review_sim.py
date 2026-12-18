@@ -1,8 +1,8 @@
-"""The simulated reviewer (design §9 'simulated-review run'): acts only on what the review queue shows it.
+"""The simulated caregiver (design §9 'simulated-review run'): acts only on what the review queue shows it.
 
-For each open review item of a report: chooses the true parent; for a fact, finds the ground-truth row it
-stands for (by analyte, else by label) — verifies it if the value matches the page, corrects it to the printed
-value if not, rejects it if no such row exists; closes page items. It never touches auto-accepted facts:
+For each open review item of a report: chooses the true parent; for a report_value, finds the ground-truth row it
+stands for (by lab_test, else by label) — verifies it if the value matches the page, corrects it to the printed
+value if not, rejects it if no such row exists; closes page items. It never touches auto-checked report_values:
 those are exactly what the evaluation measures.
 """
 from __future__ import annotations
@@ -16,21 +16,21 @@ from careledger import review, schema
 from careledger.eval.metrics import norm_label, same_unit, same_value
 
 
-def match_truth(fact, truth_rows: list[dict]) -> dict | None:
-    if fact.analyte_key:
-        same = [t for t in truth_rows if t.get("analyte_key") == fact.analyte_key]
-        if same:  # a page may print one analyte twice (mg/dl and mmol/l): prefer the row with this value
-            return next((t for t in same if same_value(t["value"], fact.value_raw)), same[0])
-    label = norm_label(fact.label_text or fact.label_raw)
+def match_truth(report_value, truth_rows: list[dict]) -> dict | None:
+    if report_value.lab_test_key:
+        same = [t for t in truth_rows if t.get("lab_test_key") == report_value.lab_test_key]
+        if same:  # a page may print one lab_test twice (mg/dl and mmol/l): prefer the row with this value
+            return next((t for t in same if same_value(t["value"], report_value.value_raw)), same[0])
+    label = norm_label(report_value.label_text or report_value.label_raw)
     same = [t for t in truth_rows if norm_label(t["label"]) == label]
     if len(same) > 1:
-        same = [t for t in same if same_value(t["value"], fact.value_raw)] or same
+        same = [t for t in same if same_value(t["value"], report_value.value_raw)] or same
     if same:
         return same[0]
     # Last resort: the only row with this value, and only if its name is close to what was read. A right number
     # under the wrong test name is an error a careful person would reject, not verify.
-    by_value = [t for t in truth_rows if same_value(t["value"], fact.value_raw)]
-    if len(by_value) == 1 and label_similarity(fact, by_value[0]["label"]) >= LABEL_SIMILAR:
+    by_value = [t for t in truth_rows if same_value(t["value"], report_value.value_raw)]
+    if len(by_value) == 1 and label_similarity(report_value, by_value[0]["label"]) >= LABEL_SIMILAR:
         return by_value[0]
     return None
 
@@ -38,22 +38,22 @@ def match_truth(fact, truth_rows: list[dict]) -> dict | None:
 LABEL_SIMILAR = 0.6
 
 
-def label_similarity(fact, truth_label: str) -> float:
+def label_similarity(report_value, truth_label: str) -> float:
     t = norm_label(truth_label)
-    return max(difflib.SequenceMatcher(None, norm_label(x), t).ratio() for x in (fact.label_text, fact.label_raw) if x) \
-        if (fact.label_text or fact.label_raw) else 0.0
+    return max(difflib.SequenceMatcher(None, norm_label(x), t).ratio() for x in (report_value.label_text, report_value.label_raw) if x) \
+        if (report_value.label_text or report_value.label_raw) else 0.0
 
 
-def decide(fact, truth: dict | None, claimed: bool = False) -> tuple[str, str | None, str | None]:
-    """What the reviewer does with one shown fact: ('verify'|'correct'|'reject'|'duplicate', new value, new unit).
-    `claimed`: another fact of this report already stands for that row (e.g. the S.I.-unit line of a test the labels
+def decide(report_value, truth: dict | None, claimed: bool = False) -> tuple[str, str | None, str | None]:
+    """What the caregiver does with one shown value: ('verify'|'correct'|'reject'|'duplicate', new value, new unit).
+    `claimed`: another report_value of this report already stands for that row (e.g. the S.I.-unit line of a test the labels
     record once, or an older column of a cumulative table): a careful person rejects it as a duplicate."""
     if truth is None:
         return "reject", None, None
     if claimed:
         return "duplicate", None, None
-    value = None if same_value(truth["value"], fact.value_raw) else truth["value"]
-    shown_unit = fact.unit_text if fact.unit_text is not None else fact.unit_raw
+    value = None if same_value(truth["value"], report_value.value_raw) else truth["value"]
+    shown_unit = report_value.unit_text if report_value.unit_text is not None else report_value.unit_raw
     unit = truth["unit"] if truth.get("unit") and not same_unit(shown_unit, truth["unit"]) else None
     return ("verify", None, None) if value is None and unit is None else ("correct", value, unit)
 
@@ -68,36 +68,36 @@ def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
 
 
 def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int) -> None:
-    with engine.connect() as c:  # rows already stood for by auto-accepted facts count as claimed
-        claimed = {id(t) for f in c.execute(select(schema.facts).where(schema.facts.c.report_id == report_id,
-                                                                       schema.facts.c.status == "auto_accepted"))
+    with engine.connect() as c:  # rows already stood for by auto-checked report_values count as claimed
+        claimed = {id(t) for f in c.execute(select(schema.report_values).where(schema.report_values.c.report_id == report_id,
+                                                                       schema.report_values.c.status == "auto_checked"))
                    if (t := match_truth(f, truth_rows)) is not None}
     for _ in range(500):
         with engine.connect() as c:
-            item = c.execute(select(schema.review_items).where(schema.review_items.c.report_id == report_id,
-                                                               schema.review_items.c.resolved_at.is_(None))
-                             .order_by(schema.review_items.c.id).limit(1)).first()
-            fact = c.execute(select(schema.facts).where(schema.facts.c.id == item.fact_id)).first() if item and item.fact_id else None
+            item = c.execute(select(schema.review_queue).where(schema.review_queue.c.report_id == report_id,
+                                                               schema.review_queue.c.resolved_at.is_(None))
+                             .order_by(schema.review_queue.c.id).limit(1)).first()
+            report_value = c.execute(select(schema.report_values).where(schema.report_values.c.id == item.value_id)).first() if item and item.value_id else None
         if item is None:
             return
         if item.kind == "patient":
             review.assign_patient(engine, report_id, patient_id, user_id)
             continue
-        if item.kind == "page":
+        if item.kind == "unreadable_page":
             review.dismiss(engine, item.id, user_id, reason="page_reviewed_manually")
             continue
-        if fact is None or fact.status not in ("needs_review", "extracted"):
-            with engine.begin() as c:  # stale item (fact already decided)
-                c.execute(schema.review_items.update().where(schema.review_items.c.id == item.id)
+        if report_value is None or report_value.status not in ("needs_review", "extracted"):
+            with engine.begin() as c:  # stale item (report_value already decided)
+                c.execute(schema.review_queue.update().where(schema.review_queue.c.id == item.id)
                           .values(resolved_by=user_id, resolved_at=_dt.datetime.now(_dt.timezone.utc)))
             continue
-        truth = match_truth(fact, truth_rows)
-        action, value, unit = decide(fact, truth, claimed=truth is not None and id(truth) in claimed)
+        truth = match_truth(report_value, truth_rows)
+        action, value, unit = decide(report_value, truth, claimed=truth is not None and id(truth) in claimed)
         if action == "reject":
-            review.reject(engine, fact.id, user_id, version=fact.version, reason="Not a test result")
+            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="Not a test result")
         elif action == "duplicate":
-            review.reject(engine, fact.id, user_id, version=fact.version, reason="Duplicate row")
+            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="Duplicate row")
         else:
             claimed.add(id(truth))
-            review.verify(engine, fact.id, user_id, version=fact.version, value=value, unit=unit)
+            review.verify(engine, report_value.id, user_id, version=report_value.version, value=value, unit=unit)
     raise RuntimeError(f"review of report {report_id} did not converge")

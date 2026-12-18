@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from careledger import schema
 from tests.runner.helpers import make_document
 
-PIPELINE_TABLES = {"pages", "words", "patients", "reports", "report_pages", "facts", "review_items",
+PIPELINE_TABLES = {"pages", "words", "patients", "reports", "report_pages", "report_values", "review_queue",
                    "audit_events", "llm_cache", "llm_calls"}
 
 

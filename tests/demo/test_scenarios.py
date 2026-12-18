@@ -14,7 +14,7 @@ def test_kill_worker_scenario_resumes_after_lease(db, settings, db_url):
 def test_quota_scenario_defers_without_spending_attempts(db, settings):
     out = scenarios.quota_wait(db, settings)
     assert out["deferred_for_s"] > 0 and out["attempts_after_deferral"] == 0
-    assert out["final_status"] == "done" and out["facts"] > 0
+    assert out["final_status"] == "done" and out["report_values"] > 0
 
 
 def test_misaligned_value_is_caught(db, settings):

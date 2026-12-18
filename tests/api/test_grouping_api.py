@@ -6,8 +6,8 @@ from tests.api.test_review import seed_report
 
 def _ask(db, new, old):
     with db.begin() as c:
-        return c.execute(insert(schema.review_items).values(kind="grouping", report_id=new, other_report_id=old,
-                                                            reason="same_report: test").returning(schema.review_items.c.id)).scalar_one()
+        return c.execute(insert(schema.review_queue).values(kind="grouping", report_id=new, other_report_id=old,
+                                                            reason="same_report: test").returning(schema.review_queue.c.id)).scalar_one()
 
 
 def test_grouping_question_comes_first_with_both_pages(logged_in, db, settings):

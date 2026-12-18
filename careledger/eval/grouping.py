@@ -1,4 +1,4 @@
-"""Step 5 grouping check (no quota: ground-truth read A). A fixed synthetic set of the ways families send
+"""Step 5 grouping check (no quota: ground-truth model read). A fixed synthetic set of the ways families send
 reports, and what the group step made of each:
 - split: two reports in one PDF -> two reports, each with its own parent;
 - duplicate: the same report sent again as a different file -> suppressed and linked;
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.devseed import GroundTruthClient
 from careledger.generator import (
     PATIENTS,
@@ -34,11 +34,11 @@ from careledger.sources.guard import SourceGuard
 
 
 class Sender:
-    """Sends synthetic files through the real pipeline with the ground-truth read A (no quota)."""
+    """Sends synthetic files through the real pipeline with the ground-truth model read (no quota)."""
 
-    def __init__(self, engine, settings, *, seed: int, sender: str):
-        self.engine, self.settings, self.seed, self.sender = engine, settings, seed, sender
-        self.analytes = load_analytes()
+    def __init__(self, engine, settings, *, seed: int, family_phone: str):
+        self.engine, self.settings, self.seed, self.family_phone = engine, settings, seed, family_phone
+        self.lab_tests = load_lab_tests()
         self.guard = SourceGuard(settings.qr_secret, {})
         self.out_dir = Path(settings.data_dir) / "grouping"
         self.truths: dict = {}
@@ -52,7 +52,7 @@ class Sender:
 
     def spec(self, patient: int, n: int = 6):
         self.counter += 1
-        return make_report(random.Random(self.seed * 1000 + self.counter), self.analytes, "basic", PATIENTS[patient],
+        return make_report(random.Random(self.seed * 1000 + self.counter), self.lab_tests, "basic", PATIENTS[patient],
                            n_rows=n)
 
     def send(self, spec_or_specs, truth):
@@ -60,16 +60,16 @@ class Sender:
         pdf = render_pdf(spec_or_specs, self.out_dir / f"g{self.seed}_{self.counter}.pdf",
                          self.settings.qr_secret).read_bytes()
         doc = ingest(self.engine, self.settings, self.guard, data=pdf, filename=f"g{self.counter}.pdf",
-                     mime="application/pdf", channel="upload", channel_message_id=None, sender=self.sender,
+                     mime="application/pdf", channel="upload", channel_message_id=None, family_phone=self.family_phone,
                      user_id=None).document_id
         self.truths[doc] = truth
-        while run_once(self.engine, self.sender, handlers=self.handlers):
+        while run_once(self.engine, self.family_phone, handlers=self.handlers):
             pass
         return doc
 
 
 def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dict:
-    s = Sender(engine, settings, seed=seed, sender="eval-grouping")
+    s = Sender(engine, settings, seed=seed, family_phone="eval-grouping")
     expected: dict = {}  # document id -> expected parent names of its reports, in page order (None = must ask)
 
     def spec(patient, n=6):
@@ -119,7 +119,7 @@ def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dic
         send(p1, ground_truth(p1), [e.patient.name])
         part2 = send(p2, ground_truth(p2), [e.patient.name])
         with engine.connect() as conn:
-            asked = conn.execute(text("SELECT count(*) FROM review_items WHERE kind = 'grouping' AND report_id = :r"),
+            asked = conn.execute(text("SELECT count(*) FROM review_queue WHERE kind = 'grouping' AND report_id = :r"),
                                  {"r": reports(part2)[0].id}).scalar()
         res["same_report_total"] += 1
         res["same_report_asked"] += asked == 1
@@ -160,7 +160,7 @@ def render_grouping(res: dict) -> str:
             ("One value changed: linked as an amendment", res["amendments_linked"], res["amendments_total"]),
             ("One report in two files: 'same report?' asked", res["same_report_asked"], res["same_report_total"]),
             ("Name that is no parent: the parent question stays", res["unknown_parent_asked"], res["unknown_parent_total"])]
-    lines = ["", "## Grouping (step 5; ground-truth read A, no quota)", "", "| Case | Handled | Of |", "|---|---|---|"]
+    lines = ["", "## Grouping (step 5; ground-truth model read, no quota)", "", "| Case | Handled | Of |", "|---|---|---|"]
     lines += [f"| {name} | {ok} | {n} |" for name, ok, n in rows]
     lines += ["", (f"Parents chosen from the header: {res['auto_assigned']} right, **{res['wrong_patient']} wrong**, "
                    f"{res['parent_asked']} left to a person.")]

@@ -1,14 +1,14 @@
 import pytest
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.normalise import load_units, normalise
 
-A, U = load_analytes(), load_units()
+A, U = load_lab_tests(), load_units()
 
 
 def test_all_verified_codes_have_names():
     verified = [a for a in A if a.loinc_verified]
-    assert verified, "no analyte verified"
+    assert verified, "no lab_test verified"
     assert all(a.loinc_name for a in verified)
 
 
@@ -16,12 +16,12 @@ def test_all_verified_codes_have_names():
                                         ("Glycosylated Hemoglobin (HbA1c)", "hba1c"), ("  hba1c ", "hba1c")])
 def test_alias_exact_match(label, key):
     n = normalise(label, "32", "mg/dL" if key == "urea" else "%", A, U)
-    assert n.analyte_key == key
+    assert n.lab_test_key == key
 
 
 def test_alias_exact_match_only():
     n = normalise("Blood Urea Nitrogen", "15", "mg/dL", A, U)
-    assert n.analyte_key is None and "unknown_analyte" in n.reasons
+    assert n.lab_test_key is None and "unknown_lab_test" in n.reasons
     assert any(r.startswith("suggest:") for r in n.reasons)  # a suggestion, never a mapping
 
 
@@ -53,7 +53,7 @@ def test_unverified_code_is_not_used(monkeypatch):
     assert n.loinc is None and "loinc_unverified" in n.reasons
 
 
-def test_mg_dl_is_not_valid_for_every_analyte():
+def test_mg_dl_is_not_valid_for_every_lab_test():
     assert "unknown_unit" in normalise("Haemoglobin", "13.5", "mg/dL", A, U).reasons
     assert "unknown_unit" in normalise("TSH", "2.5", "mg/dl", A, U).reasons
     assert normalise("Urea", "32", "mg/dl", A, U).unit_canonical == "mg/dL"

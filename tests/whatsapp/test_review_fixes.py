@@ -89,7 +89,7 @@ def test_a_sender_removed_after_sending_is_not_processed(client, db, settings, t
     (media / "m1").write_bytes(synthetic_pdf)
     post(client, message())
     with db.begin() as c:
-        c.execute(text("DELETE FROM allowed_senders WHERE phone = :p"), {"p": MUM})
+        c.execute(text("DELETE FROM family_phones WHERE phone = :p"), {"p": MUM})
     _run(db, settings, media)
     assert _row(db).status == "ignored"
     with db.connect() as c:

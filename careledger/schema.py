@@ -12,9 +12,9 @@ DOC_STATUS = Enum("received", "rejected", "processing", "done", "dead", name="do
 STEP_STATUS = Enum("queued", "running", "done", "dead", name="step_status")
 OUTCOME = Enum("ok", "error", "lease_lost", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
-FACT_STATUS = Enum("extracted", "auto_accepted", "needs_review", "verified", "rejected", "superseded",
-                   "suppressed_duplicate", name="fact_status")
-REVIEW_KIND = Enum("fact", "patient", "page", "grouping", name="review_kind")
+VALUE_STATUS = Enum("extracted", "auto_checked", "needs_review", "verified", "rejected", "replaced",
+                   "resent", name="value_status")
+REVIEW_KIND = Enum("value", "patient", "unreadable_page", "grouping", name="review_kind")
 
 users = Table(
     "users", metadata,
@@ -28,7 +28,7 @@ documents = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("channel", Text, nullable=False),
     Column("channel_message_id", Text),
-    Column("sender", Text),
+    Column("family_phone", Text),
     Column("sha256", Text, nullable=False, index=True),
     Column("duplicate_of", UUID(as_uuid=True), ForeignKey("documents.id")),
     Column("source", SOURCE, nullable=False),
@@ -85,7 +85,7 @@ pages = Table(
     Column("rotation", Integer, nullable=False, server_default="0"),
     Column("word_source", WORD_SOURCE),
     Column("text_layer_ok", Boolean),
-    Column("header", JSONB),  # read A's page header (lab, dates, patient name); null if the model read nothing
+    Column("header", JSONB),  # model read's page header (lab, dates, patient name); null if the model read nothing
     UniqueConstraint("document_id", "page_no", name="uq_pages_document_page"),
 )
 
@@ -125,7 +125,7 @@ reports = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("layout_fingerprint", Text),
     Column("trust_counted", Boolean, nullable=False, server_default="false"),
-    Column("header_name", Text),  # the patient name read A found in the header
+    Column("header_name", Text),  # the patient name model read found in the header
     Column("content_signature", Text),
     Column("duplicate_of", UUID(as_uuid=True), ForeignKey("reports.id")),
     Column("amends", UUID(as_uuid=True), ForeignKey("reports.id")),
@@ -143,8 +143,8 @@ report_pages = Table(
     PrimaryKeyConstraint("report_id", "page_id", name="pk_report_pages"),
 )
 
-facts = Table(
-    "facts", metadata,
+report_values = Table(
+    "report_values", metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("report_id", UUID(as_uuid=True), ForeignKey("reports.id"), nullable=False),
     Column("page_id", BigInteger, ForeignKey("pages.id"), nullable=False),
@@ -157,28 +157,28 @@ facts = Table(
     Column("label_text", Text),
     Column("unit_text", Text),
     Column("provenance", JSONB, nullable=False),
-    Column("read_a", JSONB, nullable=False),
+    Column("model_read", JSONB, nullable=False),
     Column("gates", JSONB, nullable=False),
-    Column("status", FACT_STATUS, nullable=False),
-    Column("supersedes", UUID(as_uuid=True), ForeignKey("facts.id")),
+    Column("status", VALUE_STATUS, nullable=False),
+    Column("replaces", UUID(as_uuid=True), ForeignKey("report_values.id")),
     Column("reviewed_by", Integer, ForeignKey("users.id")),
     Column("reviewed_at", DateTime(timezone=True)),
     Column("version", Integer, nullable=False, server_default="1"),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Column("analyte_key", Text),
+    Column("lab_test_key", Text),
     Column("loinc", Text),
     Column("value_type", Text),
     Column("value_num", Float),
     Column("unit_canonical", Text),
     Column("value_canonical", Float),
-    Column("read_b", JSONB),
+    Column("table_read", JSONB),
 )
 
-review_items = Table(
-    "review_items", metadata,
+review_queue = Table(
+    "review_queue", metadata,
     Column("id", BigInteger, primary_key=True),
     Column("kind", REVIEW_KIND, nullable=False),
-    Column("fact_id", UUID(as_uuid=True), ForeignKey("facts.id")),
+    Column("value_id", UUID(as_uuid=True), ForeignKey("report_values.id")),
     Column("report_id", UUID(as_uuid=True), ForeignKey("reports.id")),
     Column("page_id", BigInteger, ForeignKey("pages.id")),
     Column("other_report_id", UUID(as_uuid=True), ForeignKey("reports.id")),  # "same report as this one?"
@@ -241,8 +241,8 @@ layouts = Table(
 
 
 # Step 7: WhatsApp intake (decision 069)
-allowed_senders = Table(
-    "allowed_senders", metadata,
+family_phones = Table(
+    "family_phones", metadata,
     Column("phone", Text, primary_key=True),  # digits only, country code first, as Meta's wa_id
     Column("label", Text),
 )
@@ -251,7 +251,7 @@ whatsapp_inbox = Table(
     "whatsapp_inbox", metadata,
     Column("id", BigInteger, primary_key=True),
     Column("message_id", Text, nullable=False, unique=True),  # Meta's id: a retried webhook is a no-op
-    Column("sender", Text, nullable=False),
+    Column("family_phone", Text, nullable=False),
     Column("media_id", Text),
     Column("mime", Text),
     Column("filename", Text),
@@ -267,7 +267,7 @@ whatsapp_inbox = Table(
 whatsapp_outbox = Table(
     "whatsapp_outbox", metadata,
     Column("id", BigInteger, primary_key=True),
-    Column("to_phone", Text, nullable=False),
+    Column("family_phone", Text, nullable=False),
     Column("body", Text, nullable=False),
     Column("in_reply_to", Text),
     Column("sent_at", DateTime(timezone=True), nullable=False, server_default=func.now()),

@@ -6,7 +6,7 @@ import json
 import random
 from pathlib import Path
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report
 from careledger.generator.layouts import LAYOUTS
 from careledger.generator.render import render_pdf
@@ -25,12 +25,12 @@ def main(argv: list[str] | None = None) -> None:
     from careledger.settings import load_settings
 
     secret = load_settings().qr_secret
-    rng, analytes = random.Random(args.seed), load_analytes()
+    rng, lab_tests = random.Random(args.seed), load_lab_tests()
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for i in range(args.n):
             layout = args.layout or sorted(LAYOUTS)[i % len(LAYOUTS)]
-            spec = make_report(rng, analytes, layout, PATIENTS[i % len(PATIENTS)])
+            spec = make_report(rng, lab_tests, layout, PATIENTS[i % len(PATIENTS)])
             render_pdf(spec, args.out / f"{spec.report_id}.pdf", secret, browser=browser)
             (args.out / f"{spec.report_id}.json").write_text(
                 json.dumps(ground_truth(spec), ensure_ascii=False, indent=1), encoding="utf-8")

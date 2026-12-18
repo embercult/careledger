@@ -12,7 +12,7 @@ from tests.runner.helpers import make_document
 def _append(db, n=1, **kw):
     with db.begin() as c:
         for i in range(n):
-            append(c, actor="user:Viplav", action="fact.verified", entity_ref=f"fact:{i}", **kw)
+            append(c, actor="user:Viplav", action="value.verified", entity_ref=f"value:{i}", **kw)
 
 
 def _rows(db):

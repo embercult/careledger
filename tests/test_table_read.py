@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.pipeline.words import text_layer_words
-from careledger.readb import ReadBRow, agree, parse_table
+from careledger.table_read import ReadBRow, agree, parse_table
 from careledger.words import Word
 
 SECRET = b"k" * 32
@@ -14,9 +14,9 @@ SECRET = b"k" * 32
 
 @pytest.fixture(scope="module")
 def reports(tmp_path_factory):
-    out, rng, analytes = [], random.Random(77), load_analytes()
+    out, rng, lab_tests = [], random.Random(77), load_lab_tests()
     for i, layout in enumerate(["basic", "dense", "basic", "dense", "basic", "dense"]):
-        spec = make_report(rng, analytes, layout, PATIENTS[i % 2], n_rows=rng.randint(6, 18))
+        spec = make_report(rng, lab_tests, layout, PATIENTS[i % 2], n_rows=rng.randint(6, 18))
         pdf = render_pdf(spec, tmp_path_factory.mktemp("rb") / f"{i}.pdf", SECRET).read_bytes()
         out.append((pdf, ground_truth(spec)))
     return out
@@ -55,13 +55,13 @@ def test_readb_rows_from_geometry_only(reports):
     assert strip(parse_table(renamed, page_width=1655)) == strip(parse_table(words, page_width=1655))
 
 
-def test_readb_never_imports_grounding_or_read_a():
+def test_table_read_never_imports_grounding_or_model_read():
     import ast
 
-    tree = ast.parse(Path("careledger/readb.py").read_text(encoding="utf-8"))
+    tree = ast.parse(Path("careledger/table_read.py").read_text(encoding="utf-8"))
     imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
         {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert not any(m and ("grounding" in m or "read_a" in m or "llm" in m) for m in imported), imported
+    assert not any(m and ("grounding" in m or "model_read" in m or "llm" in m) for m in imported), imported
 
 
 def test_no_header_means_no_rows():

@@ -7,7 +7,7 @@ synthetic report and returns what happened, with a `story` of plain lines for th
 - misaligned: the model cites the next row's number; grounding catches it and the value goes to review.
 - duplicate: the same report sent again is suppressed and linked.
 
-Read A comes from the generator's ground truth (no Gemini, no quota) unless stated; the pipeline, the runner, the
+Model read comes from the generator's ground truth (no Gemini, no quota) unless stated; the pipeline, the runner, the
 gates and the database are the real ones.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 
-from careledger.data import load_analytes
+from careledger.data import load_lab_tests
 from careledger.devseed import GroundTruthClient
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.intake import ingest
@@ -38,13 +38,13 @@ from careledger.sources.guard import SourceGuard
 
 
 def _report(seed: int, n: int = 8):
-    return make_report(random.Random(seed), load_analytes(), "basic", PATIENTS[seed % 2], n_rows=n)
+    return make_report(random.Random(seed), load_lab_tests(), "basic", PATIENTS[seed % 2], n_rows=n)
 
 
 def _upload(engine, settings, spec, name: str):
     pdf = render_pdf(spec, settings.data_dir / "demo" / f"{name}.pdf", settings.qr_secret).read_bytes()
     return ingest(engine, settings, SourceGuard(settings.qr_secret, {}), data=pdf, filename=f"{name}.pdf",
-                  mime="application/pdf", channel="upload", channel_message_id=None, sender="demo",
+                  mime="application/pdf", channel="upload", channel_message_id=None, family_phone="demo",
                   user_id=None).document_id
 
 
@@ -114,17 +114,17 @@ def kill_worker(engine, settings, *, database_url: str, lease_seconds: int = 5) 
     _drain(engine, handlers, doc)
     attempts = _attempts(engine, held.id)
     with engine.connect() as c:
-        facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
+        report_values = c.execute(text("SELECT count(*) FROM report_values f JOIN reports r ON r.id = f.report_id "
                                "WHERE r.document_id = :d"), {"d": doc}).scalar()
     return {"document_id": str(doc), "step": "words", "killed_pid": worker_pid, "attempts": attempts,
-            "zombie_commit_rejected": rejected, "facts": facts,
+            "zombie_commit_rejected": rejected, "report_values": report_values,
             "story": [f"Worker process {worker_pid} claimed 'words' for document {doc} with a {lease_seconds} s lease.",
                       f"Killed it at {killed_at:%H:%M:%S} UTC, mid-step.",
                       (f"Its lease ran out at {held.lease_until:%H:%M:%S}; worker '{attempts[-1]['worker']}' "
                       f"took the step over and finished it (attempt {attempts[-1]['attempt']})."),
                       ("While the new worker held the step, the killed worker's lease token tried to commit: "
                        f"{'rejected (fenced)' if rejected else 'ACCEPTED (bug)'}."),
-                      f"The document went on to {facts} extracted values. Trace: /documents/{doc}/trace"]}
+                      f"The document went on to {report_values} extracted values. Trace: /documents/{doc}/trace"]}
 
 
 class _QuotaOnce:
@@ -150,19 +150,19 @@ def quota_wait(engine, settings) -> dict:
     _drain(engine, handlers, doc, now=waiting.run_after + timedelta(seconds=1))
     with engine.connect() as c:
         status = c.execute(text("SELECT status FROM documents WHERE id = :d"), {"d": doc}).scalar()
-        facts = c.execute(text("SELECT count(*) FROM facts f JOIN reports r ON r.id = f.report_id "
+        report_values = c.execute(text("SELECT count(*) FROM report_values f JOIN reports r ON r.id = f.report_id "
                                "WHERE r.document_id = :d"), {"d": doc}).scalar()
     return {"document_id": str(doc), "deferred_for_s": round(deferred_for), "attempts_after_deferral": waiting.attempts,
-            "final_status": status, "facts": facts,
+            "final_status": status, "report_values": report_values,
             "story": [f"Gemini answered 429 (per-minute quota; simulated for this demo) for document {doc}.",
                       (f"The extract step was rescheduled {round(deferred_for)} s later; attempts used: "
                       f"{waiting.attempts} (a quota wait is not a failure)."),
-                      (f"When it ran again it finished: document {status}, {facts} values. "
+                      (f"When it ran again it finished: document {status}, {report_values} values. "
                       f"Trace: /documents/{doc}/trace")]}
 
 
 class _Misaligned:
-    """Read A cites the NEXT row's value word and number for the first row: the classic table misread."""
+    """Model read cites the NEXT row's value word and number for the first row: the classic table misread."""
 
     def __init__(self, inner):
         self.inner = inner
@@ -181,15 +181,15 @@ def misaligned(engine, settings) -> dict:
     truth = ground_truth(spec)
     _drain(engine, _handlers(settings, _Misaligned(GroundTruthClient(engine, {doc: truth}))), doc)
     with engine.connect() as c:
-        fact = c.execute(text("SELECT f.* FROM facts f JOIN reports r ON r.id = f.report_id WHERE r.document_id = :d "
+        report_value = c.execute(text("SELECT f.* FROM report_values f JOIN reports r ON r.id = f.report_id WHERE r.document_id = :d "
                               "ORDER BY f.page_id, f.row_index LIMIT 1"), {"d": doc}).one()
     first = truth["rows"][0]
-    reasons = (fact.gates.get("grounded") or {}).get("reasons") or []
+    reasons = (report_value.gates.get("grounded") or {}).get("reasons") or []
     return {"document_id": str(doc), "label": first["label"], "printed": first["value_text"],
-            "claimed": fact.value_raw, "status": fact.status, "reasons": reasons,
+            "claimed": report_value.value_raw, "status": report_value.status, "reasons": reasons,
             "story": [f"The page prints {first['label']} = {first['value_text']}.",
-                      f"The model (simulated misread) claimed {fact.value_raw}, citing the next row's number.",
-                      f"Grounding: {', '.join(reasons) or 'passed'} -> {fact.status}; one bounded retry did not fix it.",
+                      f"The model (simulated misread) claimed {report_value.value_raw}, citing the next row's number.",
+                      f"Grounding: {', '.join(reasons) or 'passed'} -> {report_value.status}; one bounded retry did not fix it.",
                       f"It waits for a person with the crop highlighted. Trace: /documents/{doc}/trace"]}
 
 
@@ -207,7 +207,7 @@ def duplicate(engine, settings) -> dict:
     with engine.connect() as c:
         orig = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": first}).scalar()
         dup = c.execute(text("SELECT id, duplicate_of FROM reports WHERE document_id = :d"), {"d": second}).one()
-        counts = c.execute(text("SELECT count(*), count(*) FILTER (WHERE status = 'suppressed_duplicate') FROM facts "
+        counts = c.execute(text("SELECT count(*), count(*) FILTER (WHERE status = 'resent') FROM report_values "
                                 "WHERE report_id = :r"), {"r": dup.id}).one()
     return {"original_report": orig, "duplicate_of": dup.duplicate_of, "values": counts[0], "suppressed": counts[1],
             "story": [f"The same report arrived twice, as two different files ({first} and {second}).",

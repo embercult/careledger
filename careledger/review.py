@@ -1,8 +1,8 @@
-"""Human review: verify, correct or reject facts; choose the patient; timeline and doctor brief (design §6).
+"""Human review: verify, correct or reject report_values; choose the patient; timeline and doctor brief (design §6).
 
 Every state change writes its audit event in the same transaction (actor `user:<name>`). Concurrent
 reviewers are handled by an optimistic version check: the loser gets Conflict and nothing is written.
-The doctor brief contains only `verified` facts (decision 010).
+The doctor brief contains only `verified` report_values (decision 010).
 """
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from sqlalchemy.engine import Connection, Engine
 from careledger import schema
 from careledger.audit import append as audit, write_anchor
 
-OPEN = ("needs_review", "extracted", "auto_accepted")
-f, r, ri, p, d = schema.facts, schema.reports, schema.review_items, schema.pages, schema.documents
+OPEN = ("needs_review", "extracted", "auto_checked")
+f, r, ri, p, d = schema.report_values, schema.reports, schema.review_queue, schema.pages, schema.documents
 
 
 class Conflict(Exception):
-    """The fact changed since the reviewer loaded it (or it is no longer open)."""
+    """The report_value changed since the caregiver loaded it (or it is no longer open)."""
 
 
 class NotFound(Exception):
@@ -32,9 +32,9 @@ def _user_name(c: Connection, user_id: int) -> str:
     return c.execute(select(schema.users.c.name).where(schema.users.c.id == user_id)).scalar_one()
 
 
-def _doc_of(c: Connection, fact_id) -> uuid.UUID:
+def _doc_of(c: Connection, value_id) -> uuid.UUID:
     return c.execute(select(r.c.document_id).select_from(f.join(r, f.c.report_id == r.c.id))
-                     .where(f.c.id == fact_id)).scalar_one()
+                     .where(f.c.id == value_id)).scalar_one()
 
 
 def _now():
@@ -46,11 +46,11 @@ def _anchor(engine: Engine, anchor: Path | None) -> None:
         write_anchor(engine, anchor)
 
 
-def fact_view(c: Connection, fact_id) -> dict:
+def value_view(c: Connection, value_id) -> dict:
     row = c.execute(select(f, p.c.page_no, p.c.width_px, p.c.height_px).select_from(f.join(p, f.c.page_id == p.c.id))
-                    .where(f.c.id == fact_id)).first()
+                    .where(f.c.id == value_id)).first()
     if row is None:
-        raise NotFound(str(fact_id))
+        raise NotFound(str(value_id))
     bbox = (row.provenance or {}).get("bbox")
     words = []
     if bbox:
@@ -72,9 +72,9 @@ def fact_view(c: Connection, fact_id) -> dict:
 def next_item(engine: Engine) -> dict | None:
     with engine.connect() as c:
         item = c.execute(
-            select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.fact_id == f.c.id))
+            select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.value_id == f.c.id))
             .where(ri.c.resolved_at.is_(None))
-            .order_by((ri.c.kind == "grouping").desc(), (ri.c.kind == "patient").asc(), (ri.c.kind == "page").asc(),
+            .order_by((ri.c.kind == "grouping").desc(), (ri.c.kind == "patient").asc(), (ri.c.kind == "unreadable_page").asc(),
                       ri.c.report_id, f.c.page_id,
                       f.c.row_index, ri.c.id)
             .limit(1)).first()
@@ -87,12 +87,12 @@ def next_item(engine: Engine) -> dict | None:
         if item.kind == "grouping" and item.other_report_id is not None:
             out["other_page"] = _first_page(c, item.other_report_id)
             out["other_report_id"] = str(item.other_report_id)
-        if item.kind == "page" and item.page_id is not None:
+        if item.kind == "unreadable_page" and item.page_id is not None:
             size = c.execute(select(p.c.width_px, p.c.height_px).where(p.c.id == item.page_id)).one()
             out["page"] = {"page_id": item.page_id, "page_image_url": f"/api/pages/{item.page_id}/image",
                            "page_width_px": size.width_px, "page_height_px": size.height_px}
-        if item.fact_id is not None:
-            out["fact"] = fact_view(c, item.fact_id)
+        if item.value_id is not None:
+            out["report_value"] = value_view(c, item.value_id)
         return out
 
 
@@ -111,13 +111,13 @@ def _first_page(c: Connection, report_id) -> dict | None:
             "page_width_px": first.width_px, "page_height_px": first.height_px}
 
 
-def _resolve_items(c: Connection, user_id: int, *, fact_id=None, report_id=None, kind="fact") -> None:
+def _resolve_items(c: Connection, user_id: int, *, value_id=None, report_id=None, kind="value") -> None:
     cond = [ri.c.resolved_at.is_(None), ri.c.kind == kind]
-    cond.append(ri.c.fact_id == fact_id if fact_id is not None else ri.c.report_id == report_id)
+    cond.append(ri.c.value_id == value_id if value_id is not None else ri.c.report_id == report_id)
     c.execute(update(ri).where(and_(*cond)).values(resolved_by=user_id, resolved_at=_now()))
 
 
-def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
+def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
            anchor: Path | None = None) -> dict:
     if value is not None:
         value = value.strip()
@@ -126,114 +126,114 @@ def verify(engine: Engine, fact_id, user_id: int, *, version: int, value: str | 
     if unit is not None:
         unit = unit.strip()
     with engine.begin() as c:
-        current = c.execute(select(f).where(f.c.id == fact_id)).first()
+        current = c.execute(select(f).where(f.c.id == value_id)).first()
         if current is None:
-            raise NotFound(str(fact_id))
+            raise NotFound(str(value_id))
         retire = _amended_values(c, current)  # locked now, before the audit lock (routing's lock order)
         # A human correction is a real change of what the page says; '' and NULL units are the same "no unit".
         shown_unit = current.unit_text if current.unit_text is not None else current.unit_raw
         corrected = (value is not None and value != current.value_raw) or \
             (unit is not None and unit != (shown_unit or ""))
-        new_status = "superseded" if corrected else "verified"
-        won = c.execute(update(f).where(f.c.id == fact_id, f.c.version == version, f.c.status.in_(OPEN))
+        new_status = "replaced" if corrected else "verified"
+        won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status=new_status, version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.id)).first()
         if won is None:
-            raise Conflict(f"fact {fact_id} changed or is no longer open")
-        name, doc = _user_name(c, user_id), _doc_of(c, fact_id)
-        result_id = fact_id
+            raise Conflict(f"report_value {value_id} changed or is no longer open")
+        name, doc = _user_name(c, user_id), _doc_of(c, value_id)
+        result_id = value_id
         if corrected:
             result_id = uuid.uuid4()
             gates = dict(current.gates or {}, corrected_by_human=True)
-            from careledger.data import load_analytes
+            from careledger.data import load_lab_tests
             from careledger.normalise import load_units, normalise
 
             nv = normalise(current.label_text or current.label_raw, value if value is not None else current.value_raw,
-                           unit if unit is not None else (current.unit_text or current.unit_raw), load_analytes(),
+                           unit if unit is not None else (current.unit_text or current.unit_raw), load_lab_tests(),
                            load_units())
             c.execute(insert(f).values(
-                analyte_key=nv.analyte_key, loinc=nv.loinc, value_type=nv.value_type, value_num=nv.value_num,
+                lab_test_key=nv.lab_test_key, loinc=nv.loinc, value_type=nv.value_type, value_num=nv.value_num,
                 unit_canonical=nv.unit_canonical, value_canonical=nv.value_canonical,
                 id=result_id, report_id=current.report_id, page_id=current.page_id, row_index=current.row_index,
                 label_raw=current.label_raw, value_raw=value if value is not None else current.value_raw,
                 unit_raw=unit if unit is not None else current.unit_raw, range_raw=current.range_raw,
                 flag_raw=current.flag_raw, label_text=current.label_text,
                 unit_text=unit if unit is not None else current.unit_text, provenance=current.provenance,
-                read_a=current.read_a, gates=gates, status="verified", supersedes=fact_id, reviewed_by=user_id,
+                model_read=current.model_read, gates=gates, status="verified", replaces=value_id, reviewed_by=user_id,
                 reviewed_at=_now()))
-            audit(c, actor=f"user:{name}", action="fact.corrected", entity_ref=f"fact:{result_id}", document_id=doc,
+            audit(c, actor=f"user:{name}", action="value.corrected", entity_ref=f"value:{result_id}", document_id=doc,
                   before={"value": current.value_raw, "unit": current.unit_raw},
                   after={"value": value if value is not None else current.value_raw,
-                         "unit": unit if unit is not None else current.unit_raw}, reason=f"supersedes {fact_id}")
+                         "unit": unit if unit is not None else current.unit_raw}, reason=f"replaces {value_id}")
         else:
-            audit(c, actor=f"user:{name}", action="fact.verified", entity_ref=f"fact:{fact_id}", document_id=doc,
+            audit(c, actor=f"user:{name}", action="value.verified", entity_ref=f"value:{value_id}", document_id=doc,
                   after={"value": current.value_raw, "unit": current.unit_raw})
-        _resolve_items(c, user_id, fact_id=fact_id)
+        _resolve_items(c, user_id, value_id=value_id)
         for old in retire:  # this report amends an earlier one: its value for this test is replaced
-            c.execute(update(f).where(f.c.id == old.id).values(status="superseded", version=f.c.version + 1))
-            _resolve_items(c, user_id, fact_id=old.id)
-            audit(c, actor=f"user:{name}", action="fact.superseded_by_amendment", entity_ref=f"fact:{old.id}",
-                  document_id=doc, before={"value": old.value_raw}, reason=f"amended value verified as fact:{result_id}")
+            c.execute(update(f).where(f.c.id == old.id).values(status="replaced", version=f.c.version + 1))
+            _resolve_items(c, user_id, value_id=old.id)
+            audit(c, actor=f"user:{name}", action="value.replaced_by_amendment", entity_ref=f"value:{old.id}",
+                  document_id=doc, before={"value": old.value_raw}, reason=f"amended value verified as value:{result_id}")
         from careledger import layouts
 
         if corrected:
-            layouts.revoke(c, current.report_id, f"user:{name}", f"correction of fact {fact_id}")
+            layouts.revoke(c, current.report_id, f"user:{name}", f"correction of report_value {value_id}")
         else:
             layouts.record_review_outcome(c, current.report_id, f"user:{name}")
     _anchor(engine, anchor)
-    return {"fact_id": str(result_id), "status": "verified", "corrected": corrected}
+    return {"value_id": str(result_id), "status": "verified", "corrected": corrected}
 
 
-def _amended_values(c, fact) -> list:
-    """The amended report's live facts for the same test, if this fact's report amends one (locked)."""
-    amends = c.execute(select(schema.reports.c.amends).where(schema.reports.c.id == fact.report_id)).scalar()
+def _amended_values(c, report_value) -> list:
+    """The amended report's live report_values for the same test, if this report_value's report amends one (locked)."""
+    amends = c.execute(select(schema.reports.c.amends).where(schema.reports.c.id == report_value.report_id)).scalar()
     if amends is None:
         return []
-    label = " ".join((fact.label_text or fact.label_raw or "").casefold().split())
+    label = " ".join((report_value.label_text or report_value.label_raw or "").casefold().split())
     def lbl(x):
         return " ".join((x.label_text or x.label_raw or "").casefold().split())
 
-    rows = c.execute(select(f).where(f.c.report_id == amends, f.c.status.in_(("needs_review", "auto_accepted", "verified")))
+    rows = c.execute(select(f).where(f.c.report_id == amends, f.c.status.in_(("needs_review", "auto_checked", "verified")))
                      .order_by(f.c.id).with_for_update()).all()
-    mine = c.execute(select(f).where(f.c.report_id == fact.report_id,
-                                     f.c.status.notin_(("rejected", "superseded", "suppressed_duplicate")))).all()
+    mine = c.execute(select(f).where(f.c.report_id == report_value.report_id,
+                                     f.c.status.notin_(("rejected", "replaced", "resent")))).all()
     hits = [x for x in rows if lbl(x) == label]
     # Retire only a one-to-one match: a test printed twice on either report is never retired by name.
     return hits if len(hits) == 1 and sum(lbl(x) == label for x in mine) == 1 else []
 
 
-def reject(engine: Engine, fact_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
+def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str, anchor: Path | None = None) -> dict:
     if not (reason or "").strip():
-        raise ValueError("a reason is required to reject a fact")
+        raise ValueError("a reason is required to reject a report_value")
     with engine.begin() as c:
-        won = c.execute(update(f).where(f.c.id == fact_id, f.c.version == version, f.c.status.in_(OPEN))
+        won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.value_raw)).first()
         if won is None:
-            raise Conflict(f"fact {fact_id} changed or is no longer open")
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="fact.rejected", entity_ref=f"fact:{fact_id}",
-              document_id=_doc_of(c, fact_id), before={"value": won.value_raw}, reason=reason.strip())
-        _resolve_items(c, user_id, fact_id=fact_id)
+            raise Conflict(f"report_value {value_id} changed or is no longer open")
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="value.rejected", entity_ref=f"value:{value_id}",
+              document_id=_doc_of(c, value_id), before={"value": won.value_raw}, reason=reason.strip())
+        _resolve_items(c, user_id, value_id=value_id)
         from careledger import layouts
 
-        report_id = c.execute(select(f.c.report_id).where(f.c.id == fact_id)).scalar()
-        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of fact {fact_id}")
+        report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
+        layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of report_value {value_id}")
         from careledger.pipeline.group import unsuppress_label
         from careledger.route import route_report
 
-        rejected = c.execute(select(f.c.label_text, f.c.label_raw).where(f.c.id == fact_id)).one()
+        rejected = c.execute(select(f.c.label_text, f.c.label_raw).where(f.c.id == value_id)).one()
         label = " ".join((rejected.label_text or rejected.label_raw or "").casefold().split())
         for rid in set(unsuppress_label(c, report_id, label, f"user:{_user_name(c, user_id)}",
-                                        f"the value it copied (fact:{fact_id}) was rejected")):
+                                        f"the value it copied (value:{value_id}) was rejected")):
             route_report(c, rid)
     _anchor(engine, anchor)
-    return {"fact_id": str(fact_id), "status": "rejected"}
+    return {"value_id": str(value_id), "status": "rejected"}
 
 
 def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anchor: Path | None = None) -> dict:
     with engine.begin() as c:
         exists = c.execute(select(schema.patients.c.id).where(schema.patients.c.id == patient_id)).first()
-        # Lock order: the report's facts first (as routing and verify do), then the report row.
+        # Lock order: the report's report_values first (as routing and verify do), then the report row.
         c.execute(select(f.c.id).where(f.c.report_id == report_id).order_by(f.c.id).with_for_update())
         report = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
         if exists is None or report is None:
@@ -241,10 +241,10 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
         changed = report.patient_id is not None and report.patient_id != patient_id
         reopened = []
         if changed:  # regrouping (design §6): values decided under the other parent are checked again
-            reopened = c.execute(update(f).where(f.c.report_id == report_id, f.c.status.in_(("verified", "auto_accepted")))
+            reopened = c.execute(update(f).where(f.c.report_id == report_id, f.c.status.in_(("verified", "auto_checked")))
                                  .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
             for fid in reopened:
-                c.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=report_id, reason="regrouped"))
+                c.execute(insert(ri).values(kind="value", value_id=fid, report_id=report_id, reason="regrouped"))
         c.execute(update(r).where(r.c.id == report_id).values(patient_id=patient_id))
         _resolve_items(c, user_id, report_id=report_id, kind="patient")
         from careledger.route import route_report
@@ -256,7 +256,7 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
             touched = unlink_copies(c, report_id, f"user:{_user_name(c, user_id)}", "the report's parent changed")
             _link_copies(c, report_id, report.document_id)  # and it may be a copy of the new parent's report
         for rid in dict.fromkeys(touched):
-            route_report(c, rid)  # the patient gate changed; locks facts before the audit lock below
+            route_report(c, rid)  # the patient gate changed; locks report_values before the audit lock below
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_changed" if changed else "report.patient_assigned",
               entity_ref=f"report:{report_id}", document_id=report.document_id,
               before={"patient_id": report.patient_id}, after={"patient_id": patient_id},
@@ -265,49 +265,49 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
     return {"report_id": str(report_id), "patient_id": patient_id}
 
 
-def _label(fact) -> str:
-    """Display name of the fact's analyte when normalised (so 'Blood Urea' and 'UREA' are one series)."""
-    if fact.analyte_key:
-        from careledger.data import load_analytes
+def _label(report_value) -> str:
+    """Display name of the report_value's lab_test when normalised (so 'Blood Urea' and 'UREA' are one series)."""
+    if report_value.lab_test_key:
+        from careledger.data import load_lab_tests
 
-        names = {a.key: a.display_name for a in load_analytes()}
-        if fact.analyte_key in names:
-            return names[fact.analyte_key]
-    return fact.label_text or fact.label_raw
+        names = {a.key: a.display_name for a in load_lab_tests()}
+        if report_value.lab_test_key in names:
+            return names[report_value.lab_test_key]
+    return report_value.label_text or report_value.label_raw
 
 
 def timeline(engine: Engine, patient_id: int) -> list[dict]:
     with engine.connect() as c:
         rows = c.execute(select(f, r.c.collection_date).select_from(f.join(r, f.c.report_id == r.c.id))
-                         .where(r.c.patient_id == patient_id, f.c.status.in_(("verified", "auto_accepted")))
+                         .where(r.c.patient_id == patient_id, f.c.status.in_(("verified", "auto_checked")))
                          .order_by(r.c.collection_date, f.c.label_text)).all()
-    return [{"fact_id": str(x.id), "analyte_key": x.analyte_key, "label": _label(x), "value": x.value_raw,
+    return [{"value_id": str(x.id), "lab_test_key": x.lab_test_key, "label": _label(x), "value": x.value_raw,
              "unit": x.unit_text or x.unit_raw, "collection_date": x.collection_date.isoformat() if x.collection_date else None,
              "status": x.status, "human_verified": x.status == "verified"} for x in rows]
 
 
 def doctor_brief(engine: Engine, patient_id: int) -> dict:
-    """Human-verified facts only, grouped by test, newest first, each traceable to its page and reviewer."""
+    """Human-verified report_values only, grouped by test, newest first, each traceable to its page and caregiver."""
     u = schema.users
     with engine.connect() as c:
         patient = c.execute(select(schema.patients).where(schema.patients.c.id == patient_id)).first()
         if patient is None:
             raise NotFound(str(patient_id))
-        rows = c.execute(select(f, r.c.collection_date, r.c.document_id, p.c.page_no, u.c.name.label("reviewer"))
+        rows = c.execute(select(f, r.c.collection_date, r.c.document_id, p.c.page_no, u.c.name.label("caregiver"))
                          .select_from(f.join(r, f.c.report_id == r.c.id).join(p, f.c.page_id == p.c.id)
                                       .outerjoin(u, f.c.reviewed_by == u.c.id))
                          .where(r.c.patient_id == patient_id, f.c.status == "verified")).all()
     groups: dict[str, list] = {}
-    for x in rows:  # one entry per analyte (LOINC) when known, otherwise per printed name
-        groups.setdefault(x.analyte_key or f"label:{x.label_text or x.label_raw}", []).append(x)
-    analytes = []
+    for x in rows:  # one entry per lab_test (LOINC) when known, otherwise per printed name
+        groups.setdefault(x.lab_test_key or f"label:{x.label_text or x.label_raw}", []).append(x)
+    lab_tests = []
     for key in sorted(groups, key=lambda k: _label(groups[k][0]).casefold()):
         values = sorted(groups[key], key=lambda x: x.collection_date or datetime.min.date(), reverse=True)
-        analytes.append({"analyte_key": values[0].analyte_key, "label": _label(values[0]), "values": [
-            {"fact_id": str(x.id), "value": x.value_raw, "unit": x.unit_text or x.unit_raw,
+        lab_tests.append({"lab_test_key": values[0].lab_test_key, "label": _label(values[0]), "values": [
+            {"value_id": str(x.id), "value": x.value_raw, "unit": x.unit_text or x.unit_raw,
              "collection_date": x.collection_date.isoformat() if x.collection_date else None,
-             "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.reviewer} for x in values]})
-    return {"patient": {"id": patient.id, "display_name": patient.display_name}, "analytes": analytes,
+             "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.caregiver} for x in values]})
+    return {"patient": {"id": patient.id, "display_name": patient.display_name}, "lab_tests": lab_tests,
             "note": "Only human-verified values are included."}
 
 
@@ -315,7 +315,7 @@ DISMISS_REASONS = {"page_not_a_lab_table", "page_reviewed_manually", "duplicate_
 
 
 def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, anchor: Path | None = None) -> dict:
-    """Answer "same report?". Same: the newer report's pages and facts join the earlier report, decided facts go
+    """Answer "same report?". Same: the newer report's pages and report_values join the earlier report, decided report_values go
     back to review (regrouping, design §6) and the newer report is removed. Different: both stay. Both re-route."""
     from careledger.route import route_report
 
@@ -326,7 +326,7 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
         if item.kind != "grouping" or item.resolved_at is not None:
             raise Conflict("this question was already answered")
         new, old = item.report_id, item.other_report_id
-        # Routing's lock order: facts first, then the audit lock.
+        # Routing's lock order: report_values first, then the audit lock.
         c.execute(select(f.c.id).where(f.c.report_id.in_([new, old])).order_by(f.c.id).with_for_update())
         name = _user_name(c, user_id)
         doc = c.execute(select(r.c.document_id).where(r.c.id == new)).scalar()
@@ -341,11 +341,11 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
                              .where(schema.report_pages.c.report_id == old)).scalar()
             c.execute(update(schema.report_pages).where(schema.report_pages.c.report_id == new)
                       .values(report_id=old, ord=schema.report_pages.c.ord + last))
-            reopened = c.execute(update(f).where(f.c.report_id == new, f.c.status.in_(("verified", "auto_accepted")))
+            reopened = c.execute(update(f).where(f.c.report_id == new, f.c.status.in_(("verified", "auto_checked")))
                                  .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
             for fid in reopened:
-                c.execute(insert(ri).values(kind="fact", fact_id=fid, report_id=old, reason="regrouped"))
-                audit(c, actor=f"user:{name}", action="fact.regrouped", entity_ref=f"fact:{fid}", document_id=doc,
+                c.execute(insert(ri).values(kind="value", value_id=fid, report_id=old, reason="regrouped"))
+                audit(c, actor=f"user:{name}", action="value.regrouped", entity_ref=f"value:{fid}", document_id=doc,
                       reason=f"joined report:{old}; checked again")
             c.execute(update(f).where(f.c.report_id == new).values(report_id=old))
             c.execute(update(ri).where(ri.c.report_id == new, ri.c.kind == "patient", ri.c.resolved_at.is_(None))
@@ -385,11 +385,11 @@ def dismiss(engine: Engine, item_id: int, user_id: int, *, reason: str, anchor: 
         item = c.execute(select(ri).where(ri.c.id == item_id).with_for_update()).first()
         if item is None:
             raise NotFound(str(item_id))
-        if item.kind != "page" or item.resolved_at is not None:
+        if item.kind != "unreadable_page" or item.resolved_at is not None:
             raise Conflict("only open page items can be dismissed")
         c.execute(update(ri).where(ri.c.id == item_id).values(resolved_by=user_id, resolved_at=_now()))
         doc = c.execute(select(r.c.document_id).where(r.c.id == item.report_id)).scalar()
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="review.dismissed", entity_ref=f"review_item:{item_id}",
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="review.dismissed", entity_ref=f"review_queue:{item_id}",
               document_id=doc, reason=reason)
     _anchor(engine, anchor)
     return {"item_id": item_id, "status": "dismissed"}

@@ -36,7 +36,7 @@ class MediaSource(Protocol):
 
 
 class Messenger(Protocol):
-    def send(self, to_phone: str, body: str, in_reply_to: str) -> None: ...
+    def send(self, family_phone: str, body: str, in_reply_to: str) -> None: ...
 
 
 class FolderMedia:
@@ -57,17 +57,17 @@ class FolderMedia:
 class OutboxMessenger:
     """Records only; the simulator shows the outbox as the family member's phone would."""
 
-    def send(self, to_phone: str, body: str, in_reply_to: str) -> None:
+    def send(self, family_phone: str, body: str, in_reply_to: str) -> None:
         return None
 
 
 def _reply(c, messenger, row, body: str) -> None:
-    c.execute(insert(schema.whatsapp_outbox).values(to_phone=row.sender, body=body, in_reply_to=row.message_id))
-    messenger.send(row.sender, body, row.message_id)
+    c.execute(insert(schema.whatsapp_outbox).values(family_phone=row.family_phone, body=body, in_reply_to=row.message_id))
+    messenger.send(row.family_phone, body, row.message_id)
 
 
 def _failed_attempt(engine, messenger, row_id: int, error: str) -> None:
-    """Count a failed download or intake: try again after a backoff, or give up and tell the sender."""
+    """Count a failed download or intake: try again after a backoff, or give up and tell the family_phone."""
     inbox = schema.whatsapp_inbox
     with engine.begin() as c:
         row = c.execute(select(inbox).where(inbox.c.id == row_id).with_for_update()).one()
@@ -102,8 +102,8 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
                     _reply(c, messenger, row, "Sorry, this file could not be read. Please send it again.")
                     continue
                 c.execute(update(inbox).where(inbox.c.id == row.id).values(attempts=row.attempts + 1))
-            allowed = c.execute(select(schema.allowed_senders.c.phone)
-                                .where(schema.allowed_senders.c.phone == row.sender)).first()
+            allowed = c.execute(select(schema.family_phones.c.phone)
+                                .where(schema.family_phones.c.phone == row.family_phone)).first()
             if allowed is None:  # removed from the family list after sending: drop it like a stranger's
                 c.execute(update(inbox).where(inbox.c.id == row.id).values(status="ignored", media_id=None, mime=None,
                                                                           filename=None))
@@ -134,7 +134,7 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
         try:
             result = ingest(engine, settings, guard, data=data, filename=row.filename or row.media_id,
                             mime=row.mime or "", channel="whatsapp", channel_message_id=row.message_id,
-                            sender=row.sender, user_id=None)
+                            family_phone=row.family_phone, user_id=None)
         except Exception as exc:  # noqa: BLE001 - never a row that retries forever: count it, then report it
             _failed_attempt(engine, messenger, row.id, f"intake: {type(exc).__name__}: {exc}")
             continue

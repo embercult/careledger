@@ -1,6 +1,6 @@
-"""Read B: a deterministic table parser for text-layer pages (decision 007).
+"""Table read: a deterministic table parser for text-layer pages (decision 007).
 
-It is deliberately independent of read A and of grounding: its own line clustering, its own column bands from
+It is deliberately independent of model read and of grounding: its own line clustering, its own column bands from
 the table header, its own number normalisation, and it never sees the model's word ids. Two independent reads
 agreeing is evidence; two reads sharing a bug is not (decision 030).
 """
@@ -117,28 +117,28 @@ def _norm_flag(s: str | None) -> str:
     return t[:1] if t[:1] in ("H", "L") else ""
 
 
-def match_row(read_a_row: dict, rows: list[ReadBRow]) -> ReadBRow | None:
-    """Read B's row with read A's label and value (the row read A claims to have read), else None."""
-    label = _norm_text(read_a_row.get("label_text") or read_a_row.get("label_raw"))
+def match_row(model_read_row: dict, rows: list[ReadBRow]) -> ReadBRow | None:
+    """Table read's row with model read's label and value (the row model read claims to have read), else None."""
+    label = _norm_text(model_read_row.get("label_text") or model_read_row.get("label_raw"))
     same = [r for r in rows if _norm_text(r.label) == label]
-    exact = [r for r in same if _norm_value(r.value) == _norm_value(read_a_row.get("value_raw"))]
+    exact = [r for r in same if _norm_value(r.value) == _norm_value(model_read_row.get("value_raw"))]
     return (exact or same or [None])[0]
 
 
-def agree(read_a_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
-    """Does read B have the same row: label, value exactly after normalisation, unit, printed range and flag?
+def agree(model_read_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
+    """Does table read have the same row: label, value exactly after normalisation, unit, printed range and flag?
     Range and flag matter: they decide whether a value is abnormal, which always goes to a person."""
-    r = match_row(read_a_row, rows)
+    r = match_row(model_read_row, rows)
     if r is None:
-        return False, f"no row labelled '{read_a_row.get('label_text') or read_a_row.get('label_raw')}' in read B"
-    if _norm_value(r.value) != _norm_value(read_a_row.get("value_raw")):
-        return False, f"value differs: read B '{r.value}'"
-    if _norm_text(read_a_row.get("unit_text") or read_a_row.get("unit_raw")) != _norm_text(r.unit):
-        return False, f"unit differs: read B '{r.unit}'"
-    if "range_raw" in read_a_row and _norm_range(read_a_row.get("range_raw")) != _norm_range(r.range):
-        return False, f"printed range differs: read B '{r.range}'"
-    if "flag_raw" in read_a_row and _norm_flag(read_a_row.get("flag_raw")) != _norm_flag(r.flag):
-        return False, f"flag differs: read B '{r.flag or 'none'}'"
+        return False, f"no row labelled '{model_read_row.get('label_text') or model_read_row.get('label_raw')}' in table read"
+    if _norm_value(r.value) != _norm_value(model_read_row.get("value_raw")):
+        return False, f"value differs: table read '{r.value}'"
+    if _norm_text(model_read_row.get("unit_text") or model_read_row.get("unit_raw")) != _norm_text(r.unit):
+        return False, f"unit differs: table read '{r.unit}'"
+    if "range_raw" in model_read_row and _norm_range(model_read_row.get("range_raw")) != _norm_range(r.range):
+        return False, f"printed range differs: table read '{r.range}'"
+    if "flag_raw" in model_read_row and _norm_flag(model_read_row.get("flag_raw")) != _norm_flag(r.flag):
+        return False, f"flag differs: table read '{r.flag or 'none'}'"
     return True, ""
 
 
