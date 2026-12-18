@@ -32,7 +32,7 @@ test("timeline labels unreviewed points", async () => {
   expect(row).toHaveClass("unreviewed");
   expect(within(row).getByText(/auto-checked, not yet reviewed/i)).toBeInTheDocument();
   expect(within(screen.getByRole("row", { name: /6\.1/ })).getByText(/checked by a family member/i)).toBeInTheDocument();
-  const chart = document.querySelector(".labTest svg")!;
+  const chart = document.querySelector(".lab-test svg")!;
   expect(chart.querySelectorAll("circle.point-unreviewed")).toHaveLength(1);
   expect(chart.querySelectorAll("circle.point-reviewed")).toHaveLength(1);
 });
