@@ -143,10 +143,10 @@ database are the real ones.
 docker compose up --build        # postgres:16, migrate, api (http://127.0.0.1:8000), worker
 ```
 
-**Built and started once.** The image builds, the four services start, the UI is served and the API refuses
-requests without a login. A real upload went through the pages and words steps inside the containers; the model
-read then failed on a dependency the image lacked, which is fixed but not yet re-run in Docker
-([decision 068](docs/decisions/README.md)).
+**Run on 2026-12-19:** the image builds, the four services start, the UI is served, the API refuses requests
+without a login, and a synthetic report goes through pages, words, the model read (one live Gemini call) and routing
+to values in the review queue, on a database migrated to the latest schema ([decision 068](docs/decisions/README.md)).
+With `CARELEDGER_DEMO=1` the worker replays the demo pack instead of calling Gemini, once the pack is recorded.
 
 ## Tests
 

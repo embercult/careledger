@@ -1,5 +1,7 @@
 # Decision log
 
+_Wording updated to the glossary in [CONTEXT.md](../../CONTEXT.md) on 2026-12-19; the original wording is in Git history. Decision 070 records why._
+
 Why CareLedger is built the way it is. Each entry: **context → options → decision → why → trade-off accepted → what would change my mind**. The last field maps directly to the video's *Tradeoffs* section ("what would change your mind").
 
 New decisions get appended; superseded ones are marked, never deleted (same rule as the app's own audit log).
@@ -7,74 +9,75 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | # | Decision | Status | Date |
 |---|---|---|---|
 | [001](#001-problem-choice) | Problem: parents' scattered medical reports | Accepted | 2026-12-17 |
-| [002](#002-positioning-governed-caregiver-agent-not-a-locker) | Positioning: governed agent, not a record locker | Accepted | 2026-12-17 |
+| [002](#002-positioning-governed-caregiver-agent-not-a-record-locker) | Positioning: governed agent, not a record locker | Accepted | 2026-12-17 |
 | [003](#003-stack-python-pipeline--nextjs-ui) | Stack: Python pipeline + Next.js UI | Backend holds; UI **superseded by 034** | 2026-12-17 |
 | [004](#004-provenance-via-ocr-word-ids-not-llm-coordinates) | Provenance via OCR word ids, not LLM coordinates | Accepted | 2026-12-17 |
 | [005](#005-ai-provider-gemini-free-tier-only) | AI provider: Gemini free tier only | Accepted (supersedes Claude, then local models) | 2026-12-17 |
 | [006](#006-synthetic-data-only) | Synthetic data only | **Superseded by 021** | 2026-12-17 |
-| [007](#007-second-read-deterministic-parser-first) | Second read: deterministic parser first | Accepted (images: no read B, 027) | 2026-12-17 |
+| [007](#007-second-read-a-deterministic-table-read-first) | Second read: a deterministic table read first | Accepted (images: no table read, 027) | 2026-12-17 |
 | [008](#008-durable-workflows-with-dbos-on-postgres) | Durable workflows with DBOS on Postgres | **Superseded by 015** | 2026-12-17 |
 | [009](#009-audit-log-hash-chained-no-values-inside) | Audit log: hash-chained, no values inside | Amended by 018 | 2026-12-17 |
-| [010](#010-doctor-brief-uses-human-verified-facts-only) | Doctor brief uses human-verified facts only | Accepted (bulk confirm removed) | 2026-12-17 |
+| [010](#010-doctor-brief-uses-human-verified-values-only) | Doctor brief uses human-verified values only | Accepted (bulk confirm removed) | 2026-12-17 |
 | [011](#011-medications-change-only-through-confirmed-diffs) | Medications change only through confirmed diffs | Accepted, moved to stretch (019) | 2026-12-17 |
 | [012](#012-questions-answered-in-the-web-ui-whatsapp-is-intake-only) | Questions in web UI; WhatsApp is intake only | Accepted | 2026-12-17 |
 | [013](#013-qa-is-retrieval--one-call-not-an-agent) | Q&A is retrieval + one call, not an agent | Accepted, moved to stretch (019) | 2026-12-17 |
 | [014](#014-synthetic-reports-use-fictional-labs) | Synthetic reports use fictional labs | Accepted | 2026-12-17 |
 | [015](#015-hand-built-postgres-job-runner-instead-of-dbos) | Hand-built Postgres job runner instead of DBOS | Accepted, amended by 029 (fencing) | 2026-12-17 |
 | [016](#016-honest-eval-held-out-layouts--fault-injection) | Honest eval: held-out layouts + fault injection | **Superseded by 023** | 2026-12-17 |
-| [017](#017-stricter-grounding-and-independent-second-read) | Stricter grounding; image-only second read; photos never auto-accept | Amended by 027, 030 | 2026-12-17 |
+| [017](#017-stricter-grounding-and-independent-second-read) | Stricter grounding; image-only second read; photos never auto-checked | Amended by 027, 030 | 2026-12-17 |
 | [018](#018-signed-synthetic-token-and-hmacd-audit-values) | Signed synthetic token; HMAC'd audit values | Amended by 025 (per-document key), 033 (accident guard) | 2026-12-17 |
 | [019](#019-scope-cut) | Scope cut | Accepted | 2026-12-17 |
 | [020](#020-bounded-agency-framing) | "Bounded agency" framing | Accepted | 2026-12-17 |
 | [021](#021-data-indian-synthetic--public-indian-datasets) | Data: Indian synthetic + public Indian datasets | Amended by 026 | 2026-12-17 |
 | [022](#022-real-slice-scored-by-hand-labels-not-only-rubrics) | Real slice scored by hand labels, not only rubrics | Amended by 023 (judge dropped) | 2026-12-17 |
-| [023](#023-headline-metric-critical-errors-among-shown-facts-with-cis) | Headline metric: critical errors among shown facts, with CIs | Accepted | 2026-12-17 |
+| [023](#023-headline-metric-critical-errors-among-shown-values-with-cis) | Headline metric: critical errors among shown values, with CIs | Accepted | 2026-12-17 |
 | [024](#024-reports-can-span-documents-report_pages) | Reports can span documents (`report_pages`) | Accepted | 2026-12-17 |
 | [025](#025-per-document-hmac-key-for-the-audit-log) | Per-document HMAC key for the audit log | Accepted | 2026-12-17 |
 | [026](#026-only-hand-labelled-pii-checked-ekacare-images-go-to-gemini) | Only hand-labelled, PII-checked EkaCare images go to Gemini | Accepted | 2026-12-17 |
-| [027](#027-ocr-on-cpu-paddleocr-vs-rapidocr-decided-by-spike-no-read-b-for-images) | OCR on CPU, engine decided by spike; no read B for images | Accepted; engine chosen in 036 | 2026-12-17 |
-| [028](#028-ui-and-pdf-library-reopened) | UI framework and PDF library reopened | Resolved by 034 | 2026-12-17 |
+| [027](#027-ocr-on-cpu-engine-decided-by-spike-no-table-read-for-images) | OCR on CPU, engine decided by spike; no table read for images | Accepted; engine chosen in 036 | 2026-12-17 |
+| [028](#028-ui-framework-and-pdf-library-reopened) | UI framework and PDF library reopened | Resolved by 034 | 2026-12-17 |
 | [029](#029-spike-first-fenced-leases-revised-build-order) | Spike first; fenced leases; revised build order | Accepted | 2026-12-17 |
 | [030](#030-grounding-details-token-normalisation-independent-rows-one-bounded-retry) | Token normalisation, independent rows, one bounded retry | Accepted, amended by 038 (tilt) | 2026-12-17 |
 | [031](#031-layout-trust-k3-revocable) | Layout trust: k=3, revocable | Accepted | 2026-12-17 |
 | [032](#032-scope-boundaries-made-explicit) | Scope boundaries made explicit | Accepted | 2026-12-17 |
 | [033](#033-approved-source-guard-is-an-accident-guard) | Approved-source guard is an accident guard | Accepted | 2026-12-17 |
-| [034](#034-ui-vite--react--typescript-spa-pdf-pypdfium2--pdfplumber-mit-repo) | UI: Vite + React + TS SPA; PDF: pypdfium2 + pdfplumber; MIT repo | Accepted | 2026-12-17 |
+| [034](#034-ui-vite--react--ts-spa-pdf-pypdfium2--pdfplumber-mit-repo) | UI: Vite + React + TS SPA; PDF: pypdfium2 + pdfplumber; MIT repo | Accepted | 2026-12-17 |
 | [035](#035-one-plan-per-build-step-spike-plan-first) | One plan per build step; spike plan first | Accepted | 2026-12-17 |
 | [036](#036-ocr-engine-rapidocr) | OCR engine: RapidOCR | Accepted (resolves 027's open choice) | 2026-12-17 |
 | [037](#037-word-id-provenance-confirmed-by-the-spike) | Word-id provenance confirmed by the spike | Accepted | 2026-12-17 |
 | [038](#038-same-row-check-corrects-for-page-tilt) | Same-row check corrects for page tilt | **Superseded by 048** | 2026-12-17 |
-| [039](#039-read-a-runs-on-flash-lite-38-flash-on-a-comparison-sample) | Read A runs on Flash-Lite; 3.8 Flash on a comparison sample | Accepted | 2026-12-17 |
+| [039](#039-model-read-runs-on-flash-lite-38-flash-on-a-comparison-sample) | Model read runs on Flash-Lite; 3.8 Flash on a comparison sample | Accepted | 2026-12-17 |
 | [040](#040-gemini-calls-time-out-503-is-normal-weather) | Gemini calls time out; 503 is normal weather | Accepted | 2026-12-17 |
 | [041](#041-unit-text-from-cited-words-slice-c-split-by-capture-type) | Unit text from cited words; slice C split by capture type | Accepted | 2026-12-17 |
 | [042](#042-embedded-postgres-pgserver-for-dev-and-tests) | Embedded Postgres (pgserver) for dev and tests | Accepted | 2026-12-17 |
-| [043](#043-signed-qr-format-and-libraries) | Signed QR: payload format and libraries | Accepted | 2026-12-17 |
-| [044](#044-analyte-table-from-nidaankosha-statistics) | Analyte table from NidaanKosha statistics | Accepted | 2026-12-17 |
+| [043](#043-signed-qr-payload-format-and-libraries) | Signed QR: payload format and libraries | Accepted | 2026-12-17 |
+| [044](#044-lab-test-table-from-nidaankosha-statistics) | Lab-test table from NidaanKosha statistics | Accepted | 2026-12-17 |
 | [045](#045-rejected-uploads-keep-a-row-not-the-file) | Rejected uploads keep a row, not the file | Accepted | 2026-12-17 |
 | [046](#046-workers-heartbeat-their-lease) | Workers heartbeat their lease | Accepted | 2026-12-17 |
 | [047](#047-one-report-per-document-until-step-5) | One report per document until step 5 | Accepted | 2026-12-17 |
 | [048](#048-photo-rows-compared-along-their-neighbours-slope) | Photo rows compared along their neighbours' slope | Accepted (supersedes 038's interim rule) | 2026-12-17 |
-| [049](#049-every-fact-goes-to-review-in-step-2) | Every fact goes to review in step 2 | Accepted | 2026-12-17 |
+| [049](#049-every-value-goes-to-review-in-step-2) | Every value goes to review in step 2 | Accepted | 2026-12-17 |
 | [050](#050-quota-waits-are-deferrals-not-attempts) | Quota waits are deferrals, not attempts | Accepted | 2026-12-17 |
 | [051](#051-audit-log-append-only-by-trigger) | Audit log append-only by trigger | Accepted | 2026-12-17 |
 | [052](#052-ui-tests-component-tests-plus-one-browser-run) | UI tests: component tests plus one browser run | Accepted | 2026-12-17 |
 | [053](#053-fastapi-serves-the-built-ui-types-pinned-to-the-api) | FastAPI serves the built UI; types pinned to the API | Accepted | 2026-12-17 |
 | [054](#054-layout-trust-pulled-into-step-3) | Layout trust pulled into step 3 | Accepted | 2026-12-17 |
-| [055](#055-read-b-header-driven-and-independent) | Read B: header-driven and independent of read A | Accepted | 2026-12-17 |
-| [056](#056-loinc-verified-via-nlm-units-by-hand-written-table) | LOINC verified via NLM; units by a hand-written table | Accepted | 2026-12-17 |
-| [057](#057-routing-re-runs-and-a-rejection-revokes-trust) | Routing re-runs; a rejection revokes trust | Accepted | 2026-12-17 |
+| [055](#055-table-read-header-driven-and-independent-of-the-model-read) | Table read: header-driven and independent of the model read | Accepted | 2026-12-17 |
+| [056](#056-loinc-verified-via-nlm-units-by-a-hand-written-table) | LOINC verified via NLM; units by a hand-written table | Accepted | 2026-12-17 |
+| [057](#057-routing-re-runs-a-rejection-revokes-trust) | Routing re-runs; a rejection revokes trust | Accepted | 2026-12-17 |
 | [058](#058-the-real-slice-is-labelled-by-an-ai-stated) | The real slice is labelled by an AI (stated) | Accepted | 2026-12-17 |
-| [059](#059-the-simulated-reviewer) | The simulated reviewer | Accepted | 2026-12-18 |
+| [059](#059-the-simulated-caregiver) | The simulated caregiver | Accepted | 2026-12-18 |
 | [060](#060-what-counts-as-a-critical-error) | What counts as a critical error | Accepted | 2026-12-18 |
 | [061](#061-on-photos-the-models-unit-is-shown-and-the-ocrs-is-evidence) | On photos, a disputed unit is the person's choice | Accepted | 2026-12-18 |
 | [062](#062-fault-injection-what-two-reads-of-the-same-words-cannot-catch) | Fault injection: what two reads of the same words cannot catch | Accepted | 2026-12-18 |
-| [063](#063-the-parent-from-the-header-only-when-unique-and-printed) | The parent from the header, only when unique and printed | Accepted | 2026-12-18 |
+| [063](#063-the-patient-from-the-header-only-when-unique-and-printed) | The patient from the header, only when unique and printed | Accepted | 2026-12-18 |
 | [064](#064-reports-are-formed-from-pages-by-header) | Reports are formed from pages by header | Accepted | 2026-12-18 |
-| [065](#065-duplicates-suppressed-only-on-an-exact-content-match) | Duplicates suppressed only on an exact content match | Accepted | 2026-12-18 |
+| [065](#065-resent-reports-linked-only-on-an-exact-content-match) | Resent reports linked only on an exact content match | Accepted | 2026-12-18 |
 | [066](#066-same-report-is-a-question-never-a-guess) | "Same report?" is a question, never a guess | Accepted | 2026-12-18 |
 | [067](#067-demo-mode-replays-a-pack-keyed-by-page-content) | Demo mode replays a pack keyed by page content | Accepted | 2026-12-18 |
-| [068](#068-docker-compose-written-not-yet-run) | Docker Compose: written, not yet run | Accepted | 2026-12-18 |
+| [068](#068-docker-compose-written-then-run) | Docker Compose: written, then run | Accepted | 2026-12-18 |
 | [069](#069-whatsapp-a-real-signed-webhook-a-simulated-meta) | WhatsApp: a real signed webhook, a simulated Meta | Accepted | 2026-12-18 |
+| [070](#070-one-vocabulary-from-the-glossary-to-the-database) | One vocabulary, from the glossary to the database | Accepted | 2026-12-19 |
 | [047](#047-one-report-per-document-until-step-5) | (047 superseded by 064) | Superseded | 2026-12-18 |
 
 ---
@@ -121,13 +124,13 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Trade-off accepted.** Eval numbers measure synthetic difficulty, not real-world difficulty — stated openly in the video's "what's broken".
 **What would change my mind.** A retention-safe provider (see 005).
 
-## 007 Second read: deterministic parser first
-**Context.** Auto-accept needs an independent check of the LLM's reading.
-**Options.** Second LLM (local or Gemini Lite) vs a rule-based table parser over word geometry.
-**Decision.** Deterministic table parser for text-layer PDFs; a second, different Gemini model only for photos/scans or where the parser finds no table.
-**Why.** A parser shares none of the LLM's failure modes and costs no quota; two LLMs fail in correlated ways.
+## 007 Second read: a deterministic table read first
+**Context.** Auto-checking needs an independent check of the model read.
+**Options.** Second LLM (local or Gemini Lite) vs a rule-based table read over word geometry.
+**Decision.** A deterministic table read for text-layer PDFs; a second, different Gemini model only for photos/scans or where the table read finds no table.
+**Why.** A table read shares none of the LLM's failure modes and costs no quota; two LLMs fail in correlated ways.
 **Trade-off accepted.** Parser needs per-layout robustness work.
-**What would change my mind.** Eval showing the parser disagrees so often that everything lands in review.
+**What would change my mind.** Eval showing the table read disagrees so often that everything lands in review.
 
 ## 008 Durable workflows with DBOS on Postgres
 **Options.** Temporal, Inngest/Hatchet, Celery/RQ, Postgres queues (procrastinate), LangGraph interrupts, DBOS.
@@ -139,27 +142,27 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 ## 009 Audit log: hash-chained, no values inside
 **Decision.** Append-only `audit_events` (DB trigger + revoked UPDATE/DELETE), each row hash-chained to the previous; rows hold ids, statuses and hashes of values — never the values.
 **Why.** Tamper-evidence that can be demoed (`verify_chain`), and erasure stays complete because the permanent log holds no health data.
-**Trade-off accepted.** Detects tampering, can't prevent a DB superuser; history readers need the facts table for actual values.
+**Trade-off accepted.** Detects tampering, can't prevent a DB superuser; history readers need the `report_values` table for actual values.
 **What would change my mind.** A regulatory need to keep values in the audit trail.
 
-## 010 Doctor brief uses human-verified facts only
-**Context.** Auto-accepted values had no human approval, which would make the core promise false.
-**Decision.** Brief uses `verified` facts only; a one-screen "confirm these" step before printing. Trends may show auto-checked values, visibly marked.
-**Why.** Keeps "every number shown to a doctor has a human approval" literally true.
+## 010 Doctor brief uses human-verified values only
+**Context.** Auto-checked values were never verified by a person, which would make the core promise false.
+**Decision.** Brief uses `verified` values only; a one-screen "confirm these" step before printing. Trends may show auto-checked values, visibly marked.
+**Why.** Keeps "every number shown to a doctor was verified by a person" literally true.
 **Trade-off accepted.** One more click before printing.
 
 ## 011 Medications change only through confirmed diffs
 **Decision.** New prescriptions propose adds/changes; an omitted drug triggers "stopped?" rather than an assumption; discharge summaries propose line-by-line replacements. No third-party drug database.
 **Why.** Inferring "stopped" from absence is unsafe; no licence-clean Indian brand→generic dataset exists.
-**Trade-off accepted.** More reviewer effort; no interaction checks.
+**Trade-off accepted.** More caregiver effort; no interaction checks.
 
 ## 012 Questions answered in the web UI; WhatsApp is intake only
-**Decision.** WhatsApp receives files and sends a one-line acknowledgement inside the free 24-hour window; all questions are answered in the web UI. Multiple family phones allowed via `allowed_senders`.
+**Decision.** WhatsApp receives files and sends a one-line acknowledgement inside the free 24-hour window; all questions are answered in the web UI. Multiple family phones allowed via `family_phones`.
 **Why.** Avoids a WhatsApp conversation state machine and Meta template approvals; keeps all decisions on a screen that can show source crops.
 **Trade-off accepted.** Caregiver must open the web app to act.
 
 ## 013 Q&A is retrieval + one call, not an agent
-**Decision.** Code retrieves verified facts; one Gemini call answers with citations; citations checked against the retrieved set; no data → "no verified data" without calling the model.
+**Decision.** Code retrieves verified values; one Gemini call answers with citations; citations checked against the retrieved set; no data → "no verified data" without calling the model.
 **Why.** An agent choosing its own tools over health data is harder to govern and test; the question set is narrow.
 **What would change my mind.** Questions that genuinely need multi-step exploration.
 
@@ -181,15 +184,15 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **What would change my mind.** Many step types, long-lived human waits inside workflows, or multiple services → DBOS or Temporal.
 
 ## 016 Honest eval: held-out layouts + fault injection
-**Context.** Review: I write both the synthetic templates and the parser, so a plain accuracy number would grade itself.
-**Decision.** 3 of ~8 layouts locked away and reported separately; thresholds tuned on a small dev set only; headline metric = **fault-injection catch rate** (how many deliberately corrupted values still reach auto-accept); limitation said aloud.
+**Context.** Review: I write both the synthetic templates and the table read, so a plain accuracy number would grade itself.
+**Decision.** 3 of ~8 layouts locked away and reported separately; thresholds tuned on a small dev set only; headline metric = **fault-injection catch rate** (how many deliberately corrupted values are still auto-checked); limitation said aloud.
 **Why.** Measures the governance gates — the thing the product promises — without needing real data or quota.
 **What would change my mind.** Access to a real, consented, labelled dataset.
 
 ## 017 Stricter grounding and independent second read
-**Decision.** Numeric values must match a page token exactly; label/value/unit/range must sit on the same row. On scans and photos, read B sees the image only (no OCR words). Photos and scans never auto-accept. Fuzzy analyte matches never auto-accept.
+**Decision.** Numeric values must match a page token exactly; label/value/unit/range must sit on the same row. On scans and photos, the second read sees the image only (no OCR words). Photos and scans are never auto-checked. Fuzzy test-name matches are never auto-checked.
 **Why.** The common real error is a value from the neighbouring row; and two reads over the same OCR output share OCR's mistakes.
-**Trade-off accepted.** Higher review rate, especially for photos — reported honestly as auto-accept rate vs critical error rate.
+**Trade-off accepted.** Higher review rate, especially for photos — reported honestly as auto-check rate vs critical error rate.
 
 ## 018 Signed synthetic token and HMAC'd audit values
 **Amends 006 and 009.**
@@ -197,7 +200,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** A self-asserted `is_synthetic` flag is honour-system; plain SHA-256 of a lab value like 7.2 is brute-forceable; concurrent appends fork a chain.
 
 ## 019 Scope cut
-**Decision.** 15–20 analytes (not 40); medications, Q&A and email intake become stretch; envelope encryption and consent management are described in a "real data" section rather than built; perceptual-hash dedupe dropped; generator and eval built first.
+**Decision.** 15–20 tests (not 40); medications, Q&A and email intake become stretch; envelope encryption and consent management are described in a "real data" section rather than built; perceptual-hash dedupe dropped; generator and eval built first.
 **Why.** Judged on understanding, not feature count; time goes to the parts that prove the core promise.
 
 ## 020 "Bounded agency" framing
@@ -224,10 +227,10 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 
 *Entries 023–033 came out of the second review, which challenged every earlier decision ([docs/reviews/2026-12-17-decision-challenge-review.md](../reviews/2026-12-17-decision-challenge-review.md)). Decisions it confirmed are listed there under "What held".*
 
-## 023 Headline metric: critical errors among shown facts, with CIs
+## 023 Headline metric: critical errors among shown values, with CIs
 **Supersedes 016's headline.**
-**Context.** Reviewer: injecting faults into read A only, on clean text PDFs, is caught ~100% by construction — a unit test dressed as an eval. And the path it measures is one real (image) intake never takes.
-**Decision.** Headline per slice = critical-error rate among facts shown to the user, with 95% CIs bootstrapped by document, beside the review rate and the share eligible for auto-accept. Zero errors reported as "≤ 3/N". Fault injection becomes secondary, injected at the word layer and into both reads, with escapes published. Held-out layouts are a temporal holdout (tag repo, then author them). LLM-judge rubric scoring dropped.
+**Context.** Reviewer: injecting faults into the model read only, on clean text PDFs, is caught ~100% by construction — a unit test dressed as an eval. And the path it measures is one real (image) intake never takes.
+**Decision.** Headline per slice = critical-error rate among values shown to the user, with 95% CIs bootstrapped by document, beside the review rate and the share eligible to be auto-checked. Zero errors reported as "≤ 3/N". Fault injection becomes secondary, injected at the word layer and into both reads, with escapes published. Held-out layouts are a temporal holdout (tag repo, then author them). LLM-judge rubric scoring dropped.
 **Why.** Measures what a doctor would actually see, with honest uncertainty, on every slice including real images.
 **What would change my mind.** A large labelled real dataset, where plain field accuracy would be meaningful on its own.
 
@@ -248,8 +251,8 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** They are publicly released, licensed (MIT) and redacted by the publisher; checking each one myself removes the remaining risk of leftover personal details. My parents' reports are unredacted and unpublished.
 **What would change my mind.** Finding residual PII in the set → drop the real slice or switch to a no-training provider for it.
 
-## 027 OCR on CPU, engine decided by spike; no read B for images
-**Decision.** OCR runs on CPU inside Docker (GPU passthrough on Windows Docker is a time sink; the RTX 4080 goes unused — stated). PaddleOCR PP-OCRv5 vs RapidOCR decided by a spike on 10 EkaCare images. Images get no second read: they can never auto-accept, so a second Gemini call would spend quota without changing routing.
+## 027 OCR on CPU, engine decided by spike; no table read for images
+**Decision.** OCR runs on CPU inside Docker (GPU passthrough on Windows Docker is a time sink; the RTX 4080 goes unused — stated). PaddleOCR PP-OCRv5 vs RapidOCR decided by a spike on 10 EkaCare images. Images get no second read: they are never auto-checked, so a second Gemini call would spend quota without changing routing.
 **What would change my mind.** OCR too slow on CPU for the eval → GPU on the host, outside Docker.
 
 ## 028 UI framework and PDF library reopened
@@ -262,7 +265,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** Five design revisions and zero code; the cheapest way to find out what's wrong is to run it.
 
 ## 030 Grounding details: token normalisation, independent rows, one bounded retry
-**Decision.** A unit-tested token-normalisation table ("1,50,000", "13.5g/dL", "7.2%", "12.5 H", "<0.01"); the grounding gate and the table parser each cluster rows themselves (no shared `row_id`); on grounding failure, one retry with the failure reasons fed back to the model, logged in the trace.
+**Decision.** A unit-tested token-normalisation table ("1,50,000", "13.5g/dL", "7.2%", "12.5 H", "<0.01"); the grounding gate and the table read each cluster rows themselves (no shared `row_id`); on grounding failure, one retry with the failure reasons fed back to the model, logged in the trace.
 **Why.** Undefined tokenisation either fails constantly or gets quietly loosened; a shared row clustering would let one bug pass both checks; the retry is the one place the model gets to act on feedback — bounded agency shown, not just claimed.
 
 ## 031 Layout trust: k=3, revocable
@@ -270,7 +273,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** One report is too little evidence, and trust that can't be lost hides drift.
 
 ## 032 Scope boundaries made explicit
-**Decision.** Lab reports only (EkaCare prescriptions filtered out); English-only; single reviewer per item, reviewer error not measured; two seeded local users so audit actors are real; blobs on the local filesystem; generated fixtures and `analytes.csv` under CC BY-SA 4.0 in `data/`; 15–20 analytes hand-verified against LOINC because NidaanKosha's codes are themselves LLM-extracted; temperature 0 and schema version in the cache key.
+**Decision.** Lab reports only (EkaCare prescriptions filtered out); English-only; single caregiver per value, caregiver error not measured; two seeded local users so audit actors are real; blobs on the local filesystem; generated fixtures and `lab_tests.csv` under CC BY-SA 4.0 in `data/`; 15–20 tests hand-verified against LOINC because NidaanKosha's codes are themselves LLM-extracted; temperature 0 and schema version in the cache key.
 
 ## 033 Approved-source guard is an accident guard
 **Decision.** Describe the signed QR + manifest as a guard against *accidentally* sending private data, not as security: the signing secret is in `.env`, and anyone who clones the repo can sign pages.
@@ -316,16 +319,16 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Trade-off accepted.** The per-page estimate uses the model's own citations (a wrong majority could bend it). The ±2° cap is an angle, not a fraction of the row pitch, so on dense layouts it bounds less than it seems. Photos whose tilt varies down the page (perspective, curl) still send some correct rows to review — the safe direction.
 **What would change my mind.** Slice C review rate dominated by same-row failures on correct values → per-line angles or dewarping becomes a step-2 task.
 
-## 039 Read A runs on Flash-Lite; 3.8 Flash on a comparison sample
+## 039 Model read runs on Flash-Lite; 3.8 Flash on a comparison sample
 **Context.** The design rule: if one full eval needs more than ~1 day of free quota, shrink it. A full eval is ~240 calls (140 pages, retries, 503 overhead). gemini-3.8-flash allows ~20 requests/day (third-party figure; verify in AI Studio) → ~12 days per eval.
 **Options.** Shrink the eval to ~20 pages; spread one eval over two weeks; use gemini-3.5-flash-lite (~500/day); pay (ruled out, 005).
-**Decision.** Flash-Lite is read A's model for the pipeline and the eval. 3.8 Flash runs on a fixed 20-page comparison sample (one day's quota), reported next to Lite.
+**Decision.** Flash-Lite runs the model read for the pipeline and the eval. 3.8 Flash runs on a fixed 20-page comparison sample (one day's quota), reported next to Lite.
 **Why.** On the 4 pages both models read, Lite matched 3.8 Flash on rows, recall on synthetic truth and cited value word ids (labels and units differed as described in 041). It also read a page Flash couldn't reach (503s). It was 3–22× faster per page (3–13 s vs 20–127 s). One full eval ≈ 0.5 day of Lite quota, so the eval keeps its size.
 **Trade-off accepted.** Four comparable pages is a small comparison; Lite emits 48–120% more output tokens; Lite "corrects" OCR misreads in units from the image (handled by 041).
 **What would change my mind.** The 20-page comparison shows Flash grounding materially more rows than Lite, or AI Studio shows Lite's daily limit below ~200.
 
 ## 040 Gemini calls time out; 503 is normal weather
-**Context.** One read A call never returned and the spike run hung for 8 hours (the SDK sets no request timeout by default). 3.8 Flash had one outage window in which all 4 tries of one page got 503 "high demand", plus an earlier 503 that crashed the first run. The final review then found that the first timeout fix caught `httpx` timeouts while the SDK raises `httpx2` ones; both are caught now. The timeout firing was tested against a silent socket; the retry has not yet happened against the live API.
+**Context.** One model-read call never returned and the spike run hung for 8 hours (the SDK sets no request timeout by default). 3.8 Flash had one outage window in which all 4 tries of one page got 503 "high demand", plus an earlier 503 that crashed the first run. The final review then found that the first timeout fix caught `httpx` timeouts while the SDK raises `httpx2` ones; both are caught now. The timeout firing was tested against a silent socket; the retry has not yet happened against the live API.
 **Decision.** Every Gemini call has a 180 s request timeout. Timeouts and 503s are retried after 30 / 90 / 180 s, then the step is rescheduled through `run_after` with the reason recorded. The client never falls back to another model on its own: that would silently change what the eval measures.
 **Why.** Dense pages took up to ~130 s on 3.8 Flash, so 180 s leaves headroom; anything longer is almost certainly stuck.
 **Trade-off accepted.** A genuinely slow page is recorded as a failure and retried later.
@@ -336,7 +339,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Decision.** The stored unit and label text come from the cited words; when the model's string disagrees with the cited word, the row goes to review with both shown. Slice C results are reported overall and by capture type (digital / photo), with counts.
 **Why.** Provenance means "the evidence is the page", not "the model said so". A digital/photo split shows where review load comes from.
 **Trade-off accepted.** More rows go to review on photos; small sub-slices, so wide intervals.
-**What would change my mind.** If unit disagreements turn out to be almost always the model being right, add a unit-correction suggestion in review (still human-approved).
+**What would change my mind.** If unit disagreements turn out to be almost always the model being right, add a unit-correction suggestion in review (still verified by a caregiver).
 
 ## 042 Embedded Postgres (pgserver) for dev and tests
 **Context.** Step 1 needs Postgres 16 (SKIP LOCKED, advisory locks). Docker Desktop is installed on the dev machine but its engine would not start without the author.
@@ -352,10 +355,10 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Trade-off accepted.** Accident guard only (033): anyone with the repo's `.env` can sign; a copied QR on another page passes; pages of two synthetic reports merged into one PDF pass as one document.
 **What would change my mind.** Real phone photos of printed synthetic pages failing to decode often (QR survival is measured in the eval, design §9).
 
-## 044 Analyte table from NidaanKosha statistics
-**Decision.** `data/analytes.csv` (18 analytes) takes names, units and value spread from NidaanKosha-100k's 6.8 M rows (5th–95th percentile, widened); reference ranges are typical printed adult ranges from Indian labs; LOINC codes are copied but marked `loinc_verified=false` until the step 3 hand check.
+## 044 Lab-test table from NidaanKosha statistics
+**Decision.** `data/lab_tests.csv` (18 tests) takes names, units and value spread from NidaanKosha-100k's 6.8 M rows (5th–95th percentile, widened); reference ranges are typical printed adult ranges from Indian labs; LOINC codes are copied but marked `loinc_verified=false` until the step 3 hand check.
 **Why.** Generated reports look like Indian reports (lakhs/cumm platelets, Indian digit grouping, common printed names), from data rather than guesses.
-**Trade-off accepted.** One adult range per analyte (sex-specific ranges simplified); synthetic flags may differ from a real lab's for one sex.
+**Trade-off accepted.** One adult range per test (sex-specific ranges simplified); synthetic flags may differ from a real lab's for one sex.
 **What would change my mind.** The step 3 LOINC check finding NidaanKosha's codes wrong for several of the 18.
 
 ## 045 Rejected uploads keep a row, not the file
@@ -370,7 +373,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **What would change my mind.** A hung handler (alive but stuck) holding a step forever: that needs a per-step timeout, planned with the Gemini client in step 2.
 
 ## 047 One report per document until step 5
-**Decision.** In step 2 each document becomes exactly one report (unique index on `reports.document_id`), and a person chooses its parent from the two seeded patients.
+**Decision.** In step 2 each document becomes exactly one report (unique index on `reports.document_id`), and a person chooses its patient from the two seeded patients.
 **Why.** Grouping pages across documents and resolving patients from headers are step 5; building them now would be built twice. The data model (`report_pages`) already allows a report to span documents.
 **What would change my mind.** Nothing; step 5 drops the unique index.
 
@@ -382,9 +385,9 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Trade-off accepted.** Correct rows on dense, noticeably tilted photos may now go to review (safe direction). The slope still comes from neighbours' citations, within those limits.
 **What would change my mind.** Slice C photos where neighbours disagree (e.g. two-column layouts); then per-column fits or image dewarping.
 
-## 049 Every fact goes to review in step 2
-**Decision.** All extracted facts are `needs_review`, grounded or not; ungrounded ones are marked `ungrounded` with reason codes.
-**Why.** Auto-accept needs every gate (read B, normalisation, layout trust — design §7), which arrive in step 3. Routing everything to a human is the safe default until then.
+## 049 Every value goes to review in step 2
+**Decision.** All extracted values are `needs_review`, grounded or not; ungrounded ones are marked `ungrounded` with reason codes.
+**Why.** Auto-checking needs every gate (table read, normalisation, layout trust — design §7), which arrive in step 3. Routing everything to a human is the safe default until then.
 
 ## 050 Quota waits are deferrals, not attempts
 **Decision.** A 429 defers the step to Google's retry delay (per minute) or past midnight Pacific (per day) without spending one of its attempts (`steps.deferrals` counts them). 503s and timeouts go through the normal backoff and do spend attempts.
@@ -397,23 +400,23 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **What would change my mind.** A hosted deployment: then a restricted app role and an off-machine anchor.
 
 ## 052 UI tests: component tests plus one browser run
-**Decision.** Each screen is tested with Vitest + Testing Library against a small fetch mock (24 tests: keyboard actions, 409 handling, labels for unreviewed values, plain-language rejections). One end-to-end test drives a real browser (Playwright) through the built UI, the real API, database and pipeline (Gemini replaced by a ground-truth stand-in): upload, review every value, choose the parent, timeline, brief, audit chain.
+**Decision.** Each screen is tested with Vitest + Testing Library against a small fetch mock (24 tests: keyboard actions, 409 handling, labels for unreviewed values, plain-language rejections). One end-to-end test drives a real browser (Playwright) through the built UI, the real API, database and pipeline (Gemini replaced by a ground-truth stand-in): upload, review every value, choose the patient, timeline, brief, audit chain.
 **Why.** Component tests are fast and pin behaviour; the single browser run proves the pieces fit (it caught nothing new, and it exercises the multipart upload and SVG overlay the mocks cannot).
 **Trade-off accepted.** Visual layout is checked by screenshots, not assertions.
 
 ## 053 FastAPI serves the built UI; types pinned to the API
 **Decision.** In the demo and in end-to-end tests FastAPI serves `ui/dist` with an SPA fallback (same origin, so the session cookie needs no CORS). The UI's TypeScript types are generated from the committed `openapi.json`, and a pytest fails when that file drifts from the app.
 **Why.** One server to run for the demo; a backend change that breaks the UI fails the build instead of the screen. TypeScript is pinned to 5.x because the type generator needs its compiler API.
-**Known limit until step 3.** The timeline and brief group values by the test name as printed, so the same analyte printed under two names appears twice; step 3's normalisation (LOINC) merges them.
+**Known limit until step 3.** The timeline and brief group values by the test name as printed, so the same test printed under two names appears twice; step 3's normalisation (LOINC) merges them.
 
 ## 054 Layout trust pulled into step 3
-**Context.** Auto-accept needs every gate, including "layout trusted", but the build order put layout trust in step 5, so step 3's routing could never accept anything.
-**Decision.** Build revocable layout trust (k = 3, decision 031) in step 3. A layout fingerprint is the lab name, the table header words and the column bands (2 % of page width), from read B's header detection.
+**Context.** Auto-checking needs every gate, including "layout trusted", but the build order put layout trust in step 5, so step 3's routing could never auto-check anything.
+**Decision.** Build revocable layout trust (k = 3, decision 031) in step 3. A layout fingerprint is the lab name, the table header words and the column bands (2 % of page width), from the table read's header detection.
 **Why.** The demo's "a text-PDF value auto-accepted with every gate shown" needs it, and it is small.
 **Finding.** The generator's HTML table sized its columns to content, so every report of one template had a different fingerprint; real lab templates have fixed columns, and the generator now does too.
 
-## 055 Read B: header-driven and independent of read A
-**Decision.** Read B clusters text-layer words into lines itself, takes column bands from the table header, and never imports grounding, read A or the LLM client (checked by an AST test). Without a header it returns no rows, so the gate fails and the value goes to review.
+## 055 Table read: header-driven and independent of the model read
+**Decision.** The table read clusters text-layer words into lines itself, takes column bands from the table header, and never imports grounding, the model read or the LLM client (checked by an AST test). Without a header it returns no rows, so the gate fails and the value goes to review.
 **Why.** Two reads that share code can share a bug; agreement only counts if they are independent (decision 030). On generated reports of both layouts it reproduces every row exactly.
 **What would change my mind.** Real text-layer lab PDFs without a header row — then an x-gap column finder.
 
@@ -422,7 +425,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **What would change my mind.** A code found deprecated in the LOINC release — replace it before step 4's eval.
 
 ## 057 Routing re-runs; a rejection revokes trust
-**Decision.** Routing runs after extract and again when a patient is chosen or a layout becomes trusted; it never touches verified, rejected or superseded facts and is idempotent. Any correction *or rejection* on a layout revokes its trust and sends every value it auto-accepted back to review. A `dates_valid` gate joins the design's list (validators include dates).
+**Decision.** Routing runs after extract and again when a patient is chosen or a layout becomes trusted; it never touches verified, rejected or replaced values and is idempotent. Any correction *or rejection* on a layout revokes its trust and sends every value it auto-checked back to review. A `dates_valid` gate joins the design's list (validators include dates).
 **Why.** Trust must be lost as easily as it is earned; a rejected row is an extraction error on that layout too.
 **Trade-off accepted.** Trust is lost more often (the safe direction).
 
@@ -432,64 +435,64 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Trade-off accepted.** An AI grading an AI pipeline is weaker evidence than a person's labels: shared blind spots (e.g. both misreading the same blurred digit) would hide errors. Mitigations: a different model family from the extractor (Claude vs Gemini), blind labelling, and every label file committed so anyone can audit it.
 **What would change my mind.** If a spot check by the author finds label errors, slice C is relabelled by a person before the video.
 
-## 059 The simulated reviewer
-**Decision.** The eval's reviewer acts only on what the review queue shows. It chooses the true parent first. For each shown value it finds the ground-truth row: by analyte (preferring the row with the same value, since a page can print glucose in mg/dl and mmol/l), else by label, else by a unique value. It then verifies the value, corrects the value and/or unit to what the page prints, or rejects it as "not a test result", and closes page items. It never touches auto-accepted values: those are what the eval measures.
-**Duplicates.** A second value that stands for a row another value already claimed is rejected as "Duplicate row". Examples: a test printed again in S.I. units, or an older column of a cumulative table; the slice C labels record one line per test. The fallback "the only row with this value" requires a similar test name (difflib ratio ≥ 0.6), so a right number under the wrong name is rejected, not verified. Values auto-accepted are judged as routed, even if a later revocation sends them back to the reviewer.
+## 059 The simulated caregiver
+**Decision.** The eval's simulated caregiver acts only on what the review queue shows. It chooses the true patient first. For each shown value it finds the ground-truth row: by test (preferring the row with the same value, since a page can print glucose in mg/dl and mmol/l), else by label, else by a unique value. It then verifies the value, corrects the value and/or unit to what the page prints, or rejects it as "not a test result", and closes unreadable pages. It never touches auto-checked values: those are what the eval measures.
+**Duplicates.** A second value that stands for a row another value already claimed is rejected as "Duplicate row". Examples: a test printed again in S.I. units, or an older column of a cumulative table; the slice C labels record one line per test. The fallback "the only row with this value" requires a similar test name (difflib ratio ≥ 0.6), so a right number under the wrong name is rejected, not verified. Auto-checked values are judged as routed, even if a later revocation sends them back to the caregiver.
 **Units compare** ignoring case, spacing and glyph variants (μ/µ, ³). "mmol/l" vs a printed "mEq/l" counts as different, as does "IU/I" vs "IU/l" (a misread letter).
-**Trade-off accepted.** A real reviewer makes mistakes and gets tired; this one never does. So shown-error rates for reviewed values are a floor, stated in RESULTS.md. The auto-accept numbers do not depend on it.
-**Finding.** The first full run's reviewer only checked values, never units. It "verified" 40 values whose shown unit was OCR noise (decision 061). The eval caught it as 48 critical errors on slice C; the harness was fixed and rerun.
+**Trade-off accepted.** A real caregiver makes mistakes and gets tired; this one never does. So shown-error rates for reviewed values are a floor, stated in RESULTS.md. The auto-checked numbers do not depend on it.
+**Finding.** The first full run's simulated caregiver only checked values, never units. It "verified" 40 values whose shown unit was OCR noise (decision 061). The eval caught it as 48 critical errors on slice C; the harness was fixed and rerun.
 
 ## 060 What counts as a critical error
-**Decision.** A critical error is a value a user would see (auto-accepted or human-verified) whose value, unit or analyte differs from the page, or that is not a row on the page at all. Rates are per shown value; intervals resample whole documents (values on one report fail together). Zero errors are reported as "≤ 3/N" (rule of three), never as 0 %. Recall counts each truth row once, however many times it was extracted (a duplicate is an extra, not a hit; the first run showed 103 % recall).
-**Why.** The promise is "every number shown to a doctor is right and traceable"; an error that review catches before anyone sees it costs reviewer time, not safety, and is reported as review load instead.
+**Decision.** A critical error is a value a user would see (auto-checked or human-verified) whose value, unit or test differs from the page, or that is not a row on the page at all. Rates are per shown value; intervals resample whole documents (values on one report fail together). Zero errors are reported as "≤ 3/N" (rule of three), never as 0 %. Recall counts each truth row once, however many times it was extracted (a duplicate is an extra, not a hit; the first run showed 103 % recall).
+**Why.** The promise is "every number shown to a doctor is right and traceable"; an error that review catches before anyone sees it costs caregiver time, not safety, and is reported as review load instead.
 
 ## 061 On photos, the model's unit is shown and the OCR's is evidence
 **Context.** On real lab images, RapidOCR read units badly ("g/dL" → "7p/6", "mg/dL" → "m9/dlL") while Gemini read them right (40 of 40 disagreements on slice C). The app preferred the page's text for the shown unit. On text PDFs that is right, but on images it meant a verified value could reach a doctor as "14.2 7p/6".
-**Decision.** On OCR pages, when the model's unit disagrees with the OCR text, the shown unit is the model's. The OCR text is kept in the gate's evidence ("the page text (OCR) reads '7p/6'"). The value still always goes to review (image page, unit gate failed), and the reviewer confirms it against the highlighted crop. On text-layer pages the page's own text still wins. Text glued after a number counts as a unit only if the model also read one, so '11.3*' and 'POSITIVE' no longer show '*' or 'POSITIVE' as their unit.
-**Amended after the independent review.** If OCR is right and the model wrong, Enter would have verified the model's unit. So when the two disagree on a photo, Enter does nothing: the reviewer must press "Unit is 'g/dL' (model)" or "Unit is '…' (page text)", or edit.
+**Decision.** On OCR pages, when the model's unit disagrees with the OCR text, the shown unit is the model's. The OCR text is kept in the gate's evidence ("the page text (OCR) reads '7p/6'"). The value still always goes to review (image page, unit gate failed), and the caregiver confirms it against the highlighted crop. On text-layer pages the page's own text still wins. Text glued after a number counts as a unit only if the model also read one, so '11.3*' and 'POSITIVE' no longer show '*' or 'POSITIVE' as their unit.
+**Amended after the independent review.** If OCR is right and the model wrong, Enter would have verified the model's unit. So when the two disagree on a photo, Enter does nothing: the caregiver must press "Unit is 'g/dL' (model)" or "Unit is '…' (page text)", or edit.
 **Trade-off accepted.** One extra click on disputed photo units. The evidence for "the model reads units better" is 40 of 40 disagreements on one dataset, so neither reading is made the default.
 
 ## 062 Fault injection: what two reads of the same words cannot catch
 **Context.** The first fault run reported 20 of 20 caught. The independent review found the harness had corrected the first caught fault, which (rightly) revoked the layout's trust. So faults 2–20 ran on an untrusted layout, where everything goes to review anyway. Only 1 of 20 was a real test.
 **Decision.** Each fault now runs on a trusted layout (fault reports are not reviewed inside the harness). A fault that arrives while the layout is untrusted is reported as "not tested". Value words are located on their label's row, so a range bound that prints the same number is never edited by mistake.
 **Finding.** Rerun with trust held:
-- Every read-A-only fault is caught (grounding and read B both fail).
+- Every fault in the model read alone is caught (grounding and the table read both fail).
 - 4 of 15 faults in the stored words escape, e.g. uric acid 5.6 → 5.7, haemoglobin 12.0 → 12.2. Both reads see the same corrupted text, and the corrupted value stays plausible and inside the printed range.
-- This is the designed limit: read B checks read A, not the page's pixels.
-**What would change it.** A third read from the pixels for text-layer values that are about to be auto-accepted (render the page and OCR the value's box). A text layer that disagrees with its own rendering then goes to review. Noted for a later step. Until then RESULTS.md publishes every escape.
+- This is the designed limit: the table read checks the model read, not the page's pixels.
+**What would change it.** A third read from the pixels for text-layer values that are about to be auto-checked (render the page and OCR the value's box). A text layer that disagrees with its own rendering then goes to review. Noted for a later step. Until then RESULTS.md publishes every escape.
 
-## 063 The parent from the header, only when unique and printed
+## 063 The patient from the header, only when unique and printed
 **Context.** Step 2 asked a person "whose report is this?" for every report (decision 047). Most Indian lab reports print the patient's name.
-**Decision.** The group step assigns the parent automatically only when three things all hold:
-- The name read A found in the header normalises to exactly one parent's name variant (case, adult titles such as Mr/Mrs/Smt/Shri, punctuation). "Master" and "Baby" mark a child and are kept, so they never match.
+**Decision.** The group step assigns the patient automatically only when three things all hold:
+- The name the model read found in the header normalises to exactly one patient's name variant (case, adult titles such as Mr/Mrs/Smt/Shri, punctuation). "Master" and "Baby" mark a child and are kept, so they never match.
 - The page prints exactly that name as the whole patient field: the words right after a "Patient Name" / "Patient" / "Name" label, up to the next label. So a referrer ("Ref. By: Dr. …", "Doctor Name: …"), a "B/O" (baby of) prefix or a longer name never matches.
-- No other parent matches.
+- No other patient matches.
 
-Otherwise the question stays, with the reason shown. The assignment is audited as `worker:group`, and a person can override it. Changing the parent later sends decided values back to review, and undoes duplicate and amendment links made under the old parent.
-**Why.** A wrong parent is a critical error (a value in the wrong person's history); a missing one only costs a click.
+Otherwise the question stays, with the reason shown. The assignment is audited as `worker:group`, and a person can override it. Changing the patient later sends decided values back to review, and undoes resent-report and amendment links made under the old patient.
+**Why.** A wrong patient is a critical error (a value in the wrong person's history); a missing one only costs a click.
 **Measured.** Two places:
-- The grouping check in RESULTS.md counts wrong assignments, which must be 0. It uses a ground-truth stand-in for read A, which never misreads a name.
-- The main eval slices now count every value shown under the wrong parent as a critical error.
+- The grouping check in RESULTS.md counts wrong assignments, which must be 0. It uses a ground-truth stand-in for the model read, which never misreads a name.
+- The main eval slices now count every value shown under the wrong patient as a critical error.
 
 **Amended after the independent review.** The first version accepted any line containing "Name" (a two-column "Patient Name: … Ref. By: Dr. Ramesh Kumar" line matched "Ramesh Kumar") and stripped "Master". Both are fixed, with tests.
 
 ## 064 Reports are formed from pages by header
-**Decision.** Supersedes 047. Read A already returns each page's header (lab, dates, patient name), and extract stores it on the page. A new report starts where the header changes; a page with no header continues the report before it. Grouping runs at the start of the `route` step, in the same fenced transaction, not as a step of its own. Routing uses a report's own pages.
-**Trade-off accepted.** A PDF holding two reports with identical headers (same lab, date and parent) stays one report. Their values still go to review on their own merits, and the two-report case it misses is rare.
+**Decision.** Supersedes 047. The model read already returns each page's header (lab, dates, patient name), and extract stores it on the page. A new report starts where the header changes; a page with no header continues the report before it. Grouping runs at the start of the `route` step, in the same fenced transaction, not as a step of its own. Routing uses a report's own pages.
+**Trade-off accepted.** A PDF holding two reports with identical headers (same lab, date and patient) stays one report. Their values still go to review on their own merits, and the two-report case it misses is rare.
 
-## 065 Duplicates suppressed only on an exact content match
-**Decision.** Nothing is linked or suppressed unless the lab, the collection date and the parent are all known. The parent is the chosen one, or failing that a name read from the header. Without all three, two parents' same-day reports from one lab could be taken for each other. A report is a duplicate only when every (test, value) pair, compared as a multiset, equals an earlier report's live values. Its values become `suppressed_duplicate`, linked to the original and audited. The same lab, date and parent with some values changed is an amendment: its unchanged values are suppressed (already shown), and its changed values fail `grouping_certain` with "changed from X in the report of …". Verifying an amended value retires the old one.
-A test printed more than once on a report (glucose fasting and PP both "Glucose", % and absolute counts) is never matched by name. It is not suppressed and not retired, and routing holds it for review. Suppression is undone, and the hidden values return to review, when the parent of either report changes or when the original value is rejected. Copies and amendments do not count towards layout trust.
-**Why.** Suppressing on less than an exact match could hide a real change.
-**Amended after the independent review.** The first version linked reports whose parent was unknown, collapsed repeated tests into one, and never revisited a suppression. All of these are fixed, with tests. The design accepts that a re-photo with one OCR difference looks like an amendment, which is safe because it goes to review.
+## 065 Resent reports linked only on an exact content match
+**Decision.** Nothing is linked or hidden unless the lab, the collection date and the patient are all known. The patient is the chosen one, or failing that a name read from the header. Without all three, two patients' same-day reports from one lab could be taken for each other. A report is a resent report only when every (test, value) pair, compared as a multiset, equals an earlier report's live values. Its values become `resent`: linked to the original, audited, and not shown twice. The same lab, date and patient with some values changed is an amendment: its unchanged values are linked and not shown twice (already shown), and its changed values fail `grouping_certain` with "changed from X in the report of …". Verifying an amended value replaces the old one.
+A test printed more than once on a report (glucose fasting and PP both "Glucose", % and absolute counts) is never matched by name. It is not linked and not replaced, and routing holds it for review. The link is undone, and the hidden values return to review, when the patient of either report changes or when the original value is rejected. Resent reports and amendments do not count towards layout trust.
+**Why.** Linking on less than an exact match could hide a real change.
+**Amended after the independent review.** The first version linked reports whose patient was unknown, collapsed repeated tests into one, and never revisited a link. All of these are fixed, with tests. The design accepts that a re-photo with one OCR difference looks like an amendment, which is safe because it goes to review.
 
 ## 066 "Same report?" is a question, never a guess
-**Decision.** A new report is asked about when an earlier report from another file has the same lab, collection date and parent, arrived within 72 h, and shares no test with it (one report sent as two photos). The answer is a person's. "Yes" moves the pages and values into the earlier report and sends decided values back to review. "No" keeps both. While the question is open, its values fail `grouping_certain`.
+**Decision.** A new report is asked about when an earlier report from another file has the same lab, collection date and patient, arrived within 72 h, and shares no test with it (one report sent as two photos). The answer is a person's. "Yes" moves the pages and values into the earlier report and sends decided values back to review. "No" keeps both. While the question is open, its values fail `grouping_certain`.
 **Trade-off accepted.** Two genuinely separate same-day reports from one lab (e.g. a lipid panel and a thyroid panel) are asked about: one extra click, never a wrong merge.
 
 ## 067 Demo mode replays a pack keyed by page content
 **Context.** The design asks for a demo mode that "replays from a warmed cache". The Gemini cache key includes the document id (decision 040), so a warmed cache cannot replay into a fresh database. The free tier also runs out or goes busy (it did, twice, during step 4 and 5 eval runs).
-**Decision.** A separate pack, `demo/pack.jsonl`, holds recorded read-A answers keyed by page number, page-image hash, prompt hash, model and schema version, never by document id. It covers only the nine committed synthetic demo PDFs, which are committed because the keys hash their rendered pages. `ReplayClient` keeps the live client's rules: the approved-source re-check, and every call logged. A miss dead-letters the step with "not in the demo pack" and never calls Gemini. The resilience demos (`kill-worker`, `quota`, `misaligned`, `duplicate`) read A from the generator's ground truth, and say so. Each runs the real runner, gates and database and prints a short true story. The quota error and the misread are simulated; the kill is a real process kill.
+**Decision.** A separate pack, `demo/pack.jsonl`, holds recorded model-read answers keyed by page number, page-image hash, prompt hash, model and schema version, never by document id. It covers only the nine committed synthetic demo PDFs, which are committed because the keys hash their rendered pages. `ReplayClient` keeps the live client's rules: the approved-source re-check, and every call logged. A miss dead-letters the step with "not in the demo pack" and never calls Gemini. The resilience demos (`kill-worker`, `quota`, `misaligned`, `resent`) take the model read from the generator's ground truth, and say so. Each runs the real runner, gates and database and prints a short true story. The quota error and the misread are simulated; the kill is a real process kill.
 **Trade-off accepted.** The video's replayed answers are from one recording, not a live call. That is stated on screen.
 **Amended after the independent review.** The first version had several problems:
 - The demo PDFs passed the source check only with the author's `QR_SECRET`; they are now approved by exact bytes (`demo/files.sha256`).
@@ -501,21 +504,38 @@ A test printed more than once on a report (glucose fasting and PP both "Glucose"
 
 **Status.** The pack is not recorded yet; the README says so.
 
-## 068 Docker Compose: written, not yet run
+## 068 Docker Compose: written, then run
 **Decision.** `compose.yaml` runs `postgres:16`, a one-shot `migrate`, `api` and `worker` from one multi-stage image. The first stage builds the UI; the second is Python with uv, with the OCR models baked in. Secrets come from `.env` and never enter the image, which `.dockerignore` and a test pin.
-**Honest status.** The Docker engine would not start on the development machine without the author (decision 011), so the image has never been built and the stack never run. The compose file passes `docker compose config`, and static tests check the services, the variables `settings.py` requires and the ignore list. Until it is run, the README says "not yet run".
+**Status.** Run on 2026-12-19, after the engine started: the image builds, the four services start, the UI is served, the API refuses requests without a login, and a synthetic report went through pages, words, the model read (one live Gemini call) and routing to 8 values in the review queue, on a database migrated to 0008. The first run found the image lacked `httpx` (a dev-only dependency), now a declared runtime dependency pinned by a test.
 **What would change it.** Running `docker compose up --build` once. Any fix it needs is a small follow-up.
 
 ## 069 WhatsApp: a real signed webhook, a simulated Meta
 **Context.** Families share reports on WhatsApp; the design asks for "a signed webhook, ack 200, enqueue; a simulator for tests", with live Meta wiring as a stretch goal. Decision 012 keeps WhatsApp intake-only: a one-line acknowledgement, and several family phones.
 **Decision.** The webhook is built as Meta specifies:
 - GET answers the verification challenge.
-- POST accepts only bodies whose `X-Hub-Signature-256` is the HMAC-SHA256 of the raw body under the app secret. It records each image or document from an allowed family phone in `whatsapp_inbox`, unique on Meta's message id, so Meta's retries are no-ops, and returns 200 at once.
+- POST accepts only bodies whose `X-Hub-Signature-256` is the HMAC-SHA256 of the raw body under the app secret. It records each image or document from a family phone in `whatsapp_inbox`, unique on Meta's message id, so Meta's retries are no-ops, and returns 200 at once.
 
-A stranger's message is recorded as ignored and gets no reply; its number and message id are kept, its content is not. Bodies over 1 MB are refused before being read. The worker drains the inbox when idle. It claims a file before the slow part, so a second worker leaves it alone; a claim older than 10 minutes is taken over, and if the first worker was only slow, the unique message id makes the second intake fail and be counted as an attempt rather than create a second document. Download or intake failures wait 30 s, then 60 s, and after three attempts the sender is told. It runs the file through the same intake as a web upload (same source guard, same duplicate check) and records a one-line reply. A crash after intake cannot make a second document. A failed download is retried three times, then reported to the sender. The Inbox shows "WhatsApp · Mum", the allowed sender's label, never the number.
+A stranger's message is recorded as ignored and gets no reply; its number and message id are kept, its content is not. Bodies over 1 MB are refused before being read. The worker drains the inbox when idle. It claims a file before the slow part, so a second worker leaves it alone; a claim older than 10 minutes is taken over, and if the first worker was only slow, the unique message id makes the second intake fail and be counted as an attempt rather than create a second document. Download or intake failures wait 30 s, then 60 s, and after three attempts the family phone is told. It runs the file through the same intake as a web upload (same source guard, same duplicate check) and records a one-line reply. A crash after intake cannot make a second document. A failed download is retried three times, then reported to the family phone. The Inbox shows "WhatsApp · Mum", the family phone's label, never the number.
 **Not built.** Media download from the Graph API, sending replies through it, and a real Meta app. These are the `MediaSource` and `Messenger` interfaces, and both have simulator implementations only. The simulator stores media and signs webhooks as Meta documents it, so the webhook's and the worker's own code is what the tests exercise. Meta has never called the webhook.
 **What live use needs.** A Meta developer app and a public URL (a tunnel), plus the two missing pieces: a Graph API `MediaSource` and a Graph API `Messenger`.
 **Known limits (from the independent review).**
 - The inbox drains only when no pipeline step is ready, so under sustained load files wait (real media ids expire).
-- Phone numbers are stored in plain text in `documents.sender`, `whatsapp_inbox` and `whatsapp_outbox`, with no retention rule yet.
+- Phone numbers are stored in plain text in `documents.family_phone`, `whatsapp_inbox` and `whatsapp_outbox`, with no retention rule yet.
 - A stale-claim takeover of a slow but live worker logs an error before the unique index settles it.
+
+## 070 One vocabulary, from the glossary to the database
+**Context.** Seven steps had grown several names for each idea:
+- the extracted number was a `fact` in code, a "value" in the UI and a "result" in places;
+- the person a report is about was a `patient` in code and a "parent" in the UI;
+- a value accepted without a person was `auto_accepted` in code and "auto-checked" on screen;
+- the model's reading was "read A".
+
+The video, the README and the database would each have told a different story.
+**Decision.** A grilling session settled 31 terms in `CONTEXT.md` (a glossary only). The names were then carried all the way down, not just into prose:
+- Migration 0008 renames tables, columns, enum values and queue kinds in place (`report_values`, `review_queue`, `family_phones`, `auto_checked` / `resent` / `replaced`, `model_read` / `table_read`, `lab_test_key`, `family_phone`) and rewrites the stored gate key.
+- The code, API (`/api/values/…`), UI, eval wording, README and this log follow.
+- A test fails if an old name comes back. A second test checks that every CSS class the UI uses is styled, after the rename had silently unstyled two screens.
+
+**Why all the way down.** A glossary that the code contradicts is a translation table that every reader has to apply; nothing was live, so the cost of renaming was only the work.
+**Kept.** `patient` was already the glossary term. Old audit events were renamed too and the hash chain recomputed, which was possible only because nothing was live; on a live system the log would keep its history and the migration would add a mapping instead. Git history keeps the original wording.
+**Open.** A resent report's link is still the column `reports.duplicate_of`. The same file uploaded twice is `documents.duplicate_of`, which is a different thing and has no glossary term yet.
