@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/{report_id}/not-ours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not Ours */
+        post: operations["not_ours_api_reports__report_id__not_ours_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/{report_id}/patient": {
         parameters: {
             query?: never;
@@ -254,6 +271,23 @@ export interface paths {
         put?: never;
         /** Reject */
         post: operations["reject_api_values__value_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/values/{value_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_api_values__value_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -423,6 +457,13 @@ export interface components {
         Me: {
             user: components["schemas"]["User"];
         };
+        /** NotOursResult */
+        NotOursResult: {
+            /** Rejected */
+            rejected: number;
+            /** Report Id */
+            report_id: string;
+        };
         /** Ok */
         Ok: {
             /** Ok */
@@ -475,6 +516,13 @@ export interface components {
         };
         /** RejectResult */
         RejectResult: {
+            /** Status */
+            status: string;
+            /** Value Id */
+            value_id: string;
+        };
+        /** ReopenResult */
+        ReopenResult: {
             /** Status */
             status: string;
             /** Value Id */
@@ -698,6 +746,16 @@ export interface components {
         };
         /** VerifyBody */
         VerifyBody: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Keep Previous
+             * @default false
+             */
+            keep_previous: boolean;
             /** Unit */
             unit?: string | null;
             /** Value */
@@ -713,6 +771,11 @@ export interface components {
             status: string;
             /** Value Id */
             value_id: string;
+        };
+        /** VersionBody */
+        VersionBody: {
+            /** Version */
+            version: number;
         };
         /** WebhookAck */
         WebhookAck: {
@@ -1016,6 +1079,37 @@ export interface operations {
             };
         };
     };
+    not_ours_api_reports__report_id__not_ours_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotOursResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assign_api_reports__report_id__patient_post: {
         parameters: {
             query?: never;
@@ -1194,6 +1288,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RejectResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_values__value_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                value_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReopenResult"];
                 };
             };
             /** @description Validation Error */

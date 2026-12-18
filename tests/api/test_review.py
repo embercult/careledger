@@ -12,8 +12,9 @@ from careledger.users import verify_login
 from tests.runner.helpers import make_document
 
 
-def seed_report(db, settings, n=3, statuses=None, patient=None, collection=date(2026, 2, 15)):
-    """A document with one page, one report and n values (and their review items), without running the pipeline."""
+def seed_report(db, settings, n=3, statuses=None, patient=1, collection=date(2026, 2, 15)):
+    """A document with one page, one report and n values (and their review items), without running the pipeline.
+    `patient=None` leaves "whose report is this?" open, as when no name was read."""
     doc = make_document(db)
     from careledger.blobs import store
 
@@ -28,7 +29,8 @@ def seed_report(db, settings, n=3, statuses=None, patient=None, collection=date(
             c.execute(insert(schema.words).values(page_id=page, word_id=f"w{i}", text=f"{10 + i}.5", norm_text=f"{10 + i}.5",
                                                   x0=900, y0=300 + 40 * i, x1=960, y1=330 + 40 * i))
         c.execute(insert(schema.reports).values(id=report, document_id=doc, patient_id=patient, collection_date=collection))
-        c.execute(insert(schema.review_queue).values(kind="patient", report_id=report, reason="choose_patient"))
+        if patient is None:
+            c.execute(insert(schema.review_queue).values(kind="patient", report_id=report, reason="choose_patient"))
         for i in range(n):
             fid = uuid.uuid4()
             status = (statuses or ["needs_review"] * n)[i]
@@ -113,7 +115,7 @@ def test_reject_requires_reason(logged_in, db, settings):
 
 
 def test_assign_patient_resolves_item(logged_in, db, settings):
-    _, report, _, _ = seed_report(db, settings, n=0)
+    _, report, _, _ = seed_report(db, settings, n=0, patient=None)
     patients = logged_in.get("/api/patients").json()
     sushila = next(p for p in patients if p["display_name"] == "Sushila Devi")
     assert logged_in.get("/api/review/next").json()["kind"] == "patient"
@@ -203,6 +205,6 @@ def test_empty_unit_on_a_unitless_value_is_not_a_correction(logged_in, db, setti
 
 
 def test_patient_item_carries_the_first_page(logged_in, db, settings):
-    _, report, page, _ = seed_report(db, settings, n=0)
+    _, report, page, _ = seed_report(db, settings, n=0, patient=None)
     item = logged_in.get("/api/review/next").json()
     assert item["kind"] == "patient" and item["page"]["page_id"] == page and item["page"]["page_width_px"] == 1654

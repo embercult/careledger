@@ -280,3 +280,39 @@ test("reportValue panel lists why the value needs review", async () => {
   expect(why).toHaveTextContent(/outside the printed range/i);
   expect(why).not.toHaveTextContent(/second read/i);
 });
+
+test("an amended value can be verified while keeping the earlier one", async () => {
+  const server = setup(valueItem({ gates: { grouping_certain: { result: "fail",
+    detail: "changed from 5.4 in the report of 12/08/2026 it amends; verifying replaces 5.4 (keep both if it is a separate test)" } } }));
+  server.on("POST /api/values/f1/verify", { value_id: "f1", status: "verified", corrected: false });
+  renderApp("/review");
+  await userEvent.click(await screen.findByRole("button", { name: /keep both/i }));
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, keep_previous: true }));
+});
+
+test("an implausible correction asks the caregiver to confirm it", async () => {
+  const server = setup(valueItem());
+  let calls = 0;
+  server.on("POST /api/values/f1/verify", () => {
+    calls += 1;
+    return calls === 1
+      ? json({ detail: "1240.0 g/dL is outside 2.0–25.0: probably a misread: confirm the correction if the page really says so" }, 422)
+      : json({ value_id: "f9", status: "verified", corrected: true });
+  });
+  renderApp("/review");
+  await screen.findByText("12.4");
+  await userEvent.keyboard("e");
+  const input = await screen.findByLabelText("Value");
+  await userEvent.clear(input);
+  await userEvent.type(input, "1240{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: /the page says 1240/i }));
+  await waitFor(() => expect(posted(server, "/verify")[1]!.body).toEqual({ version: 1, value: "1240", confirm: true }));
+});
+
+test("the patient question can answer not one of ours", async () => {
+  const server = setup({ item_id: 5, kind: "patient", reason: "choose_patient", report_id: "r1", report_value: null, page: null });
+  server.on("POST /api/reports/r1/not-ours", { report_id: "r1", rejected: 8 });
+  renderApp("/review");
+  await userEvent.click(await screen.findByRole("button", { name: /not one of ours/i }));
+  await waitFor(() => expect(posted(server, "/not-ours")).toHaveLength(1));
+});

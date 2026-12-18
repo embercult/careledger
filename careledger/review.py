@@ -28,6 +28,20 @@ class NotFound(Exception):
     pass
 
 
+class Implausible(ValueError):
+    """A correction outside the test's plausible range: the caregiver must confirm it (confirm=True)."""
+
+
+def _questions_first(c: Connection, report_id) -> None:
+    """A value is decided only once its report's questions are answered: whose report it is, and "same report?"."""
+    rep = c.execute(select(r.c.patient_id).where(r.c.id == report_id)).first()
+    if rep is not None and rep.patient_id is None:
+        raise Conflict("answer the question first: whose report is this?")
+    if c.execute(select(ri.c.id).where(ri.c.report_id == report_id, ri.c.kind == "grouping",
+                                       ri.c.resolved_at.is_(None))).first():
+        raise Conflict("answer the question first: is this the same report?")
+
+
 def _user_name(c: Connection, user_id: int) -> str:
     return c.execute(select(schema.users.c.name).where(schema.users.c.id == user_id)).scalar_one()
 
@@ -118,7 +132,9 @@ def _resolve_items(c: Connection, user_id: int, *, value_id=None, report_id=None
 
 
 def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
-           anchor: Path | None = None) -> dict:
+           confirm: bool = False, keep_previous: bool = False, anchor: Path | None = None) -> dict:
+    """`confirm`: accept a correction outside the plausible range. `keep_previous`: on an amendment, keep the
+    earlier report's value too (a same-day re-test), instead of replacing it."""
     if value is not None:
         value = value.strip()
         if not value:
@@ -129,7 +145,8 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
         current = c.execute(select(f).where(f.c.id == value_id)).first()
         if current is None:
             raise NotFound(str(value_id))
-        retire = _amended_values(c, current)  # locked now, before the audit lock (routing's lock order)
+        _questions_first(c, current.report_id)
+        retire = [] if keep_previous else _amended_values(c, current)  # locked now, before the audit lock (routing's lock order)
         # A human correction is a real change of what the page says; '' and NULL units are the same "no unit".
         shown_unit = current.unit_text if current.unit_text is not None else current.unit_raw
         corrected = (value is not None and value != current.value_raw) or \
@@ -148,9 +165,15 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
             from careledger.data import load_lab_tests
             from careledger.normalise import load_units, normalise
 
+            lab_tests = load_lab_tests()
             nv = normalise(current.label_text or current.label_raw, value if value is not None else current.value_raw,
-                           unit if unit is not None else (current.unit_text or current.unit_raw), load_lab_tests(),
+                           unit if unit is not None else (current.unit_text or current.unit_raw), lab_tests,
                            load_units())
+            from careledger.validate import plausible
+
+            check = plausible(nv, next((t for t in lab_tests if t.key == nv.lab_test_key), None))
+            if check.result == "fail" and not confirm:
+                raise Implausible(f"{check.detail}: confirm the correction if the page really says so")
             c.execute(insert(f).values(
                 lab_test_key=nv.lab_test_key, loinc=nv.loinc, value_type=nv.value_type, value_num=nv.value_num,
                 unit_canonical=nv.unit_canonical, value_canonical=nv.value_canonical,
@@ -211,6 +234,10 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
     if reason not in REJECT_REASONS:
         raise ValueError(f"reason must be one of {list(REJECT_REASONS)}")
     with engine.begin() as c:
+        report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
+        if report_id is None:
+            raise NotFound(str(value_id))
+        _questions_first(c, report_id)
         won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.value_raw)).first()
@@ -222,7 +249,7 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
         from careledger import layouts
 
         report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
-        if reason != "duplicate_row":
+        if reason != "duplicate_row":  # noqa: SIM102
             layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
         from careledger.pipeline.group import show_label_again
         from careledger.route import route_report
@@ -318,6 +345,40 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
              "document_id": str(x.document_id), "page_no": x.page_no, "reviewed_by": x.caregiver} for x in values]})
     return {"patient": {"id": patient.id, "display_name": patient.display_name}, "lab_tests": lab_tests,
             "note": "Only human-verified values are included."}
+
+
+def reopen(engine: Engine, value_id, user_id: int, *, version: int, anchor: Path | None = None) -> dict:
+    """A verified value that turns out wrong goes back to review: out of the doctor brief, audited."""
+    with engine.begin() as c:
+        won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status == "verified")
+                        .values(status="needs_review", version=f.c.version + 1, reviewed_by=None, reviewed_at=None)
+                        .returning(f.c.report_id, f.c.value_raw)).first()
+        if won is None:
+            raise Conflict(f"value {value_id} changed or is not verified")
+        c.execute(insert(ri).values(kind="value", value_id=value_id, report_id=won.report_id, reason="reopened"))
+        audit(c, actor=f"user:{_user_name(c, user_id)}", action="value.reopened", entity_ref=f"value:{value_id}",
+              document_id=_doc_of(c, value_id), before={"value": won.value_raw})
+    _anchor(engine, anchor)
+    return {"value_id": str(value_id), "status": "needs_review"}
+
+
+def reject_report(engine: Engine, report_id, user_id: int, *, anchor: Path | None = None) -> dict:
+    """"Not one of ours": a report of someone outside the family. Every value is rejected, its questions close."""
+    with engine.begin() as c:
+        rep = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
+        if rep is None:
+            raise NotFound(str(report_id))
+        name = _user_name(c, user_id)
+        ids = c.execute(update(f).where(f.c.report_id == report_id,
+                                        f.c.status.in_(OPEN + ("verified", "already_shown")))
+                        .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
+                        .returning(f.c.id)).scalars().all()
+        c.execute(update(ri).where(ri.c.report_id == report_id, ri.c.resolved_at.is_(None))
+                  .values(resolved_by=user_id, resolved_at=_now()))
+        audit(c, actor=f"user:{name}", action="report.not_ours", entity_ref=f"report:{report_id}",
+              document_id=rep.document_id, reason="not_ours")
+    _anchor(engine, anchor)
+    return {"report_id": str(report_id), "rejected": len(ids)}
 
 
 DISMISS_REASONS = {"page_not_a_lab_table", "page_reviewed_manually", "duplicate_page", "unreadable_scan"}

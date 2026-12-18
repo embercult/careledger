@@ -246,7 +246,9 @@ def test_merge_returns_decided_values_to_review(db, settings, tmp_path):
     seed_users(db, "pw")
     first, second = _two_parts(db, settings, tmp_path, seed=12)
     done = _report_values(db, second.id)[0]
-    review.verify(db, done.id, 1, version=done.version)
+    with db.begin() as c:  # decided before "same report?" was asked (verifying now waits for the answer)
+        c.execute(text("UPDATE report_values SET status = 'verified', version = version + 1 WHERE id = :v"),
+                  {"v": done.id})
     review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)
     assert next(x for x in _report_values(db, first.id) if x.id == done.id).status == "needs_review"
 
@@ -371,7 +373,9 @@ def test_a_regrouped_value_waits_for_a_person_even_on_a_trusted_layout(db, setti
     _users(db)
     first, second = _two_parts(db, settings, tmp_path, seed=25)
     done = _report_values(db, second.id)[0]
-    review.verify(db, done.id, 1, version=done.version)
+    with db.begin() as c:  # decided before "same report?" was asked (verifying now waits for the answer)
+        c.execute(text("UPDATE report_values SET status = 'verified', version = version + 1 WHERE id = :v"),
+                  {"v": done.id})
     with db.begin() as c:
         c.execute(text("UPDATE layouts SET trusted = true, clean_verified_reports = 3"))
     review.answer_grouping(db, _grouping_item(db).id, same=True, user_id=1)

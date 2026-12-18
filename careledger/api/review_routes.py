@@ -19,6 +19,12 @@ class VerifyBody(BaseModel):
     version: int
     value: str | None = None
     unit: str | None = None
+    confirm: bool = False  # a correction outside the plausible range, confirmed by the caregiver
+    keep_previous: bool = False  # an amendment's value that is a separate test: keep the earlier one too
+
+
+class VersionBody(BaseModel):
+    version: int
 
 
 class RejectBody(BaseModel):
@@ -64,7 +70,15 @@ def make_router(engine, settings, current_user) -> APIRouter:
     @router.post("/values/{value_id}/verify", response_model=m.VerifyResult)
     def verify(value_id: uuid.UUID, body: VerifyBody, user: dict = Depends(current_user)):
         return _call(review.verify, engine, value_id, user["id"], version=body.version, value=body.value,
-                     unit=body.unit, anchor=anchor)
+                     unit=body.unit, confirm=body.confirm, keep_previous=body.keep_previous, anchor=anchor)
+
+    @router.post("/values/{value_id}/reopen", response_model=m.ReopenResult)
+    def reopen(value_id: uuid.UUID, body: VersionBody, user: dict = Depends(current_user)):
+        return _call(review.reopen, engine, value_id, user["id"], version=body.version, anchor=anchor)
+
+    @router.post("/reports/{report_id}/not-ours", response_model=m.NotOursResult)
+    def not_ours(report_id: uuid.UUID, user: dict = Depends(current_user)):
+        return _call(review.reject_report, engine, report_id, user["id"], anchor=anchor)
 
     @router.post("/values/{value_id}/reject", response_model=m.RejectResult)
     def reject(value_id: uuid.UUID, body: RejectBody, user: dict = Depends(current_user)):

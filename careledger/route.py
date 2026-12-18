@@ -150,7 +150,8 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
         old = amended.get(label)
         if old is not None and normalise_token(report_value.value_raw) != old[1]:
             when = f" of {amended_date:%d/%m/%Y}" if amended_date else ""
-            return _g("fail", f"changed from {old[0]} in the report{when} it amends")
+            return _g("fail", f"changed from {old[0]} in the report{when} it amends; verifying replaces {old[0]}"
+                              f" (keep both if it is a separate test)")
         return _g("pass")
 
     for report_value in open_values:

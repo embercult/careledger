@@ -187,13 +187,15 @@ def test_unreadable_page_becomes_a_page_item_that_can_be_dismissed(db, settings,
     _extract_with(db, settings, sdk)
     (item,) = _q(db, "SELECT id, kind, reason, page_id FROM review_queue WHERE kind = 'unreadable_page'")
     assert item.reason == "page_unreadable_by_model" and item.page_id is not None
-    for f in _report_values(db):  # clear the value items
-        logged_in_client.post(f"/api/values/{f.id}/verify", json={"version": f.version})
+    (report,) = _q(db, "SELECT id FROM reports")
+    assert logged_in_client.post(f"/api/reports/{report.id}/patient", json={"patient_id": 1}).status_code == 200
+    for f in _report_values(db):  # clear the value items (whose report it is was answered first)
+        assert logged_in_client.post(f"/api/values/{f.id}/verify", json={"version": f.version}).status_code == 200
     nxt = logged_in_client.get("/api/review/next").json()
     assert nxt["kind"] == "unreadable_page" and nxt["item_id"] == item.id
     r = logged_in_client.post(f"/api/review/{item.id}/dismiss", json={"reason": "page_not_a_lab_table"})
     assert r.status_code == 200
-    assert logged_in_client.get("/api/review/next").json()["kind"] == "patient"
+    assert logged_in_client.get("/api/review/next").json() is None
     assert len(_q(db, "SELECT 1 FROM audit_events WHERE action = 'review.dismissed'")) == 1
 
 

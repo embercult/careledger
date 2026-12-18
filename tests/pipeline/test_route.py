@@ -212,7 +212,7 @@ def test_correction_keeps_the_lab_test(db, settings):
     seed_users(db, "pw")
     _seed(db, settings)
     f = next(x for x in _report_values(db) if x.lab_test_key)
-    out = review.verify(db, f.id, 1, version=f.version, value=f.value_raw + "1")
+    out = review.verify(db, f.id, 1, version=f.version, value=f.value_raw + "1", confirm=True)
     new = next(x for x in _report_values(db) if str(x.id) == out["value_id"])
     assert new.lab_test_key == f.lab_test_key and new.loinc == f.loinc and new.value_num is not None
 

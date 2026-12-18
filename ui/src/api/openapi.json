@@ -381,6 +381,24 @@
     "title": "Me",
     "type": "object"
    },
+   "NotOursResult": {
+    "properties": {
+     "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "report_id": {
+      "title": "Report Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "report_id",
+     "rejected"
+    ],
+    "title": "NotOursResult",
+    "type": "object"
+   },
    "Ok": {
     "properties": {
      "ok": {
@@ -535,6 +553,24 @@
      "status"
     ],
     "title": "RejectResult",
+    "type": "object"
+   },
+   "ReopenResult": {
+    "properties": {
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "value_id": {
+      "title": "Value Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value_id",
+     "status"
+    ],
+    "title": "ReopenResult",
     "type": "object"
    },
    "ReviewItem": {
@@ -1318,6 +1354,16 @@
    },
    "VerifyBody": {
     "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     },
+     "keep_previous": {
+      "default": false,
+      "title": "Keep Previous",
+      "type": "boolean"
+     },
      "unit": {
       "anyOf": [
        {
@@ -1372,6 +1418,19 @@
      "corrected"
     ],
     "title": "VerifyResult",
+    "type": "object"
+   },
+   "VersionBody": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "VersionBody",
     "type": "object"
    },
    "WebhookAck": {
@@ -1731,6 +1790,46 @@
     "summary": "Timeline"
    }
   },
+  "/api/reports/{report_id}/not-ours": {
+   "post": {
+    "operationId": "not_ours_api_reports__report_id__not_ours_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotOursResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Not Ours"
+   }
+  },
   "/api/reports/{report_id}/patient": {
    "post": {
     "operationId": "assign_api_reports__report_id__patient_post",
@@ -1993,6 +2092,56 @@
      }
     },
     "summary": "Reject"
+   }
+  },
+  "/api/values/{value_id}/reopen": {
+   "post": {
+    "operationId": "reopen_api_values__value_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "value_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Value Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VersionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReopenResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen"
    }
   },
   "/api/values/{value_id}/verify": {

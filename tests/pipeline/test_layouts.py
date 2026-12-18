@@ -29,6 +29,11 @@ def _report_of(db, document_id):
 
 
 def _verify_all(db, document_id, correct_first=False):
+    with db.connect() as c:
+        rid, patient = c.execute(text("SELECT id, patient_id FROM reports WHERE document_id = :d"),
+                                 {"d": document_id}).one()
+    if patient is None:  # a caregiver answers "whose report is this?" before deciding its values
+        review.assign_patient(db, rid, 1, 1)
     for i, f in enumerate(_report_values(db, document_id)):
         if f.status in ("needs_review", "auto_checked"):
             review.verify(db, f.id, 1, version=f.version, value=(f.value_raw + "1") if (correct_first and i == 0) else None)

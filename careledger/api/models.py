@@ -171,6 +171,16 @@ class TraceAttempt(BaseModel):
     worker: str
 
 
+class ReopenResult(BaseModel):
+    value_id: str
+    status: str
+
+
+class NotOursResult(BaseModel):
+    report_id: str
+    rejected: int
+
+
 class TraceStep(BaseModel):
     step: str
     status: str

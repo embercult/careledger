@@ -99,5 +99,7 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
             review.reject(engine, report_value.id, user_id, version=report_value.version, reason="duplicate_row")
         else:
             claimed.add(id(truth))
-            review.verify(engine, report_value.id, user_id, version=report_value.version, value=value, unit=unit)
+            # it corrects to the labelled truth, so an implausible-looking true value is confirmed, as a person would
+            review.verify(engine, report_value.id, user_id, version=report_value.version, value=value, unit=unit,
+                          confirm=True)
     raise RuntimeError(f"review of report {report_id} did not converge")

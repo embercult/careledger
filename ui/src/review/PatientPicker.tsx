@@ -8,9 +8,10 @@ interface Props {
   page: Schemas["PageRef"] | null | undefined;
   busy: boolean;
   onPick: (id: number) => void;
+  onNotOurs: () => void;
 }
 
-export function PatientPicker({ patients, page, busy, onPick }: Props) {
+export function PatientPicker({ patients, page, busy, onPick, onNotOurs }: Props) {
   const keys = useMemo(() => Object.fromEntries(patients.slice(0, 9).map((p, i) => [String(i + 1), () => onPick(p.id)])),
     [patients, onPick]);
   useShortcuts(keys, !busy);
@@ -22,6 +23,7 @@ export function PatientPicker({ patients, page, busy, onPick }: Props) {
         {patients.map((p, i) => (
           <button key={p.id} disabled={busy} onClick={() => onPick(p.id)}>{p.display_name} <kbd>{i + 1}</kbd></button>
         ))}
+        <button disabled={busy} onClick={onNotOurs}>Not one of ours</button>
       </div>
     </section>
   );

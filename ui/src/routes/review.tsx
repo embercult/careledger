@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
-import { api, ApiError, unwrap } from "../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { type Change, type RejectReason, ValuePanel } from "../review/ValuePanel";
 import { PageCrop } from "../review/PageCrop";
 import { GroupingPanel } from "../review/GroupingPanel";
@@ -11,16 +11,28 @@ import "./review.css";
 
 type Msg = { kind: "status" | "alert"; text: string } | null;
 
+/** A correction outside the plausible range comes back as 422 asking for confirmation: its message, or "". */
+function needsConfirm(err: unknown): string {
+  const detail = err instanceof ApiError ? String((err.body as { detail?: unknown } | null)?.detail ?? "") : "";
+  return detail.includes("confirm the correction") ? detail : "";
+}
+
 export function ReviewPage() {
   const queryClient = useQueryClient();
   const [msg, setMsg] = useState<Msg>(null);
   const [skipped, setSkipped] = useState<number[]>([]);
+  const [confirming, setConfirming] = useState<Change | null>(null);
   const next = useQuery({ queryKey: ["review", "next"], queryFn: async () => unwrap(await api.GET("/api/review/next")) });
   const patients = useQuery({ queryKey: ["patients"], queryFn: async () => unwrap(await api.GET("/api/patients")) });
 
   const act = useMutation({
     mutationFn: async (run: () => Promise<{ response: Response; data?: unknown; error?: unknown }>) => unwrap(await run()),
     onError: (err) => {
+      const detail = needsConfirm(err);
+      if (detail) {
+        setMsg({ kind: "alert", text: `That looks implausible (${detail.split(":")[0]}). Check the page again.` });
+        return;
+      }
       setMsg({ kind: "alert", text: err instanceof ApiError && err.status === 409
         ? "Someone else changed this value — reloaded the latest."
         : "That did not save. Try again." });
@@ -33,9 +45,12 @@ export function ReviewPage() {
 
   const verify = useCallback((change?: Change) => {
     if (!reportValue) return;
-    const body = { version: reportValue.version, ...(change ?? {}) };
+    // confirm and keep_previous default to false on the server; send them only when set
+    const body = { version: reportValue.version, ...(change ?? {}) } as Schemas["VerifyBody"];
+    setConfirming(null);
     act.mutate(() => api.POST("/api/values/{value_id}/verify", { params: { path: { value_id: reportValue.id } }, body }),
-      { onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
+      { onError: (err) => { if (change && needsConfirm(err)) setConfirming(change); },
+        onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
   }, [reportValue, act]);
 
   const reject = useCallback((reason: RejectReason) => {
@@ -43,6 +58,12 @@ export function ReviewPage() {
     act.mutate(() => api.POST("/api/values/{value_id}/reject", { params: { path: { value_id: reportValue.id } }, body: { version: reportValue.version, reason } }),
       { onSuccess: () => setMsg({ kind: "status", text: `Rejected · ${reportValue.label_text ?? reportValue.label_raw}` }) });
   }, [reportValue, act]);
+
+  const notOurs = useCallback(() => {
+    if (!item?.report_id) return;
+    act.mutate(() => api.POST("/api/reports/{report_id}/not-ours", { params: { path: { report_id: item.report_id! } } }),
+      { onSuccess: () => setMsg({ kind: "status", text: "Not one of ours: its values were rejected." }) });
+  }, [item, act]);
 
   const assign = useCallback((patientId: number) => {
     if (!item?.report_id) return;
@@ -68,7 +89,16 @@ export function ReviewPage() {
   }, [item]);
 
   if (next.isLoading) return <p className="muted">Loading…</p>;
-  const banner = msg && <p role={msg.kind} className={`toast ${msg.kind}`}>{msg.text}</p>;
+  const banner = msg && (
+    <p role={msg.kind} className={`toast ${msg.kind}`}>
+      {msg.text}
+      {confirming && (
+        <button disabled={act.isPending} onClick={() => verify({ ...confirming, confirm: true })}>
+          Yes, the page says {confirming.value}
+        </button>
+      )}
+    </p>
+  );
   if (next.isError) {
     return (
       <section>
@@ -100,7 +130,8 @@ export function ReviewPage() {
           <ValuePanel key={`${reportValue.id}:${reportValue.version}`} reportValue={reportValue} busy={act.isPending} onVerify={verify} onReject={reject} onSkip={skip} />
         </div>
       )}
-      {item.kind === "patient" && <PatientPicker patients={patients.data ?? []} page={item.page} busy={act.isPending} onPick={assign} />}
+      {item.kind === "patient" && <PatientPicker patients={patients.data ?? []} page={item.page} busy={act.isPending} onPick={assign}
+                                                 onNotOurs={notOurs} />}
       {((item.kind === "value" && !reportValue) || (item.kind === "unreadable_page" && !item.page)) && (
         <p role="alert" className="toast alert">This item in the review queue is incomplete; reload the page.</p>
       )}

@@ -8,7 +8,7 @@ export const REJECT_REASONS: [code: RejectReason, label: string][] = [
   ["not_a_test_result", "Not a test result"], ["duplicate_row", "Duplicate row"], ["unreadable", "Unreadable"],
   ["other", "Other"],
 ];
-export type Change = { value?: string; unit?: string };
+export type Change = { value?: string; unit?: string; confirm?: boolean; keep_previous?: boolean };
 
 interface Props {
   reportValue: ValueView;
@@ -30,6 +30,9 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
   const firstReason = useRef<HTMLInputElement>(null);
   const grounded = (reportValue.gates["grounded"] ?? {}) as Gate;
   const unitGate = (reportValue.gates["unit_matches_evidence"] ?? {}) as Gate;
+  // an amendment's changed value: verifying replaces the earlier report's value, unless it is a separate test
+  const replaces = String((reportValue.gates["grouping_certain"] as { detail?: string } | undefined)?.detail ?? "")
+    .includes("verifying replaces");
   const label = reportValue.label_text || reportValue.label_raw;
   const unit = reportValue.unit_text ?? reportValue.unit_raw ?? "";
   // On a photo where OCR and the model read the unit differently, neither is the default: the person picks one.
@@ -103,6 +106,9 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
             </>
           ) : (
             <button className="primary" disabled={busy} onClick={() => onVerify()}>Matches the page <kbd>Enter</kbd></button>
+          )}
+          {replaces && (
+            <button disabled={busy} onClick={() => onVerify({ keep_previous: true })}>Matches, keep both (a separate test)</button>
           )}
           <button disabled={busy} onClick={() => setMode("edit")}>Edit <kbd>E</kbd></button>
           <button disabled={busy} onClick={() => setMode("reject")}>Reject <kbd>R</kbd></button>
