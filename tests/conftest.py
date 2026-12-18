@@ -23,7 +23,10 @@ def db_url() -> str:
 
     from careledger.db import migrate
 
-    srv = pgserver.get_server(str(PG_DIR), cleanup_mode="stop")
+    from careledger.devdb import postgres_ready, start_with_recovery
+
+    srv = start_with_recovery(pgserver.get_server, PG_DIR, cleanup_mode="stop",
+                              is_ready=lambda: postgres_ready(PG_DIR))
     url = make_url(srv.get_uri()).set(drivername="postgresql+psycopg")
     admin = create_engine(url, isolation_level="AUTOCOMMIT")
     with admin.connect() as c:
