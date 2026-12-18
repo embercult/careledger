@@ -50,7 +50,7 @@ _Avoid_: correction (that is a caregiver's edit), revision
 
 **Test**:
 One thing a lab measures, whatever name a lab prints for it, e.g. Haemoglobin.
-_Avoid_: analyte (the code's name), parameter, investigation
+_Avoid_: analyte, parameter, investigation
 
 **Collection date**:
 The day the sample was taken, and the date a value belongs to; the report date (when the lab printed it) is used only to sanity-check dates.
@@ -58,7 +58,7 @@ _Avoid_: report date (for a value's date), test date
 
 **Value**:
 One test's number (or word result) on a report, with its unit, e.g. Haemoglobin 12.4 g/dL on the 12 Aug report.
-_Avoid_: fact (the code's name), result, reading
+_Avoid_: fact, result, reading
 
 **Reference range**:
 The lab's printed normal range for a test on a report.
@@ -98,7 +98,7 @@ _Avoid_: rule, validator
 
 **Review reason**:
 Anything that puts a value in front of a caregiver: a failed gate, or a condition that always needs a person (a photo, an abnormal value, a "less than" or word result, unsure OCR).
-_Avoid_: always-review (the code's name), flag
+_Avoid_: always-review, flag
 
 **Auto-checked**:
 A value that passed every gate with no review reason, so no caregiver looked at it; shown on the timeline, labelled, never in the doctor brief.

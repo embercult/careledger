@@ -51,7 +51,7 @@ def test_a_report_sent_on_whatsapp_reaches_review_and_gets_a_reply(client, db, s
 
 
 def test_family_phones_are_stored_as_digits(db):
-    from careledger.whatsapp.__main__ import add_sender, list_senders
+    from careledger.whatsapp.__main__ import add_phone, list_phones
 
-    add_sender(db, "+91 98000 00002", "Dad")
-    assert ("919800000002", "Dad") in list_senders(db)
+    add_phone(db, "+91 98000 00002", "Dad")
+    assert ("919800000002", "Dad") in list_phones(db)

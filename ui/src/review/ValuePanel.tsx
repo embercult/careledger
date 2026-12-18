@@ -62,7 +62,7 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
   }
 
   return (
-    <section className="reportValue-panel" aria-label="Extracted value">
+    <section className="value-panel" aria-label="Extracted value">
       <p className="muted">Page {reportValue.page_no}</p>
       <h2>{label}</h2>
       <p className="value"><span>{reportValue.value_raw}</span> <span className="unit">{unit}</span>

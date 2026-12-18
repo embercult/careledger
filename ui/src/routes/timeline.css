@@ -3,11 +3,11 @@
 .dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--accent); }
 .dot.reviewed { background: var(--accent); }
 .dot.unreviewed { background: transparent; margin-left: 0.8rem; }
-.analytes { display: grid; grid-template-columns: repeat(auto-fill, minmax(23rem, 1fr)); gap: 1rem; }
-.analyte { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1rem; }
-.analyte h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
-.analyte table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-.analyte th, .analyte td { text-align: left; padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--line); }
+.lab-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(23rem, 1fr)); gap: 1rem; }
+.lab-test { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1rem; }
+.lab-test h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+.lab-test table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.lab-test th, .lab-test td { text-align: left; padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--line); }
 tr.unreviewed td { color: var(--warn); font-style: italic; }
 circle.point-reviewed { fill: var(--accent); stroke: var(--accent); }
 circle.point-unreviewed { fill: #fff; stroke: var(--warn); stroke-width: 2; }

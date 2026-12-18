@@ -23,7 +23,7 @@ def test_bad_signature_is_refused(client, db):
     assert raw.status_code == 401 and _inbox(db) == []
 
 
-def test_allowed_sender_file_is_queued(client, db):
+def test_a_family_phones_file_is_queued(client, db):
     assert post(client, message()).status_code == 200
     [row] = _inbox(db)
     assert (row.message_id, row.media_id, row.status) == ("wamid.1", "m1", "queued")

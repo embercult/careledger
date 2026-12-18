@@ -10,11 +10,11 @@ rect.word { fill: none; stroke: rgba(93, 103, 121, 0.35); stroke-width: 2; }
 rect.cited { fill: var(--mark); stroke: var(--accent); stroke-width: 3; }
 rect.crop { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray: 14 8; }
 .crop figcaption { padding: 0.4rem 0.8rem; border-top: 1px solid var(--line); }
-.fact-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; }
-.fact-panel h2 { margin: 0.2rem 0; }
-.fact-panel .value { font-size: 2rem; margin: 0.4rem 0; font-variant-numeric: tabular-nums; }
-.fact-panel .unit { font-size: 1.1rem; color: var(--muted); }
-.fact-panel .flag { color: var(--bad); font-weight: 700; }
+.value-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; }
+.value-panel h2 { margin: 0.2rem 0; }
+.value-panel .value { font-size: 2rem; margin: 0.4rem 0; font-variant-numeric: tabular-nums; }
+.value-panel .unit { font-size: 1.1rem; color: var(--muted); }
+.value-panel .flag { color: var(--bad); font-weight: 700; }
 .actions, .edit { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .edit label { display: grid; gap: 0.2rem; }
 .reject { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 0.35rem; margin-top: 1rem; }

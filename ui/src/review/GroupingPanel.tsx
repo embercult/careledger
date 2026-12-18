@@ -22,7 +22,7 @@ export function GroupingPanel({ item, busy, onAnswer }: {
         {crop(item.other_page, "Received earlier")}
         {crop(item.page, "Just received")}
       </div>
-      <section className="reportValue-panel">
+      <section className="value-panel">
         <h2>Same report?</h2>
         <p className="muted">Both are from the same lab, collected the same day, for the same parent, with no test in
           common — like one report sent as two photos. If they are one report, their values will be shown together;

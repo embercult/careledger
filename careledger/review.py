@@ -1,7 +1,7 @@
 """Human review: verify, correct or reject values; choose the patient; timeline and doctor brief (design §6).
 
 Every state change writes its audit event in the same transaction (actor `user:<name>`). Concurrent
-reviewers are handled by an optimistic version check: the loser gets Conflict and nothing is written.
+caregivers are handled by an optimistic version check: the loser gets Conflict and nothing is written.
 The doctor brief contains only `verified` values (decision 010).
 """
 from __future__ import annotations

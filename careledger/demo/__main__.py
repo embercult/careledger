@@ -1,6 +1,6 @@
 """python -m careledger.demo <command>
 
-  kill-worker | quota | misaligned | duplicate   a resilience demo on the dev database, told as a short story
+  kill-worker | quota | misaligned | resent     a resilience demo on the dev database, told as a short story
   record                                         run the demo set through real Gemini once; writes demo/pack.jsonl
   load                                           run the demo set from demo/pack.jsonl (no key, no quota)
 """
@@ -21,7 +21,7 @@ FILES = Path("demo/files")
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m careledger.demo")
-    ap.add_argument("command", choices=["kill-worker", "quota", "misaligned", "duplicate", "record", "load"])
+    ap.add_argument("command", choices=["kill-worker", "quota", "misaligned", "resent", "record", "load"])
     args = ap.parse_args(argv)
     settings = load_settings()
     from careledger.devseed import _local
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> None:
     run = {"kill-worker": lambda: scenarios.kill_worker(engine, settings, database_url=settings.database_url),
            "quota": lambda: scenarios.quota_wait(engine, settings),
            "misaligned": lambda: scenarios.misaligned(engine, settings),
-           "duplicate": lambda: scenarios.duplicate(engine, settings)}[args.command]
+           "resent": lambda: scenarios.resent(engine, settings)}[args.command]
     for line in run()["story"]:
         print(line)
 

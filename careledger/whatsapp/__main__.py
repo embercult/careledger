@@ -1,4 +1,4 @@
-"""python -m careledger.whatsapp senders add +91… LABEL | senders list | senders remove +91…
+"""python -m careledger.whatsapp phones add +91… LABEL | phones list | phones remove +91…
 
 The family phones allowed to send reports (decision 012: several family phones). Stored as digits with the
 country code, as Meta's wa_id."""
@@ -13,7 +13,7 @@ from careledger import schema
 from careledger.whatsapp.webhook import normalise_phone
 
 
-def add_sender(engine, phone: str, label: str | None) -> str:
+def add_phone(engine, phone: str, label: str | None) -> str:
     digits = normalise_phone(phone)
     if len(digits) < 8:
         raise ValueError(f"not a phone number: {phone!r}")
@@ -23,7 +23,7 @@ def add_sender(engine, phone: str, label: str | None) -> str:
     return digits
 
 
-def list_senders(engine) -> list[tuple[str, str | None]]:
+def list_phones(engine) -> list[tuple[str, str | None]]:
     with engine.connect() as c:
         return [tuple(r) for r in c.execute(select(schema.family_phones.c.phone, schema.family_phones.c.label)
                                             .order_by(schema.family_phones.c.phone))]
@@ -34,18 +34,18 @@ def main(argv: list[str] | None = None) -> None:
     from careledger.settings import resolve_database_url
 
     ap = argparse.ArgumentParser(prog="python -m careledger.whatsapp")
-    ap.add_argument("what", choices=["senders"])
+    ap.add_argument("what", choices=["phones"])
     ap.add_argument("action", choices=["add", "list", "remove"])
     ap.add_argument("phone", nargs="?")
     ap.add_argument("label", nargs="?")
     args = ap.parse_args(argv)
     engine = make_engine(resolve_database_url())
     if args.action == "add":
-        print(f"allowed: {add_sender(engine, args.phone, args.label)}")
+        print(f"allowed: {add_phone(engine, args.phone, args.label)}")
     elif args.action == "remove":
         with engine.begin() as c:
             c.execute(delete(schema.family_phones).where(schema.family_phones.c.phone == normalise_phone(args.phone)))
-    for phone, label in list_senders(engine):
+    for phone, label in list_phones(engine):
         print(f"{phone}  {label or ''}")
 
 

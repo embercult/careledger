@@ -42,20 +42,20 @@ export function TimelinePage() {
       </p>
       {points.isLoading && <p className="muted">Loading…</p>}
       {points.data?.length === 0 && <p className="muted">No reviewed values yet. Values appear here once they are checked in Review.</p>}
-      <div className="labTests">
-        {byLabel(points.data ?? []).map(([label, pts]) => <Analyte key={label} label={label} points={pts} />)}
+      <div className="lab-tests">
+        {byLabel(points.data ?? []).map(([label, pts]) => <LabTestCard key={label} label={label} points={pts} />)}
       </div>
     </section>
   );
 }
 
-function Analyte({ label, points }: { label: string; points: TimelinePoint[] }) {
+function LabTestCard({ label, points }: { label: string; points: TimelinePoint[] }) {
   const dated = points.filter((p) => p.collection_date && Number.isFinite(num(p.value)))
     .sort((a, b) => a.collection_date!.localeCompare(b.collection_date!))
     .map((p) => ({ date: p.collection_date!, value: num(p.value), reviewed: p.human_verified }));
   const newestFirst = [...points].sort((a, b) => (b.collection_date ?? "").localeCompare(a.collection_date ?? ""));
   return (
-    <article className="labTest">
+    <article className="lab-test">
       <h2>{label}</h2>
       {dated.length >= 2 && (
         <LineChart width={360} height={140} data={dated} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>

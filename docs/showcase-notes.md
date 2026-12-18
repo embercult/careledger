@@ -19,13 +19,13 @@ Working notes for the README and the 5–10 minute video. Update as the build go
 - **0:00 Hook:** *[your real moment]*. Then, within 30 s: "I'm not using my parents' reports here — the only AI I use is a free tier whose provider may read what I send. The system enforces that." (governance as a choice, not an excuse)
 - **Why it's hard:** many sources and formats; one test, five names; units differ; same report arrives twice or as two photos; two parents with similar names.
 - **Core promise:** every number shown to a doctor traces to a highlighted spot on the original report and a human approval.
-- **Follow one value** from a WhatsApp photo -> review with crop -> approve -> doctor brief. Then a text-PDF value auto-accepted, with every gate shown passing.
+- **Follow one value** from a WhatsApp photo -> review with crop -> approve -> doctor brief. Then a text-PDF value auto-checked, with every gate shown passing.
 - **Bounded agency:** model proposes + one self-correction retry; code decides trustworthiness; human decides truth.
-- **Failure demos (3):** misaligned value caught (and the retry log); duplicate suppressed; worker killed -> resumes (and a zombie worker's write rejected).
-- **Eval headline:** critical-error rate among shown facts per slice (synthetic seen / synthetic held-out / real Indian reports) with confidence intervals, next to the review rate and auto-accept share (real images: 0%, by design).
-- **Tradeoffs:** cheaper model chosen by measurement, not taste (039); OCR word ids vs model coordinates (004); parser as second read (007); hand-built job runner vs DBOS/procrastinate (015); typed API contract generated from OpenAPI across Python/TypeScript (034); AGPL avoided (034); per-document audit key and crypto-erasure (025); what goes to the free tier and why (026); photos never auto-accept (017).
+- **Failure demos (3):** misaligned value caught (and the retry log); resent report not shown twice; worker killed -> resumes (and a zombie worker's write rejected).
+- **Eval headline:** critical-error rate among shown values per slice (synthetic seen / synthetic held-out / real Indian reports) with confidence intervals, next to the review rate and auto-check share (real images: 0%, by design).
+- **Tradeoffs:** cheaper model chosen by measurement, not taste (039); OCR word ids vs model coordinates (004); table read as the second read (007); hand-built job runner vs DBOS/procrastinate (015); typed API contract generated from OpenAPI across Python/TypeScript (034); AGPL avoided (034); per-document audit key and crypto-erasure (025); what goes to the free tier and why (026); photos are never auto-checked (017).
 - **Reviews:** two independent AI reviews changed the design; 30 s on what they caught.
-- **What's broken:** no private data yet; synthetic PDFs are cleaner than real ones; only 3 held-out layouts and <=50 real labelled images, single labeller; reviewer error not measured; tamper-evident, not tamper-proof (anchor on same disk); approved-source guard is an accident guard.
+- **What's broken:** no private data yet; synthetic PDFs are cleaner than real ones; only 3 held-out layouts and <=50 real labelled images, single labeller; caregiver error not measured; tamper-evident, not tamper-proof (anchor on same disk); approved-source guard is an accident guard.
 - **Say it:** the design was AI-assisted and AI-reviewed; every line is mine to defend.
 
 ## Independent reviews (great "self-awareness" material)
@@ -53,37 +53,37 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **A test that proves itself:** removing the advisory lock makes the simultaneous-duplicate-upload test fail 3 of 3 runs; removing the heartbeat makes the long-step test fail.
 - [x] **Governance at the door:** the smoke transcript shows an unchecked real image rejected (`pii_not_checked`), an unsigned photo rejected (`qr_unreadable`), and neither file stored (decisions 043, 045).
 ### Captured in step 2a ([run](spikes/2026-12-17-step2a-smoke.md))
-- [x] **Real end to end:** 2 synthetic reports and a real Indian lab photo → 36 facts, all grounded, synthetic ones 22/22 exact against ground truth, 3 Gemini calls, 48 s.
+- [x] **Real end to end:** 2 synthetic reports and a real Indian lab photo → 36 values, all grounded, synthetic ones 22/22 exact against ground truth, 3 Gemini calls, 48 s.
 - [x] **"The plan was wrong, the data said so":** the planned OCR-line-angle rule grounded 11/14 on the real photo because OCR boxes report 0° for 1° tilts; the neighbour-slope rule gets 14/14 and still rejects every next-row and previous-row citation (decision 048).
-- [x] **Governed review:** verify / correct (supersedes, provenance kept) / reject with reason; a second click on stale data gets 409; the brief holds only human-verified values with the reviewer's name; the audit chain verifies.
+- [x] **Governed review:** verify / correct (the old value is replaced, its page reference kept) / reject with reason; a second click on stale data gets 409; the doctor brief holds only verified values with the caregiver's name; the audit chain verifies.
 ### Captured in step 2b
 - [x] Screenshots from the end-to-end browser run (synthetic data): [review](img/review.png) (cited words highlighted on the original page), [timeline](img/timeline.png), [brief](img/brief.png), [inbox](img/inbox.png) (plain-language rejection).
 - [x] **Video beat:** press Enter through a report's values while the crop follows each row, pick the parent with "1", print the brief — every value says which page it came from and who checked it.
 ### Captured in step 3
 - [x] **The governance demo, end to end in a browser:** three clean reports earn the layout's trust; a fourth report's normal values are auto-checked (hollow, labelled, never in the brief), its abnormal value waits with "outside the printed range"; one correction revokes trust and every auto-checked value returns to review (`devseed --trusted-demo`, e2e `test_auto_accept_flow`).
-- [x] **Trace screen:** every step attempt, every Gemini call, and a value × gate table — "why was this auto-accepted?" answered on one page.
+- [x] **Trace screen:** every step attempt, every Gemini call, and a value × gate table — "why was this auto-checked?" answered on one page.
 - [x] **Found by building it:** the generator's auto-sized table columns gave every report a different layout fingerprint; LOINC codes verified via NLM after loinc.org blocked fetches.
 - [ ] Screenshot of a generated synthetic report (QR bottom-right, SYNTHETIC watermark) for the video.
 - [ ] Screenshot: `read_a_results_lite.md` table and the eka_002 overlay with the cited boxes (redo when the review UI exists).
 
 ### Captured in step 4 ([results](../eval/RESULTS.md))
-- [x] **Headline:** 0 wrong among 124 auto-accepted values on 20 synthetic reports; held-out layouts and real images auto-accept nothing (safe, but no time saved there).
+- [x] **Headline:** 0 wrong among 124 auto-checked values on 20 synthetic reports; held-out layouts and real images auto-check nothing (safe, but no time saved there).
 - [x] **Fault injection, honestly:** every Gemini-only fault caught. 4 of 15 faults in the page's own words escaped, because both reads see them and they still look normal (uric acid 5.6 → 5.7). This is the designed limit; the answer is a pixel-level third read (decision 062).
 - [x] **Self-awareness gold:** the first fault run said "20 of 20 caught". The independent review found my harness had revoked trust after fault 1, so only 1 of 20 was a real test. Fixed, rerun, escapes published.
 - [x] **The eval caught a real product bug:** the first run showed 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app preferred it. Now a disputed unit on a photo needs an explicit choice (decision 061).
-- [x] **Held-out:** read B never agreed on new layouts, so trust did not transfer. The model kept "*" in 21 values on one layout and review caught all. Only the unit display changed after the freeze, and it is stated.
+- [x] **Held-out:** the table read never agreed on new layouts, so trust did not transfer. The model kept "*" in 21 values on one layout and review caught all. Only the unit display changed after the freeze, and it is stated.
 - [x] **AI labels, stated** (decision 058). The S.I.-unit lines the labels omitted showed up as "duplicates" until traced to their cause.
 - [ ] 3.8 Flash comparison sample: not reported (first run: timeouts until the daily quota ran out; second: the model was "experiencing high demand"). Rerun later with `--slices none`-style sample only.
 
 ### Captured in step 5
 - [x] **The governance story continues:** the parent is chosen from the header only when the name is the whole patient field, unique and printed; otherwise the app asks. Grouping check: 40 right, 0 wrong, 5 asked.
-- [x] **Demo for the video:** `devseed --grouping-demo` produces a resent report (suppressed, with an Inbox note), an amended one ("changed from X in the report of …") and a report in two files ("Same report?" with both pages, Y/N, Enter does nothing).
+- [x] **Demo for the video:** `devseed --grouping-demo` produces a resent report (not shown twice, with an Inbox note), an amended one ("changed from X in the report of …") and a report in two files ("Same report?" with both pages, Y/N, Enter does nothing).
 - [x] **Self-awareness gold, again:** the independent review found "Patient Name: Anita Rao · Ref. By: Dr. Ramesh Kumar" would have put the report under Ramesh Kumar, and two parents' same-day reports with unread names could hide each other's values. Fixed with a test each; decisions 063/065 carry "amended after review" notes.
 - [x] **Found by the eval tooling:** a run that hit the daily quota overwrote RESULTS.md with empty tables. Incomplete runs now go to RESULTS.partial.md.
 - [ ] Rerun slices A–C on step 5 code after the quota resets.
 
 ### Captured in step 6
-- [x] **Failure demos as one-liners** (`python -m careledger.demo …`): a real worker process killed mid-step and resumed after its lease (the killed worker's token is then rejected); a quota wait that spends no attempt; a misread caught by grounding; a duplicate suppressed. Each prints a short, true story with a trace link.
+- [x] **Failure demos as one-liners** (`python -m careledger.demo …`): a real worker process killed mid-step and resumed after its lease (the killed worker's token is then rejected); a quota wait that spends no attempt; a misread caught by grounding; a resent report not shown twice. Each prints a short, true story with a trace link.
 - [x] **Demo mode:** Gemini's real answers replayed from a pack keyed by page content, so the video does not depend on the free tier being up. A miss never falls back to a live call.
 - [ ] Record the pack (`python -m careledger.demo record`) after the quota resets.
 - [ ] Docker: written and statically checked, **not run** (engine not started). Run `docker compose up --build` once before claiming it on camera.

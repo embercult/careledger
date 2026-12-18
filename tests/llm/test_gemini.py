@@ -136,6 +136,6 @@ def test_model_read_schema_id_is_in_the_cache_key():
     from careledger.llm.gemini import GeminiClient
 
     a = GeminiClient(None, model="m", api_key="x", sdk_client=object())
-    b = GeminiClient(None, model="m", api_key="x", sdk_client=object(), schema_version="read_a/1")
+    b = GeminiClient(None, model="m", api_key="x", sdk_client=object(), schema_version="read_a/1")  # vocabulary: old name on purpose
     assert a.schema_version == "model_read/1"
     assert a._cache_key("d", 1, b"png", "p") != b._cache_key("d", 1, b"png", "p")

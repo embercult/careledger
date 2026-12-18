@@ -5,7 +5,7 @@ synthetic report and returns what happened, with a `story` of plain lines for th
   the killed worker's lease token can no longer commit (fencing).
 - quota_wait: a per-minute 429 (simulated, and said so) reschedules the step without spending an attempt.
 - misaligned: the model cites the next row's number; grounding catches it and the value goes to review.
-- duplicate: the same report sent again is suppressed and linked.
+- resent: the same report sent again is linked to the first and its values are not shown twice.
 
 Model read comes from the generator's ground truth (no Gemini, no quota) unless stated; the pipeline, the runner, the
 gates and the database are the real ones.
@@ -193,7 +193,7 @@ def misaligned(engine, settings) -> dict:
                       f"It waits for a person with the crop highlighted. Trace: /documents/{doc}/trace"]}
 
 
-def duplicate(engine, settings) -> dict:
+def resent(engine, settings) -> dict:
     spec = _report(604)
     truths: dict = {}
     handlers = _handlers(settings, GroundTruthClient(engine, truths))

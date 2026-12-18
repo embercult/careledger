@@ -15,7 +15,7 @@ export function PatientPicker({ patients, page, busy, onPick }: Props) {
     [patients, onPick]);
   useShortcuts(keys, !busy);
   const panel = (
-    <section className="reportValue-panel">
+    <section className="value-panel">
       <h2>Whose report is this?</h2>
       <p className="muted">Check the name on the report, then choose the parent it belongs to.</p>
       <div className="actions">

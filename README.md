@@ -1,12 +1,25 @@
 # CareLedger
 
-Bounded AI for parents' scattered medical reports: the model proposes, code checks, a human approves.
-Design, decisions and reviews: see [`docs/`](docs/) — start with [`docs/specs/2026-12-17-careledger-design.md`](docs/specs/2026-12-17-careledger-design.md).
+A trustworthy record of a family's scattered lab reports. A model reads each report, code checks every value
+against the page, and a caregiver confirms it. **Every value shown to a doctor traces back to a highlighted spot
+on the original report and to a caregiver's verification.**
 
-**Status:** steps 0–7 are built (step 7: WhatsApp intake through a signed webhook, tested with a local simulator; live Meta wiring is not built) (step 6: resilience demos, demo mode, Docker Compose — the Compose files are written but not yet run, see below) (step 4: the evaluation, below; step 5: reports formed from pages by header, the parent chosen from the header when unique and printed, resent reports suppressed, amendments reviewed, "same report?" asked for reports sent as two files) (step 3: read B, LOINC normalisation, validators, routing through every gate, revocable layout trust, per-document trace): upload → pages → words (text layer or OCR) → Gemini read A → grounding
-(one bounded retry) → facts for review, with a review / timeline / doctor-brief API and a hash-chained audit log.
-Step 2b adds the web UI: Inbox, keyboard-first Review with the highlighted source crop, per-parent Timeline and a
-printable Doctor brief of human-verified values. See [`docs/spikes/`](docs/spikes/) for findings and end-to-end runs.
+The words used here (Value, Report, Caregiver, Auto-checked, Verified, …) are defined in [`CONTEXT.md`](CONTEXT.md).
+Design, decisions and reviews are in [`docs/`](docs/): start with the
+[design](docs/specs/2026-12-17-careledger-design.md) and the [decision log](docs/decisions/README.md).
+
+**What is built:**
+- **Intake:** web upload and WhatsApp (a signed webhook, tested with a local simulator of Meta).
+- **Approved sources only:** synthetic reports with a test code, and privacy-checked public-dataset images.
+- **Pipeline:** pages, then words (the PDF's own text or OCR), then a model read (Gemini) with grounding and one
+  bounded retry, then a table read, normalisation and the gates.
+- **Values:** auto-checked only on a trusted layout with every gate passed; everything else goes to the review queue.
+- **Reports:** formed from pages by their header; the patient is chosen from the header when it is unambiguous;
+  resent reports are not shown twice; amendments are reviewed; "same report?" is asked when unsure.
+- **Screens:** Inbox, keyboard-first Review with the highlighted crop, per-patient Timeline, and a printable
+  Doctor brief of verified values only.
+- **Records:** a hash-chained audit log, a per-document trace, an evaluation with fault injection, demo mode
+  and resilience demos, Docker Compose.
 
 ## Dev setup (Windows)
 
@@ -32,8 +45,8 @@ uv run python -m careledger.runner.worker                        # processes que
 ```
 
 Log in as `Viplav` or `Sibling` with `SEED_PASSWORD`, then `POST /api/documents` (multipart `file`).
-Only approved sources are accepted: synthetic PDFs (signed QR on every page) and EkaCare validation-set images
-whose residual-PII check is recorded in `data/eka_manifest.json`:
+Only approved sources are accepted: synthetic reports (a test code on every page) and EkaCare validation-set
+images whose privacy check is recorded in `data/eka_manifest.json`:
 
 ```powershell
 uv run python -m careledger.data.ekacare fetch --limit 20       # images into git-ignored data/raw/eka
@@ -61,42 +74,44 @@ For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API o
 Full tables, every critical error and every escaped fault: [`eval/RESULTS.md`](eval/RESULTS.md) (regenerate with
 `uv run python -m careledger.eval`; needs a Gemini key). Model: gemini-3.5-flash-lite, free tier.
 
-The safety number that matters is values nobody looked at (auto-accepted):
+The safety number that matters is values nobody looked at (auto-checked):
 
-| Slice | What | Auto-accepted | Wrong among them |
+| Slice | What | Auto-checked | Wrong among them |
 |---|---|---|---|
 | A | 24 synthetic reports, the two layouts built against | 124 values (44 %) on 20 reports | 0 (≤ 15 % of reports, rule of three) |
-| B | 12 reports in 3 layouts written after the parser was frozen | none: read B never agreed, so all went to review | — |
-| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | none: images never auto-accept | — |
+| B | 12 reports in 3 layouts written after the table read was frozen | none: the table read never agreed, so all went to review | — |
+| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | none: photos are never auto-checked | — |
 
-Read A on its own: F1 100 % / 86 % / 92 % on A / B / C. After simulated review nothing wrong was shown. The
-simulated reviewer knows the truth, so that zero shows nothing slipped past review, not how well a person reviews.
+The model read on its own: F1 100 % / 86 % / 92 % on A / B / C. After simulated review nothing wrong was shown.
+The simulated caregiver knows the truth, so that zero shows nothing slipped past review, not how well a person
+reviews. (These numbers are from the step 4 run; `eval/RESULTS.md` is regenerated, in the glossary's words, by the
+next run.)
 
-**Fault injection (what the gates cannot catch).** Every fault in Gemini's answer alone was caught (5 of 5). Of 15
-faults planted in the page's stored words, which both reads then see, 4 escaped: e.g. uric acid 5.6 → 5.7. The
-gates catch such a fault only if it breaks plausibility, a flag or the printed range. A pixel-level third read is the
-planned answer ([decision 062](docs/decisions/README.md)).
+**Fault injection (what the gates cannot catch).** Every fault in the model read alone was caught (5 of 5). Of 15
+faults planted in the page's stored words, which both reads then see, 4 escaped, e.g. uric acid 5.6 → 5.7. The
+gates catch such a fault only if it breaks plausibility, a flag or the printed reference range. A third read from
+the page's pixels is the planned answer ([decision 062](docs/decisions/README.md)).
 
-**Grouping (step 5, measured with a ground-truth read, no quota).** 25 of 25 cases handled: two reports in one PDF
-split, resent reports suppressed, amendments linked, reports sent as two files asked about, unknown names left to a
-person. 40 parents chosen from the header, **0 wrong**, 5 left to a person. The independent review of step 5 found
-ways a misread name could reach the wrong parent and ways suppression could hide a value. All are fixed with tests
-(decisions [063](docs/decisions/README.md) and [065](docs/decisions/README.md)).
+**Grouping (step 5, measured with a ground-truth model read, no quota).** 25 of 25 cases handled: two reports in
+one PDF split, resent reports linked and not shown twice, amendments linked, reports sent as two files asked about,
+unknown names left to a caregiver. 40 patients chosen from the header, **0 wrong**, 5 left to a caregiver. The
+independent review of step 5 found ways a misread name could reach the wrong patient and ways a resent report could
+hide a value. All are fixed with tests (decisions [063](docs/decisions/README.md) and [065](docs/decisions/README.md)).
 
 **The first run caught a real bug.** On photos, the app showed OCR's garbled unit ("7p/6" for g/dL) on verified
-values. Now a disputed unit must be chosen by the reviewer ([decision 061](docs/decisions/README.md)). The
-independent review then found the first fault run tested only 1 of 20 faults. Both are in the decision log.
-Limitations are listed at the end of RESULTS.md.
+values. Now a caregiver must choose a disputed unit ([decision 061](docs/decisions/README.md)). The independent
+review then found the first fault run tested only 1 of 20 faults. Both are in the decision log. Limitations are
+listed at the end of `eval/RESULTS.md`.
 
 ## WhatsApp (simulated)
 
 ```powershell
-uv run python -m careledger.whatsapp senders add +919800000001 Mum      # allowed family phones
+uv run python -m careledger.whatsapp phones add +919800000001 Mum      # a family phone
 uv run python -m careledger.whatsapp.simulator send report.pdf --from 919800000001
 ```
 
 The webhook is built to Meta's documentation: it accepts only bodies signed with the app secret
-(`X-Hub-Signature-256`) and at most 1 MB, answers the verification challenge, drops messages from unknown phones
+(`X-Hub-Signature-256`) and at most 1 MB, answers the verification challenge, drops messages from phones that are not family phones
 (keeping only their number and message id, no content), and is idempotent on Meta's message id. The worker then
 runs each file through the same intake as a web upload, with the same size limit, and replies in one line.
 **Media download and the replies are simulated**: the simulator stores media and signs webhooks as Meta documents
@@ -110,16 +125,16 @@ uv run python -m careledger.demo load          # the demo set with Gemini's reco
 uv run python -m careledger.demo kill-worker   # a worker process killed mid-step; another resumes after its lease
 uv run python -m careledger.demo quota         # a 429 reschedules the step without spending an attempt (simulated)
 uv run python -m careledger.demo misaligned    # the model cites the next row's number; grounding catches it
-uv run python -m careledger.demo duplicate     # the same report sent twice is suppressed and linked
+uv run python -m careledger.demo resent        # the same report sent twice is linked and not shown twice
 ```
 
 **The pack is not recorded yet** (the free-tier quota ran out on the day this was built); until it is,
 `demo load` stops with "demo pack not recorded" and nothing calls Gemini. Demo mode (`CARELEDGER_DEMO=1` for the
-worker) replays real Gemini answers from `demo/pack.jsonl`, keyed by page content, for the nine committed
+worker) replays Gemini's recorded model reads from `demo/pack.jsonl`, keyed by the page's pixels, for the nine committed
 synthetic PDFs in `demo/files/`, which are approved by their exact bytes (`demo/files.sha256`), so they work
 under any `QR_SECRET`. A page not in the pack is dead-lettered,
 never sent to Gemini ([decision 067](docs/decisions/README.md)). `python -m careledger.demo record` makes the
-pack once, with a key. The resilience demos read A from the generator's ground truth; the runner, gates and
+pack once, with a key. The resilience demos take the model read from the generator's ground truth; the runner, gates and
 database are the real ones.
 
 ## Run it with Docker
@@ -128,14 +143,15 @@ database are the real ones.
 docker compose up --build        # postgres:16, migrate, api (http://127.0.0.1:8000), worker
 ```
 
-**Not yet run.** The Docker engine would not start on the development machine without the author, so the image
-has not been built ([decision 068](docs/decisions/README.md)). The compose file passes `docker compose config`,
-and static tests pin its services and variables. Everything else above runs natively.
+**Built and started once.** The image builds, the four services start, the UI is served and the API refuses
+requests without a login. A real upload went through the pages and words steps inside the containers; the model
+read then failed on a dependency the image lacked, which is fixed but not yet re-run in Docker
+([decision 068](docs/decisions/README.md)).
 
 ## Tests
 
 ```powershell
-uv run pytest -q                  # add -m "not slow" to skip real OCR and the browser test
+uv run pytest -q                  # add -m "not slow" to skip real OCR and the browser tests
 cd ui; npm test; npm run typecheck
 ```
 
