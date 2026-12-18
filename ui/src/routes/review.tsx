@@ -5,7 +5,7 @@ import { api, ApiError, unwrap } from "../api/client";
 import { type Change, ValuePanel } from "../review/ValuePanel";
 import { PageCrop } from "../review/PageCrop";
 import { GroupingPanel } from "../review/GroupingPanel";
-import { PageItem } from "../review/PageItem";
+import { UnreadablePage } from "../review/UnreadablePage";
 import { PatientPicker } from "../review/PatientPicker";
 import "./review.css";
 
@@ -102,10 +102,10 @@ export function ReviewPage() {
       )}
       {item.kind === "patient" && <PatientPicker patients={patients.data ?? []} page={item.page} busy={act.isPending} onPick={assign} />}
       {((item.kind === "value" && !reportValue) || (item.kind === "unreadable_page" && !item.page)) && (
-        <p role="alert" className="toast alert">This review item is incomplete; reload the page.</p>
+        <p role="alert" className="toast alert">This item in the review queue is incomplete; reload the page.</p>
       )}
       {item.kind === "grouping" && <GroupingPanel item={item} busy={act.isPending} onAnswer={answerGrouping} />}
-      {item.kind === "unreadable_page" && item.page && <PageItem item={item} busy={act.isPending} onDismiss={dismiss} />}
+      {item.kind === "unreadable_page" && item.page && <UnreadablePage item={item} busy={act.isPending} onDismiss={dismiss} />}
     </section>
   );
 }

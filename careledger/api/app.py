@@ -101,7 +101,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
             s = schema.family_phones
             rows = c.execute(select(d.c.id, d.c.status, d.c.source, d.c.reject_reason, d.c.duplicate_of,
                                     d.c.received_at, u.c.name.label("uploaded_by"), d.c.channel,
-                                    s.c.label.label("sender_label"))
+                                    s.c.label.label("phone_label"))
                              .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id)
                                           .outerjoin(s, (d.c.channel == "whatsapp") & (s.c.phone == d.c.family_phone)))
                              .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
                  "reports_note": _reports_note(by_doc.get(r.id, [])), "channel": r.channel,
                  # a family member's label (never the phone number) for WhatsApp; the uploader for the web
-                 "sent_by": (r.sender_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
+                 "sent_by": (r.phone_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
                 for r in rows]
 
     _mount_ui(app)

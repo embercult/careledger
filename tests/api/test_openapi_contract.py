@@ -29,7 +29,7 @@ def test_every_route_has_a_response_schema(settings):
     assert missing == []
 
 
-def test_fact_view_has_page_size(settings):
+def test_value_view_has_page_size(settings):
     report_value = _app(settings).openapi()["components"]["schemas"]["ValueView"]["properties"]
     assert {"page_width_px", "page_height_px", "row_words", "bbox"} <= set(report_value)
 

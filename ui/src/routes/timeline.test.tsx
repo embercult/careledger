@@ -40,5 +40,5 @@ test("timeline labels unreviewed points", async () => {
 test("empty timeline explains why", async () => {
   setup([]);
   renderApp("/patients/2/timeline");
-  expect(await screen.findByText(/no reviewed values yet/i)).toBeInTheDocument();
+  expect(await screen.findByText(/no values yet/i)).toBeInTheDocument();
 });

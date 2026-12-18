@@ -138,3 +138,22 @@ def test_anchor_writes_survive_concurrency(db, tmp_path):
     assert errors == [], errors[:2]
     assert not list(tmp_path.glob(".anchor-*"))
     assert verify_chain(db, anchor).anchor_ok is True
+
+
+def test_reanchor_rewrites_the_anchor_only_for_a_consistent_chain(db, tmp_path):
+    # Migration 0008 recomputes the chain; its docstring tells the operator to reanchor afterwards.
+    from sqlalchemy import text
+
+    from careledger.audit import append, reanchor, verify_chain
+
+    anchor = tmp_path / "audit_anchor"
+    with db.begin() as c:
+        append(c, actor="t", action="x.y", entity_ref="e:1")
+    anchor.write_text("1 " + "f" * 64 + "\n")  # stale: as after the migration recomputed the hashes
+    assert verify_chain(db, anchor).anchor_ok is False
+    assert reanchor(db, anchor) is True
+    assert verify_chain(db, anchor).anchor_ok is True
+    with db.begin() as c:  # a broken chain must never be blessed by a new anchor
+        c.execute(text("SET LOCAL session_replication_role = replica"))
+        c.execute(text("UPDATE audit_events SET reason = 'tampered'"))
+    assert reanchor(db, anchor) is False

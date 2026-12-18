@@ -29,7 +29,7 @@ def test_a_family_phones_file_is_queued(client, db):
     assert (row.message_id, row.media_id, row.status) == ("wamid.1", "m1", "queued")
 
 
-def test_unknown_sender_is_ignored(client, db):
+def test_an_unknown_phone_is_ignored(client, db):
     assert post(client, message(family_phone="919999999999")).status_code == 200  # Meta must still get its 200
     [row] = _inbox(db)
     assert row.status == "ignored" and row.media_id is None  # nothing kept from a stranger

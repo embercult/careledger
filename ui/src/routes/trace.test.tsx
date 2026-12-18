@@ -18,7 +18,7 @@ const TRACE = {
       gates: { grounded: { result: "pass" }, table_read_agrees: { result: "pass" }, layout_trusted: { result: "pass" },
                always_review: { abnormal: false } } },
     { id: "f2", label: "HbA1c", value: "7.8", unit: "%", status: "needs_review",
-      gates: { grounded: { result: "pass" }, table_read_agrees: { result: "fail", detail: "value differs: read B '7.9'" },
+      gates: { grounded: { result: "pass" }, table_read_agrees: { result: "fail", detail: "value differs: table read '7.9'" },
                layout_trusted: { result: "pass" }, always_review: { abnormal: true } } },
   ],
 };
@@ -33,7 +33,7 @@ test("trace shows steps, retries, model calls and gates per reportValue", async 
   expect(screen.getByText(/gemini-3\.5-flash-lite/)).toBeInTheDocument();
   const gates = screen.getByRole("table", { name: "Gates per value" });
   const hba1c = within(gates).getByRole("row", { name: /HbA1c/ });
-  expect(within(hba1c).getByText("fail")).toHaveAttribute("title", "value differs: read B '7.9'");
+  expect(within(hba1c).getByText("fail")).toHaveAttribute("title", "value differs: table read '7.9'");
   expect(within(hba1c).getByText(/abnormal/)).toBeInTheDocument();
   expect(within(within(gates).getByRole("row", { name: /Urea/ })).getByText(/auto-checked/)).toBeInTheDocument();
 });

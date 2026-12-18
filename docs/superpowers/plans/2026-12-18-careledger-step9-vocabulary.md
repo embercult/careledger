@@ -1,12 +1,14 @@
 # CareLedger Step 9 — One vocabulary, from the glossary to the database
 
+> **Superseded in part during execution (user ruling: nothing is live):** old audit events were renamed too and the hash chain recomputed, so the Global Constraint "no audit row is touched" and Review Focus 3 (`test_trace_shows_old_and_new_audit_names`) no longer apply. See decision 070.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Code, database, API, UI, eval report, README and decision log all use the terms in `CONTEXT.md`. Nobody reading the repo, watching the video or querying the database meets two names for one thing.
 
 **Architecture:** Migration 0008 renames tables, columns and enum values in place and rewrites the gate keys stored in each value's JSON. Python, TypeScript and docs follow in slices, and the full suite is green after each one. No behaviour changes: every test keeps its assertions and only its names change.
 
-**Spec:** `CONTEXT.md` (31 terms), and the grilling session of 2026-12-19 (decisions Q1–Q29, all as recommended).
+**Spec:** `CONTEXT.md` (31 terms), and the grilling session of 2026-12-18 (decisions Q1–Q29, all as recommended).
 
 ## The renames
 
@@ -112,7 +114,7 @@ The committed `eval/RESULTS.md` is left until the next real run regenerates it.
 
 ### Task 6: The decision log
 
-- [ ] Reword decisions 001–069 in the glossary's terms, keeping numbers, dates and substance. Add a line at the top: wording updated to `CONTEXT.md` on 2026-12-19; the original wording is in Git history.
+- [ ] Reword decisions 001–069 in the glossary's terms, keeping numbers, dates and substance. Add a line at the top: wording updated to `CONTEXT.md` on 2026-12-18; the original wording is in Git history.
 - [ ] Add **070 One vocabulary**: why a glossary, why the rename went down to the database, and what was kept (`patient`, the audit history). Commit.
 
 ### Task 7: Verify, review, merge

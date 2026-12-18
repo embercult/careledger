@@ -69,13 +69,17 @@ def _seed_step7(url):
                            "read_a, read_b, gates, status, supersedes, analyte_key) VALUES (:f, :r, :p, 0, 'Hb', '12.4', "
                            "'{}', '{\"attempt\": 1}', '{}', CAST(:g AS jsonb), :st, :sup, 'haemoglobin')"),
                       {"f": fid, "r": rep, "p": page, "g": json.dumps(gates), "st": status, "sup": sup})
-        c.execute(text("INSERT INTO review_items (kind, fact_id, report_id, reason) VALUES ('fact', :f, :r, 'x')"),
+        c.execute(text("INSERT INTO review_items (kind, fact_id, report_id, reason) VALUES ('fact', :f, :r, "
+                       "'gates: read_b_agrees')"),
                   {"f": fact, "r": rep})
         c.execute(text("INSERT INTO review_items (kind, report_id, page_id, reason) VALUES ('page', :r, :p, 'y')"),
                   {"r": rep, "p": page})
         h = _old_audit(c, GENESIS, "fact.verified", f"fact:{fact}", reason=f"supersedes {old_fact}")
         h = _old_audit(c, h, "report.duplicate_suppressed", f"report:{rep}", reason=f"same as fact:{fact}")
-        _old_audit(c, h, "review.dismissed", "review_item:7")
+        h = _old_audit(c, h, "review.dismissed", "review_item:7")
+        h = _old_audit(c, h, "fact.routed", f"fact:{fact}", reason="auto_accepted; failing: read_b_agrees")
+        h = _old_audit(c, h, "pipeline.extract", f"document:{doc}", reason="8 facts, 8 grounded")
+        _old_audit(c, h, "fact.rejected", f"fact:{old_fact}", reason="my note: fact: supersedes nothing")  # a caregiver's words
     eng.dispose()
     return doc, fact, old_fact
 
@@ -101,7 +105,17 @@ def test_migration_0008_keeps_step7_data(url_at_0007):
         assert c.execute(text("SELECT family_phone FROM whatsapp_outbox")).scalar() == "919800000001"
         assert c.execute(text("SELECT phone FROM family_phones")).scalar() == "919800000001"
         events = c.execute(text("SELECT action, entity_ref, reason FROM audit_events ORDER BY id")).all()
-        assert [e.action for e in events] == ["value.verified", "report.resent", "review.dismissed"]
+        assert [e.action for e in events] == ["value.verified", "report.resent", "review.dismissed", "value.routed",
+                                              "pipeline.extract", "value.rejected"]
+        assert events[3].reason == "auto_checked; failing: table_read_agrees"
+        assert events[4].reason == "8 values, 8 grounded"
+        assert events[5].reason == "my note: fact: supersedes nothing"  # a caregiver's own words are never rewritten
+        assert c.execute(text("SELECT reason FROM review_queue WHERE kind = 'value'")).scalar() == "gates: table_read_agrees"
+        names = set(c.execute(text("SELECT conname FROM pg_constraint")).scalars()) | \
+            set(c.execute(text("SELECT relname FROM pg_class WHERE relkind = 'S'")).scalars())
+        assert {"report_values_pkey", "report_values_replaces_fkey", "review_queue_pkey", "review_queue_value_id_fkey",
+                "review_queue_id_seq", "family_phones_pkey"} <= names
+        assert not any(n.startswith(("facts_", "review_items_", "allowed_senders_")) for n in names)
         assert events[0].entity_ref == f"value:{fact}" and events[0].reason == f"replaces {old_fact}"
         assert events[1].reason == f"same as value:{fact}" and events[2].entity_ref == "review_queue:7"
         enum = set(c.execute(text("SELECT unnest(enum_range(NULL::value_status))::text")).scalars())
@@ -115,5 +129,7 @@ def test_migration_0008_keeps_step7_data(url_at_0007):
     with eng.connect() as c:
         assert c.execute(text("SELECT status::text FROM facts WHERE id = :f"), {"f": fact}).scalar() == "auto_accepted"
         assert c.execute(text("SELECT action FROM audit_events ORDER BY id LIMIT 1")).scalar() == "fact.verified"
+        assert c.execute(text("SELECT reason FROM review_items WHERE kind = 'fact'")).scalar() == "gates: read_b_agrees"
+        assert "review_items_id_seq" in set(c.execute(text("SELECT relname FROM pg_class WHERE relkind = 'S'")).scalars())
     assert verify_chain(eng).ok
     eng.dispose()

@@ -54,7 +54,7 @@ export function TracePage() {
       <h2>Gates per value</h2>
       <div className="gates-wrap">
         <table aria-label="Gates per value" className="gates">
-          <thead><tr><th>Value</th><th>Status</th>{GATE_ORDER.map((g) => <th key={g} title={GATE_TEXT[g]}>{g.replace(/_/g, " ")}</th>)}<th>Always review</th></tr></thead>
+          <thead><tr><th>Value</th><th>Status</th>{GATE_ORDER.map((g) => <th key={g} title={GATE_TEXT[g]}>{g.replace(/_/g, " ")}</th>)}<th>Review reasons</th></tr></thead>
           <tbody>{t.report_values.map((f: Schemas["TraceValue"]) => {
             const always = Object.entries((f.gates["always_review"] ?? {}) as Record<string, boolean>).filter(([, on]) => on);
             return (

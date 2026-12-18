@@ -7,10 +7,14 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = re.compile(r"\b(facts?|Facts?|fact_\w+|analytes?|Analytes?|read_a|read_b|readb|READ_A|auto_accepted|"
-                 r"suppressed_duplicate|superseded|review_items|allowed_senders|reviewers?)\b")
+_WORDS = r"facts?|analytes?|reviewers?|senders?|suppress\w*|read_?[ab]|auto_accepted|superseded|review_items"
+OLD = re.compile(
+    rf"(?<![A-Za-z])({_WORDS})(?![a-z])"                              # snake_case parts: n_facts, test_x_facts
+    r"|(Facts?|Analytes?|Reviewers?|Senders?|Suppress\w*|Read[AB])(?![a-z])"  # CamelCase parts: ReadBRow, Sender
+    r"|\bread [AB]\b|\bauto-accept")                                    # prose
 ALLOW = {"tests/test_migration_0008.py", "tests/test_vocabulary.py"}
-ALLOW_DIRS = ("migrations/", "tests/spike/", "ui/src/api/")  # ui/src/api is generated from the API, checked there
+ALLOW_DIRS = ("migrations/", "tests/spike/")
+GENERATED = {"ui/src/api/schema.d.ts"}  # generated from the API, which this test already covers
 
 
 def _files():
@@ -25,7 +29,7 @@ def test_no_old_names_left():
     found = []
     for p in _files():
         rel = p.relative_to(ROOT).as_posix()
-        if rel in ALLOW or rel.startswith(ALLOW_DIRS):
+        if rel in ALLOW or rel in GENERATED or rel.startswith(ALLOW_DIRS):
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if "vocabulary: old name on purpose" in line:

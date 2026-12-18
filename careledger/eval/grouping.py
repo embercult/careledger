@@ -33,7 +33,7 @@ from careledger.runner.worker import run_once
 from careledger.sources.guard import SourceGuard
 
 
-class Sender:
+class Submitter:
     """Sends synthetic files through the real pipeline with the ground-truth model read (no quota)."""
 
     def __init__(self, engine, settings, *, seed: int, family_phone: str):
@@ -69,7 +69,7 @@ class Sender:
 
 
 def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dict:
-    s = Sender(engine, settings, seed=seed, family_phone="eval-grouping")
+    s = Submitter(engine, settings, seed=seed, family_phone="eval-grouping")
     expected: dict = {}  # document id -> expected parent names of its reports, in page order (None = must ask)
 
     def spec(patient, n=6):

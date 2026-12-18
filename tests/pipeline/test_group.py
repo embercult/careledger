@@ -239,7 +239,7 @@ def test_answer_same_merges_and_reroutes(db, settings, tmp_path):
     assert {x.gates["grouping_certain"]["result"] for x in merged if x.status == "needs_review"} == {"pass"}
 
 
-def test_merge_returns_decided_facts_to_review(db, settings, tmp_path):
+def test_merge_returns_decided_values_to_review(db, settings, tmp_path):
     from careledger import review
     from careledger.users import seed_users
 

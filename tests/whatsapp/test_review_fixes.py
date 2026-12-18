@@ -83,7 +83,7 @@ def test_crash_recovery_still_replies(client, db, settings, tmp_path, synthetic_
     assert len(_outbox(db)) == 1
 
 
-def test_a_sender_removed_after_sending_is_not_processed(client, db, settings, tmp_path, synthetic_pdf):
+def test_a_phone_removed_after_sending_is_not_processed(client, db, settings, tmp_path, synthetic_pdf):
     media = tmp_path / "media"
     media.mkdir()
     (media / "m1").write_bytes(synthetic_pdf)

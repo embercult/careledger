@@ -150,7 +150,7 @@ test("page item can be dismissed", async () => {
   renderApp("/review");
   expect(await screen.findByText(/could not read this page/i)).toBeInTheDocument();
   await userEvent.click(screen.getByLabelText("Not a page of test results"));
-  await userEvent.click(screen.getByRole("button", { name: "Close this item" }));
+  await userEvent.click(screen.getByRole("button", { name: "Close this page" }));
   await waitFor(() => expect(posted(server, "/dismiss")[0]!.body).toEqual({ reason: "page_not_a_lab_table" }));
 });
 

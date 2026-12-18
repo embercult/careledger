@@ -50,7 +50,7 @@ def eval_settings(settings):
     return settings
 
 
-def test_reviewer_never_touches_auto_accepted(db, settings):
+def test_caregiver_never_touches_auto_checked(db, settings):
     from careledger.devseed import GroundTruthClient
 
     cases = synthetic_cases(["basic"], n=5, seed=11, secret=settings.qr_secret)
@@ -109,7 +109,7 @@ def test_transient_dead_steps_are_revived_within_budget(db):
     assert revive_transient(db, budget, limit=2, pause_s=0) == 0  # budget spent
 
 
-def test_auto_accepted_value_is_judged_as_routed_even_if_review_later_fixes_it():
+def test_auto_checked_value_is_judged_as_routed_even_if_review_later_fixes_it():
     # A correction elsewhere revokes trust and sends auto-checked values back to review, where the simulated
     # caregiver would fix them; the error a user saw while it was auto-checked must still count.
     from types import SimpleNamespace

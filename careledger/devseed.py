@@ -176,11 +176,11 @@ def seed_grouping_demo(engine: Engine, settings: Settings) -> dict:
     (an amendment), and a report sent as two files (a "same report?" question)."""
     import dataclasses
 
-    from careledger.eval.grouping import Sender, _bump
+    from careledger.eval.grouping import Submitter, _bump
 
     if not _local(settings.database_url):
         raise SystemExit("devseed only runs against a local database")
-    s = Sender(engine, settings, seed=77, family_phone="devseed")
+    s = Submitter(engine, settings, seed=77, family_phone="devseed")
     a = s.spec(0)
     original = s.send(a, ground_truth(a))
     again = dataclasses.replace(a, layout="dense")

@@ -64,7 +64,7 @@ def _q(db, sql):
         return c.execute(text(sql)).all()
 
 
-def test_synthetic_report_becomes_facts_for_review(db, settings, report18):
+def test_synthetic_report_becomes_values_for_review(db, settings, report18):
     pdf, truth = report18
     doc = _prepare(db, settings, pdf)
     sdk = FakeSdk(response(answer_from_truth(db, doc, truth, 1)), response(answer_from_truth(db, doc, truth, 2)))

@@ -86,7 +86,7 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **Failure demos as one-liners** (`python -m careledger.demo …`): a real worker process killed mid-step and resumed after its lease (the killed worker's token is then rejected); a quota wait that spends no attempt; a misread caught by grounding; a resent report not shown twice. Each prints a short, true story with a trace link.
 - [x] **Demo mode:** Gemini's real answers replayed from a pack keyed by page content, so the video does not depend on the free tier being up. A miss never falls back to a live call.
 - [ ] Record the pack (`python -m careledger.demo record`) after the quota resets.
-- [x] Docker: run on 2026-12-19. A synthetic report went through all four steps in the containers to values in the review queue. The first run found a missing runtime dependency, which is now pinned by a test.
+- [x] Docker: run on 2026-12-18. A synthetic report went through all four steps in the containers to values in the review queue. The first run found a missing runtime dependency, which is now pinned by a test.
 
 ### Captured in step 7
 - [x] **The one-value story can start on WhatsApp:** `whatsapp.simulator send` → signed webhook → inbox → the same pipeline → "Report received…" reply → review → brief. The Inbox shows "WhatsApp · Mum".

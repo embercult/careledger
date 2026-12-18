@@ -193,7 +193,7 @@ def test_empty_correction_is_refused(logged_in, db, settings):
     assert r.status_code == 422 and _report_value(db, report_values[0]).status == "needs_review"
 
 
-def test_empty_unit_on_a_unitless_fact_is_not_a_correction(logged_in, db, settings):
+def test_empty_unit_on_a_unitless_value_is_not_a_correction(logged_in, db, settings):
     _, _, _, report_values = seed_report(db, settings, n=1)
     with db.begin() as c:
         c.execute(text("UPDATE report_values SET unit_raw = NULL, unit_text = NULL WHERE id = :id"), {"id": report_values[0]})

@@ -1,10 +1,10 @@
 # Decision log
 
-_Wording updated to the glossary in [CONTEXT.md](../../CONTEXT.md) on 2026-12-19; the original wording is in Git history. Decision 070 records why._
+_Wording updated to the glossary in [CONTEXT.md](../../CONTEXT.md) on 2026-12-18; the original wording is in Git history. Decision 070 records why._
 
 Why CareLedger is built the way it is. Each entry: **context → options → decision → why → trade-off accepted → what would change my mind**. The last field maps directly to the video's *Tradeoffs* section ("what would change your mind").
 
-New decisions get appended; superseded ones are marked, never deleted (same rule as the app's own audit log).
+New decisions get appended; superseded ones are marked, never deleted (the same rule as the app's audit log; the one exception, the log's own rename before anything was live, is decision 070).
 
 | # | Decision | Status | Date |
 |---|---|---|---|
@@ -77,7 +77,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 | [067](#067-demo-mode-replays-a-pack-keyed-by-page-content) | Demo mode replays a pack keyed by page content | Accepted | 2026-12-18 |
 | [068](#068-docker-compose-written-then-run) | Docker Compose: written, then run | Accepted | 2026-12-18 |
 | [069](#069-whatsapp-a-real-signed-webhook-a-simulated-meta) | WhatsApp: a real signed webhook, a simulated Meta | Accepted | 2026-12-18 |
-| [070](#070-one-vocabulary-from-the-glossary-to-the-database) | One vocabulary, from the glossary to the database | Accepted | 2026-12-19 |
+| [070](#070-one-vocabulary-from-the-glossary-to-the-database) | One vocabulary, from the glossary to the database | Accepted | 2026-12-18 |
 | [047](#047-one-report-per-document-until-step-5) | (047 superseded by 064) | Superseded | 2026-12-18 |
 
 ---
@@ -273,7 +273,7 @@ New decisions get appended; superseded ones are marked, never deleted (same rule
 **Why.** One report is too little evidence, and trust that can't be lost hides drift.
 
 ## 032 Scope boundaries made explicit
-**Decision.** Lab reports only (EkaCare prescriptions filtered out); English-only; single caregiver per value, caregiver error not measured; two seeded local users so audit actors are real; blobs on the local filesystem; generated fixtures and `lab_tests.csv` under CC BY-SA 4.0 in `data/`; 15–20 tests hand-verified against LOINC because NidaanKosha's codes are themselves LLM-extracted; temperature 0 and schema version in the cache key.
+**Decision.** Lab reports only (EkaCare prescriptions filtered out); English-only; a single caregiver per item in the review queue, caregiver error not measured; two seeded local users so audit actors are real; blobs on the local filesystem; generated fixtures and `lab_tests.csv` under CC BY-SA 4.0 in `data/`; 15–20 tests hand-verified against LOINC because NidaanKosha's codes are themselves LLM-extracted; temperature 0 and schema version in the cache key.
 
 ## 033 Approved-source guard is an accident guard
 **Decision.** Describe the signed QR + manifest as a guard against *accidentally* sending private data, not as security: the signing secret is in `.env`, and anyone who clones the repo can sign pages.
@@ -482,7 +482,7 @@ Otherwise the question stays, with the reason shown. The assignment is audited a
 
 ## 065 Resent reports linked only on an exact content match
 **Decision.** Nothing is linked or hidden unless the lab, the collection date and the patient are all known. The patient is the chosen one, or failing that a name read from the header. Without all three, two patients' same-day reports from one lab could be taken for each other. A report is a resent report only when every (test, value) pair, compared as a multiset, equals an earlier report's live values. Its values become `resent`: linked to the original, audited, and not shown twice. The same lab, date and patient with some values changed is an amendment: its unchanged values are linked and not shown twice (already shown), and its changed values fail `grouping_certain` with "changed from X in the report of …". Verifying an amended value replaces the old one.
-A test printed more than once on a report (glucose fasting and PP both "Glucose", % and absolute counts) is never matched by name. It is not linked and not replaced, and routing holds it for review. The link is undone, and the hidden values return to review, when the patient of either report changes or when the original value is rejected. Resent reports and amendments do not count towards layout trust.
+A test printed more than once on a report (glucose fasting and PP both "Glucose", % and absolute counts) is never matched by name. It is not linked and not retired, and routing holds it for review. The link is undone, and the hidden values return to review, when the patient of either report changes or when the original value is rejected. Resent reports and amendments do not count towards layout trust.
 **Why.** Linking on less than an exact match could hide a real change.
 **Amended after the independent review.** The first version linked reports whose patient was unknown, collapsed repeated tests into one, and never revisited a link. All of these are fixed, with tests. The design accepts that a re-photo with one OCR difference looks like an amendment, which is safe because it goes to review.
 
@@ -506,8 +506,8 @@ A test printed more than once on a report (glucose fasting and PP both "Glucose"
 
 ## 068 Docker Compose: written, then run
 **Decision.** `compose.yaml` runs `postgres:16`, a one-shot `migrate`, `api` and `worker` from one multi-stage image. The first stage builds the UI; the second is Python with uv, with the OCR models baked in. Secrets come from `.env` and never enter the image, which `.dockerignore` and a test pin.
-**Status.** Run on 2026-12-19, after the engine started: the image builds, the four services start, the UI is served, the API refuses requests without a login, and a synthetic report went through pages, words, the model read (one live Gemini call) and routing to 8 values in the review queue, on a database migrated to 0008. The first run found the image lacked `httpx` (a dev-only dependency), now a declared runtime dependency pinned by a test.
-**What would change it.** Running `docker compose up --build` once. Any fix it needs is a small follow-up.
+**Status.** Run on 2026-12-18, after the engine started: the image builds, the four services start, the UI is served, the API refuses requests without a login, and a synthetic report went through pages, words, the model read (one live Gemini call) and routing to 8 values in the review queue, on a database migrated to 0008. The first run found the image lacked `httpx` (a dev-only dependency), now a declared runtime dependency pinned by a test.
+**What would change it.** A failure on another machine or a Linux host; so far it has run on one Windows machine with Docker Desktop.
 
 ## 069 WhatsApp: a real signed webhook, a simulated Meta
 **Context.** Families share reports on WhatsApp; the design asks for "a signed webhook, ack 200, enqueue; a simulator for tests", with live Meta wiring as a stretch goal. Decision 012 keeps WhatsApp intake-only: a one-line acknowledgement, and several family phones.

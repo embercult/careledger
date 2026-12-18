@@ -3,7 +3,8 @@
 Renames tables, columns, enum types and values, indexes, stored gate keys and queue kinds in place, so no row is
 lost. The audit log's old action names and references are rewritten too, and its hash chain is recomputed from the
 start. The trigger that keeps the log append-only is switched off for this one migration only. Nothing was live
-when this ran. After it, run `python -m careledger.audit reanchor` so the anchor file matches the new chain.
+when this ran. A caregiver's own words (the reason given when rejecting a value) are never rewritten. After it,
+run `python -m careledger.audit reanchor` so the anchor file matches the new chain.
 
 Frozen: the hash function below is a copy of careledger.audit._row_hash as it was at this revision.
 
@@ -31,7 +32,15 @@ ACTIONS = {
     "report.duplicate_suppressed": "report.resent",
 }
 # Words inside audit references and reasons (ids follow them, so they are matched with their punctuation).
-TEXT = [("fact:", "value:"), ("review_item:", "review_queue:"), ("supersedes ", "replaces ")]
+TEXT = [("fact:", "value:"), ("review_item:", "review_queue:"), ("supersedes ", "replaces "),
+        ("auto_accepted", "auto_checked"), ("suppressed_duplicate", "resent"), ("superseded", "replaced"),
+        ("read_b_agrees", "table_read_agrees"), (" facts, ", " values, ")]
+FREE_TEXT = ("fact.rejected", "value.rejected")  # their reason is what a caregiver typed: left as written
+# Constraint and sequence names follow their tables: (table after the rename, old prefix, new prefix, column renames)
+NAMES = [("report_values", "facts_", "report_values_", {"supersedes": "replaces"}),
+         ("review_queue", "review_items_", "review_queue_", {"fact_id": "value_id"}),
+         ("family_phones", "allowed_senders_", "family_phones_", {})]
+SEQUENCES = [("review_items_id_seq", "review_queue_id_seq")]
 
 RENAMES = [  # (table, old column, new column) on tables that keep their names
     ("documents", "sender", "family_phone"),
@@ -62,13 +71,38 @@ def _rewrite_audit(actions: dict, words: list[tuple[str, str]]) -> None:
         ref, reason = r.entity_ref, r.reason
         for old, new in words:
             ref = ref.replace(old, new) if ref else ref
-            reason = re.sub(re.escape(old), new, reason) if reason else reason
+            if reason and r.action not in FREE_TEXT:
+                reason = re.sub(re.escape(old), new, reason)
         h = _row_hash(prev, r.ts, r.actor, action, ref, r.document_id, r.before_hmac, r.after_hmac, reason)
         conn.execute(text("UPDATE audit_events SET action = :a, entity_ref = :e, reason = :r, prev_hash = :p, "
                           "hash = :h WHERE id = :id"),
                      {"a": action, "e": ref, "r": reason, "p": prev, "h": h, "id": r.id})
         prev = h
     conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only"))
+
+
+def _rename_names(down: bool) -> None:
+    conn = op.get_bind()
+    for table, old_prefix, new_prefix, columns in NAMES:
+        src, dst = (new_prefix, old_prefix) if down else (old_prefix, new_prefix)
+        cols = {v: k for k, v in columns.items()} if down else columns
+        for (name,) in conn.execute(text("SELECT conname FROM pg_constraint WHERE conrelid = CAST(:t AS regclass)"),
+                                    {"t": table}).all():
+            if not name.startswith(src):
+                continue
+            new = dst + name[len(src):]
+            for a, b in cols.items():
+                new = new.replace(f"_{a}_", f"_{b}_")
+            conn.execute(text(f'ALTER TABLE {table} RENAME CONSTRAINT "{name}" TO "{new}"'))
+    for old, new in SEQUENCES:
+        a, b = (new, old) if down else (old, new)
+        conn.execute(text(f"ALTER SEQUENCE IF EXISTS {a} RENAME TO {b}"))
+
+
+def _queue_reasons(words: list[tuple[str, str]]) -> None:
+    for old, new in words:
+        op.execute(f"UPDATE {{t}} SET reason = replace(reason, '{old}', '{new}') WHERE reason LIKE '%{old}%'"
+                   .format(t="review_queue"))
 
 
 def _gate_key(old: str, new: str) -> str:
@@ -95,11 +129,15 @@ def upgrade() -> None:
     op.execute("ALTER TABLE allowed_senders RENAME TO family_phones")
     for table, old, new in RENAMES:
         op.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
+    _rename_names(down=False)
+    _queue_reasons([("read_b_agrees", "table_read_agrees")])
     _rewrite_audit(ACTIONS, TEXT)
 
 
 def downgrade() -> None:
     _rewrite_audit({v: k for k, v in ACTIONS.items()}, [(new, old) for old, new in TEXT])
+    _queue_reasons([("table_read_agrees", "read_b_agrees")])
+    _rename_names(down=True)
     for table, old, new in RENAMES:
         op.execute(f"ALTER TABLE {table} RENAME COLUMN {new} TO {old}")
     op.execute("ALTER TABLE family_phones RENAME TO allowed_senders")

@@ -6,7 +6,7 @@ import pytest
 from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.pipeline.words import text_layer_words
-from careledger.table_read import ReadBRow, agree, parse_table
+from careledger.table_read import TableRow, agree, parse_table
 from careledger.words import Word
 
 SECRET = b"k" * 32
@@ -46,7 +46,7 @@ def test_section_rows_ignored():
     assert [r.label for r in parse_table(words, page_width=1655)] == ["Urea"]
 
 
-def test_readb_rows_from_geometry_only(reports):
+def test_table_read_rows_from_geometry_only(reports):
     pdf, _ = reports[0]
     words = text_layer_words(pdf, 1)
     shuffled = random.Random(3).sample(words, len(words))
@@ -70,14 +70,14 @@ def test_no_header_means_no_rows():
 
 
 def test_agree_reports_difference():
-    rows = [ReadBRow("Blood Urea", "32", "mg/dL", "15 - 40", "", ["w1"])]
+    rows = [TableRow("Blood Urea", "32", "mg/dL", "15 - 40", "", ["w1"])]
     assert agree({"label_text": "Blood Urea", "value_raw": "32", "unit_text": "mg/dL"}, rows) == (True, "")
     ok, detail = agree({"label_text": "Blood Urea", "value_raw": "33", "unit_text": "mg/dL"}, rows)
     assert not ok and "value" in detail
     ok, detail = agree({"label_text": "Creatinine", "value_raw": "32", "unit_text": "mg/dL"}, rows)
     assert not ok and "no row" in detail
     assert agree({"label_text": "Platelet count", "value_raw": "1,50,000", "unit_text": "/cumm"},
-                 [ReadBRow("Platelet count", "150000", "/cumm", "", "", [])])[0]
+                 [TableRow("Platelet count", "150000", "/cumm", "", "", [])])[0]
 
 
 def _table_words(rows):
@@ -105,7 +105,7 @@ def _table_words(rows):
 
 
 def test_agree_checks_range_and_flag():
-    rows = [ReadBRow("Haemoglobin", "11.0", "g/dL", "12.0 - 16.0", "L", [])]
+    rows = [TableRow("Haemoglobin", "11.0", "g/dL", "12.0 - 16.0", "L", [])]
     base = {"label_text": "Haemoglobin", "value_raw": "11.0", "unit_text": "g/dL"}
     assert agree({**base, "range_raw": "12.0 - 16.0", "flag_raw": "L"}, rows)[0]
     ok, detail = agree({**base, "range_raw": "0 - 100000", "flag_raw": "L"}, rows)

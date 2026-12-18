@@ -41,7 +41,7 @@ export function TimelinePage() {
         <span className="dot reviewed" /> {REVIEWED} <span className="dot unreviewed" /> {UNREVIEWED}
       </p>
       {points.isLoading && <p className="muted">Loading…</p>}
-      {points.data?.length === 0 && <p className="muted">No reviewed values yet. Values appear here once they are checked in Review.</p>}
+      {points.data?.length === 0 && <p className="muted">No values yet. Values appear here once they are verified in Review, or auto-checked.</p>}
       <div className="lab-tests">
         {byLabel(points.data ?? []).map(([label, pts]) => <LabTestCard key={label} label={label} points={pts} />)}
       </div>

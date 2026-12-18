@@ -91,7 +91,7 @@ def test_image_page_never_auto_accepts(db, settings):
     assert all(f.gates["text_layer_page"]["result"] == "fail" for f in report_values)
 
 
-def test_verified_facts_untouched(db, settings):
+def test_verified_values_untouched(db, settings):
     report, fp = _seed(db, settings, seed=11)
     first = _report_values(db)[0]
     with db.begin() as c:
@@ -217,7 +217,7 @@ def test_correction_keeps_the_lab_test(db, settings):
     assert new.lab_test_key == f.lab_test_key and new.loinc == f.loinc and new.value_num is not None
 
 
-def test_revoked_facts_show_why(db, settings):
+def test_revoked_values_show_why(db, settings):
     from careledger import layouts
 
     report = _trusted_assigned(db, settings)

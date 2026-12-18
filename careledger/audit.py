@@ -153,3 +153,37 @@ def verify_chain(engine: Engine, anchor_path: Path | None = None) -> ChainReport
         if not anchor_ok and bad is None:
             detail = f"anchor {anchored_id} does not match the stored chain (row changed or tail removed)"
     return ChainReport(bad is None, n, bad, anchor_ok, detail)
+
+
+def reanchor(engine: Engine, anchor_path: Path) -> bool:
+    """Point the anchor file at the current head, but only if the stored chain is internally consistent: used once
+    after migration 0008 recomputed every hash. A broken chain is never blessed with a fresh anchor."""
+    if not verify_chain(engine).ok:
+        return False
+    return write_anchor(engine, Path(anchor_path))
+
+
+def main(argv: list[str] | None = None) -> None:
+    """python -m careledger.audit verify | reanchor"""
+    import argparse
+
+    from careledger.db import make_engine
+    from careledger.settings import load_settings
+
+    ap = argparse.ArgumentParser(prog="python -m careledger.audit")
+    ap.add_argument("command", choices=["verify", "reanchor"])
+    args = ap.parse_args(argv)
+    settings = load_settings()
+    engine = make_engine(settings.database_url)
+    anchor = Path(settings.data_dir) / "audit_anchor"
+    if args.command == "reanchor":
+        if not reanchor(engine, anchor):
+            raise SystemExit("the stored chain is broken: not re-anchored (run `verify` to see where)")
+        print(f"anchor rewritten: {anchor}")
+        return
+    report = verify_chain(engine, anchor)
+    print(f"chain ok={report.ok} rows={report.rows} anchor_ok={report.anchor_ok} {report.detail or ''}")
+
+
+if __name__ == "__main__":
+    main()

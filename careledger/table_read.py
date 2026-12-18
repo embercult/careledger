@@ -24,7 +24,7 @@ _NUM = re.compile(r"^([<>]=?)?(-?[0-9][0-9,]*(?:\.[0-9]+)?)$")
 
 
 @dataclass(frozen=True)
-class ReadBRow:
+class TableRow:
     label: str
     value: str
     unit: str
@@ -71,8 +71,8 @@ def _is_value(text: str) -> bool:
     return bool(_NUM.match(t)) or t.casefold() in {"negative", "positive", "nil", "absent", "present", "trace"}
 
 
-def parse_table(words: list[Word], *, page_width: int) -> list[ReadBRow]:  # noqa: ARG001 - kept for layouts by width
-    rows: list[ReadBRow] = []
+def parse_table(words: list[Word], *, page_width: int) -> list[TableRow]:  # noqa: ARG001 - kept for layouts by width
+    rows: list[TableRow] = []
     starts: list[tuple[float, str]] | None = None
     for line in _lines(words):
         if starts is None:
@@ -91,7 +91,7 @@ def parse_table(words: list[Word], *, page_width: int) -> list[ReadBRow]:  # noq
         value = " ".join(w.text for w in value_words)
         if not cells["label"] or not value or not _is_value(value):
             continue  # section headings, footers, notes
-        rows.append(ReadBRow(" ".join(w.text for w in cells["label"]), value,
+        rows.append(TableRow(" ".join(w.text for w in cells["label"]), value,
                              " ".join(w.text for w in cells["unit"]), " ".join(w.text for w in cells["range"]), flag,
                              [w.id for ws in cells.values() for w in ws]))
     return rows
@@ -117,7 +117,7 @@ def _norm_flag(s: str | None) -> str:
     return t[:1] if t[:1] in ("H", "L") else ""
 
 
-def match_row(model_read_row: dict, rows: list[ReadBRow]) -> ReadBRow | None:
+def match_row(model_read_row: dict, rows: list[TableRow]) -> TableRow | None:
     """Table read's row with model read's label and value (the row model read claims to have read), else None."""
     label = _norm_text(model_read_row.get("label_text") or model_read_row.get("label_raw"))
     same = [r for r in rows if _norm_text(r.label) == label]
@@ -125,7 +125,7 @@ def match_row(model_read_row: dict, rows: list[ReadBRow]) -> ReadBRow | None:
     return (exact or same or [None])[0]
 
 
-def agree(model_read_row: dict, rows: list[ReadBRow]) -> tuple[bool, str]:
+def agree(model_read_row: dict, rows: list[TableRow]) -> tuple[bool, str]:
     """Does table read have the same row: label, value exactly after normalisation, unit, printed range and flag?
     Range and flag matter: they decide whether a value is abnormal, which always goes to a person."""
     r = match_row(model_read_row, rows)
