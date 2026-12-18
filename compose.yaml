@@ -1,10 +1,9 @@
-# docker compose up --build   ->  http://127.0.0.1:8000  (decision 068: not yet run on the author's machine)
-# Secrets come from .env (see .env.example). With CARELEDGER_DEMO=1 the worker replays demo/pack.jsonl (once
+# docker compose up --build   ->  http://127.0.0.1:8000  (decision 068: run end to end on 2026-12-18)
+# Secrets come from .env (see .env.example), each passed by name below, so .env's other keys stay out. With CARELEDGER_DEMO=1 the worker replays demo/pack.jsonl (once
 # recorded) and needs no GEMINI_API_KEY. The `python -m careledger.demo` commands run natively, not in Compose:
 # they only run against a local database.
 x-app: &app
   build: .
-  env_file: .env
   environment:
     DATABASE_URL: postgresql+psycopg://careledger:careledger@postgres:5432/careledger
     CARELEDGER_DATA_DIR: /data
@@ -15,6 +14,8 @@ x-app: &app
     SEED_PASSWORD: ${SEED_PASSWORD}
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+    WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   volumes:
     - careledger-data:/data
 

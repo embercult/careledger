@@ -146,7 +146,11 @@ def verify_chain(engine: Engine, anchor_path: Path | None = None) -> ChainReport
                 bad, detail = r.id, f"row {r.id}: contents do not match its hash"
             prev = r.hash
     anchor_ok = None
-    if anchor_path is not None and Path(anchor_path).exists():
+    if anchor_path is not None and not Path(anchor_path).exists() and n:
+        anchor_ok = False
+        if bad is None:
+            detail = "no anchor: removed tail rows cannot be detected"
+    elif anchor_path is not None and Path(anchor_path).exists():
         anchored = _read_anchor(Path(anchor_path))
         anchored_id, anchored_hash = anchored if anchored else ("?", "")
         anchor_ok = anchored is not None and by_id.get(anchored[0]) == anchored_hash

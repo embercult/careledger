@@ -21,3 +21,10 @@ def test_login(db):
     with db.connect() as c:
         h = c.execute(select(schema.users.c.password_hash).where(schema.users.c.name == "Viplav")).scalar_one()
     assert h.startswith("scrypt$") and "pw-test" not in h
+
+
+def test_seed_with_new_password_replaces_old(db):
+    seed_users(db, "old password")
+    seed_users(db, "new password")
+    assert verify_login(db, "Viplav", "new password") is not None
+    assert verify_login(db, "Viplav", "old password") is None

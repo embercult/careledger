@@ -54,6 +54,12 @@ class FolderMedia:
         return path.read_bytes()
 
 
+    def discard(self, media_id: str) -> None:
+        """Intake keeps the document (or only its fingerprint when refused), never this copy of the file."""
+        if media_id and Path(media_id).name == media_id:
+            (self.folder / media_id).unlink(missing_ok=True)
+
+
 class OutboxMessenger:
     """Records only; the simulator shows the outbox as the family member's phone would."""
 
@@ -127,6 +133,7 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
             continue
         refused = precheck(data)  # the same limits as a web upload (empty, too large, not PDF/PNG/JPEG)
         if refused:
+            _discard(media, row.media_id)
             with engine.begin() as c:
                 c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", error=refused))
                 _reply(c, messenger, row, f"Could not use this file: {REASONS.get(refused, 'it was not accepted')}.")
@@ -138,14 +145,20 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
         except Exception as exc:  # noqa: BLE001 - never a row that retries forever: count it, then report it
             _failed_attempt(engine, messenger, row.id, f"intake: {type(exc).__name__}: {exc}")
             continue
+        _discard(media, row.media_id)
         with engine.begin() as c:
             c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=result.document_id))
             _reply(c, messenger, row, _ack(result.status, result.reason, result.repeat_of))
     return handled
 
 
+def _discard(media, media_id) -> None:
+    if hasattr(media, "discard"):
+        media.discard(media_id)
+
+
 def _ack(status: str, reason: str | None, repeat_of) -> str:
-    if status == "rejected":
+    if status == "refused":
         return f"Could not use this file: {REASONS.get(reason, 'it was not accepted')}."
     if repeat_of is not None:
         return "Already received this file earlier, so there is nothing new to check."

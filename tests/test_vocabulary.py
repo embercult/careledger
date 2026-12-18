@@ -7,11 +7,13 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_WORDS = r"facts?|analytes?|reviewers?|senders?|suppress\w*|read_?[ab]|auto_accepted|superseded|review_items"
+_WORDS = (r"facts?|analytes?|reviewers?|senders?|suppress\w*|read_?[ab]|auto_accept\w*|superseded|review_items"
+          r"|MAX_DEFERRALS")
 OLD = re.compile(
     rf"(?<![A-Za-z])({_WORDS})(?![a-z])"                              # snake_case parts: n_facts, test_x_facts
     r"|(Facts?|Analytes?|Reviewers?|Senders?|Suppress\w*|Read[AB])(?![a-z])"  # CamelCase parts: ReadBRow, Sender
-    r"|\bread [AB]\b|\bauto-accept")                                    # prose
+    r"|\bread [AB]\b|\bauto-accept"                                     # prose
+    r"|document\.(duplicate|rejected)\b")                                 # audit actions now repeated / refused
 ALLOW = {"tests/test_migration_0008.py", "tests/test_vocabulary.py"}
 ALLOW_DIRS = ("migrations/", "tests/spike/")
 GENERATED = {"ui/src/api/schema.d.ts"}  # generated from the API, which this test already covers

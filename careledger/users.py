@@ -33,10 +33,16 @@ def _check(password: str, stored: str) -> bool:
 
 
 def seed_users(engine: Engine, password: str) -> None:
+    """SEED_PASSWORD is the only way to set a password, so a changed one replaces the stored hash."""
     with engine.begin() as c:
         for name in SEED_USERS:
-            c.execute(insert(schema.users).values(name=name, password_hash=hash_password(password))
-                      .on_conflict_do_nothing(index_elements=["name"]))
+            stored = c.execute(select(schema.users.c.password_hash).where(schema.users.c.name == name)).scalar()
+            if stored is None:
+                c.execute(insert(schema.users).values(name=name, password_hash=hash_password(password))
+                          .on_conflict_do_nothing(index_elements=["name"]))
+            elif not _check(password, stored):
+                c.execute(schema.users.update().where(schema.users.c.name == name)
+                          .values(password_hash=hash_password(password)))
 
 
 def verify_login(engine: Engine, name: str, password: str) -> int | None:

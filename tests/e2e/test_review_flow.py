@@ -140,7 +140,7 @@ def _blank_png() -> bytes:
     return buf.getvalue()
 
 
-def test_auto_accept_flow(server, db, tmp_path):
+def test_auto_check_flow(server, db, tmp_path):
     """3 clean reports make the layout trusted; a 4th report's normal values are auto-checked (hollow, labelled,
     never in the brief), its abnormal ones wait for review; one correction revokes trust and sends them back."""
     from playwright.sync_api import expect, sync_playwright

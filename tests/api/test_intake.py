@@ -42,7 +42,7 @@ def test_unapproved_image_is_rejected_and_not_stored(logged_in, db, settings):
     r = _upload(logged_in, buf.getvalue(), "photo.png", "image/png")
     assert r.status_code == 422 and r.json()["reason"] == "qr_unreadable"
     (doc,) = _rows(db, schema.documents)
-    assert doc.status == "rejected" and not doc.source_ok and doc.blob_ref is None and doc.hmac_key is None
+    assert doc.status == "refused" and not doc.source_ok and doc.blob_ref is None and doc.hmac_key is None
     assert _blobs(settings) == [] and _rows(db, schema.steps) == []
 
 
@@ -58,7 +58,7 @@ def test_repeated_file_audit_says_repeated(logged_in, db, settings, synthetic_pd
     second = _upload(logged_in, synthetic_pdf).json()
     events = {(e.action, e.reason) for e in _rows(db, schema.audit_events)}
     assert ("document.repeated", f"repeat of {first['document_id']}") in events
-    assert not any(a == "document.duplicate" for a, _ in events) and second["repeat_of"]
+    assert not any(a == "document.duplicate" for a, _ in events) and second["repeat_of"]  # vocabulary: old name on purpose
 
 
 def test_concurrent_duplicate_uploads_link(db, settings, synthetic_pdf):
@@ -151,7 +151,7 @@ def test_every_upload_outcome_is_audited(logged_in, db, settings, synthetic_pdf)
     Image.new("RGB", (300, 300), "white").save(buf, format="PNG")
     _upload(logged_in, buf.getvalue(), "p.png", "image/png")
     actions = [r.action for r in _rows(db, schema.audit_events)]
-    assert actions == ["document.received", "document.repeated", "document.rejected"]
+    assert actions == ["document.received", "document.repeated", "document.refused"]
     report = verify_chain(db, settings.data_dir / "audit_anchor")
     assert report.ok and report.anchor_ok is True
 

@@ -126,7 +126,7 @@ def test_auto_checked_value_is_judged_as_routed_even_if_review_later_fixes_it():
     assert out.routed_status == "auto_checked" and out.shown and out.critical
 
 
-def test_headline_bounds_auto_accepts_by_document_and_gives_reviewed_values_no_bound():
+def test_headline_bounds_auto_checks_by_document_and_gives_reviewed_values_no_bound():
     docs = [DocOutcome(doc_id=f"d{i}", slice="A", capture="digital", truth_rows=2,
                        report_values=[_report_value(f"d{i}", routed="auto_checked", final="auto_checked"), _report_value(f"d{i}")])
             for i in range(30)]

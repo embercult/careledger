@@ -58,3 +58,11 @@ def test_every_third_party_import_is_a_runtime_dependency():
                 if not {norm(d) for d in dists.get(top, [top])} & declared:
                     missing.setdefault(top, path.name)
     assert missing == {}
+
+
+def test_compose_passes_only_listed_secrets():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    assert "env_file" not in compose  # every variable is listed by name, so .env's other keys stay out
+    assert "HF_TOKEN" not in compose
+    for var in ("WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"):
+        assert var in compose, var

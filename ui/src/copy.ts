@@ -26,7 +26,7 @@ export const DOC_STATUS: Record<string, string> = {
   received: "Waiting to be read",
   processing: "Being read",
   done: "Ready to review",
-  rejected: "Not accepted",
+  refused: "Not accepted",
   dead: "Could not be read",
 };
 

@@ -49,12 +49,12 @@ def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: byte
 
     if not verdict.approved:
         with engine.begin() as c:  # keep a trail of the rejection, but never the file
-            c.execute(insert(schema.documents).values(**base, source="none", source_ok=False, status="rejected",
+            c.execute(insert(schema.documents).values(**base, source="none", source_ok=False, status="refused",
                                                       reject_reason=verdict.reason))
-            audit(c, actor="system", action="document.rejected", entity_ref=f"document:{doc_id}",
+            audit(c, actor="system", action="document.refused", entity_ref=f"document:{doc_id}",
                   document_id=doc_id, reason=verdict.reason)
         write_anchor(engine, settings.data_dir / "audit_anchor")
-        return IntakeResult(doc_id, "rejected", None, verdict.reason)
+        return IntakeResult(doc_id, "refused", None, verdict.reason)
 
     blob_ref = store(settings.data_dir, data)
     with engine.begin() as c:

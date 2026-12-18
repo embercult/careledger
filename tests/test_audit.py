@@ -157,3 +157,10 @@ def test_reanchor_rewrites_the_anchor_only_for_a_consistent_chain(db, tmp_path):
         c.execute(text("SET LOCAL session_replication_role = replica"))
         c.execute(text("UPDATE audit_events SET reason = 'tampered'"))
     assert reanchor(db, anchor) is False
+
+
+def test_verify_without_anchor_warns(db, tmp_path):
+    _append(db)
+    report = verify_chain(db, tmp_path / "missing_anchor")
+    assert report.ok and report.anchor_ok is False
+    assert "no anchor" in report.detail and "cannot be detected" in report.detail

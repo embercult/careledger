@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 metadata = MetaData()
 
 SOURCE = Enum("synthetic", "public_dataset", "none", name="document_source")
-DOC_STATUS = Enum("received", "rejected", "processing", "done", "dead", name="document_status")
+DOC_STATUS = Enum("received", "refused", "processing", "done", "dead", "erased", name="document_status")
 STEP_STATUS = Enum("queued", "running", "done", "dead", name="step_status")
 OUTCOME = Enum("ok", "error", "lease_lost", "deferred", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
@@ -251,7 +251,8 @@ whatsapp_inbox = Table(
     "whatsapp_inbox", metadata,
     Column("id", BigInteger, primary_key=True),
     Column("message_id", Text, nullable=False, unique=True),  # Meta's id: a retried webhook is a no-op
-    Column("family_phone", Text, nullable=False),
+    Column("family_phone", Text),  # a family phone only: a stranger's number is never kept
+    Column("stranger_hash", Text),  # a keyed hash of a stranger's number, so repeats can be counted
     Column("media_id", Text),
     Column("mime", Text),
     Column("filename", Text),

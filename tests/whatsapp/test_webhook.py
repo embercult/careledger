@@ -37,6 +37,15 @@ def test_an_unknown_phone_is_ignored(client, db):
         assert c.execute(text("SELECT count(*) FROM audit_events WHERE action = 'whatsapp.ignored'")).scalar() == 1
 
 
+def test_stranger_number_not_stored(client, db):
+    post(client, message(family_phone="919999999999", msg_id="wamid.s1"))
+    post(client, message(family_phone="919999999999", msg_id="wamid.s2"))
+    rows = _inbox(db)
+    assert all(r.family_phone is None for r in rows)
+    assert not any("9999999999" in str(v) for r in rows for v in r)  # no column holds the digits
+    assert rows[0].stranger_hash and rows[0].stranger_hash == rows[1].stranger_hash  # repeats can still be counted
+
+
 def test_retried_webhook_is_one_document(client, db):
     assert post(client, message()).status_code == 200
     assert post(client, message()).status_code == 200  # Meta retries when it misses our 200

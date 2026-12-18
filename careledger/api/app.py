@@ -85,7 +85,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                         channel="upload", channel_message_id=None, family_phone=None, user_id=user["id"])
         body = {"document_id": str(result.document_id), "status": result.status,
                 "repeat_of": str(result.repeat_of) if result.repeat_of else None, "reason": result.reason}
-        return JSONResponse(body, status_code=422 if result.status == "rejected" else 201)
+        return JSONResponse(body, status_code=422 if result.status == "refused" else 201)
 
     from careledger.api.review_routes import make_router
 

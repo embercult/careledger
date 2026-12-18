@@ -46,7 +46,7 @@ def test_untrusted_layout_and_no_patient_mean_review(db, settings):
     assert f.gates["layout_trusted"]["result"] == "fail" and f.gates["patient_resolved"]["result"] == "fail"
 
 
-def test_auto_accept_only_when_every_gate_passes(db, settings):
+def test_auto_check_only_when_every_gate_passes(db, settings):
     report, fp = _seed(db, settings, seed=11)
     _trust(db, fp)
     _assign(db, report)
@@ -79,7 +79,7 @@ def test_abnormal_value_always_reviewed(db, settings):
     assert all("abnormal" in r for r in reasons)
 
 
-def test_image_page_never_auto_accepts(db, settings):
+def test_image_page_never_auto_checks(db, settings):
     report, fp = _seed(db, settings, seed=11)
     _trust(db, fp)
     _assign(db, report)
@@ -138,7 +138,7 @@ def _set(db, value_id, **cols):
         c.execute(text(f"UPDATE report_values SET {sets} WHERE id = :id"), {"id": value_id, **cols})
 
 
-def test_dropped_flag_and_wrong_range_cannot_auto_accept(db, settings):
+def test_dropped_flag_and_wrong_range_cannot_auto_check(db, settings):
     """Model read drops the lab's 'L' and misreads the range: table read still sees both, so the value is reviewed."""
     report = _trusted_assigned(db, settings)
     flagged = next(f for f in _report_values(db) if f.flag_raw)
@@ -157,7 +157,7 @@ def test_dropped_flag_and_wrong_range_cannot_auto_accept(db, settings):
     ("table_read_agrees", ("UPDATE report_values SET label_text = 'Some Other Test' WHERE id = :id", {})),
     ("unit_matches_evidence", ("UPDATE report_values SET gates = jsonb_set(gates, '{unit_matches_evidence}', '{\"result\": \"fail\"}') WHERE id = :id", {})),
 ])
-def test_each_gate_blocks_auto_accept(db, settings, gate, change):
+def test_each_gate_blocks_auto_check(db, settings, gate, change):
     report = _trusted_assigned(db, settings)
     target = _auto(db)[0]
     sql, _ = change

@@ -29,6 +29,11 @@ def normalise_phone(s: str) -> str:
     return "".join(ch for ch in s if ch.isdigit())
 
 
+def _stranger_hash(secret: str | None, phone: str) -> str:
+    """A keyed hash of a stranger's number: repeats can be counted, the number cannot be read back."""
+    return hmac.new((secret or "").encode(), phone.encode(), hashlib.sha256).hexdigest()[:32]
+
+
 def signature_ok(secret: str | None, raw: bytes, header: str | None) -> bool:
     if not secret or not header or not header.startswith("sha256="):
         return False
@@ -92,7 +97,9 @@ def make_router(engine, settings) -> APIRouter:
                     continue  # intake only (decision 012): text and reactions are not files
                 media = msg.get(kind) if isinstance(msg.get(kind), dict) else {}
                 ok = family_phone in allowed
-                row = {"message_id": mid, "family_phone": family_phone, "status": "queued" if ok else "ignored",
+                row = {"message_id": mid, "family_phone": family_phone if ok else None,
+                       "stranger_hash": None if ok else _stranger_hash(settings.whatsapp_app_secret, family_phone),
+                       "status": "queued" if ok else "ignored",
                            "media_id": media.get("id") if ok else None, "mime": media.get("mime_type") if ok else None,
                            "filename": media.get("filename") if ok else None}
                 new = c.execute(pg_insert(schema.whatsapp_inbox).values(**row)

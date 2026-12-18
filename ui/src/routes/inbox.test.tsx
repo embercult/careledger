@@ -34,7 +34,7 @@ test("uploads and lists the document", async () => {
 
 test("rejected upload shows the reason", async () => {
   const server = setup([doc()]);
-  server.on("POST /api/documents", () => json({ document_id: "d2", status: "rejected", repeat_of: null,
+  server.on("POST /api/documents", () => json({ document_id: "d2", status: "refused", repeat_of: null,
     reason: "pii_not_checked" }, 422));
   renderApp("/");
   await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("eka.png", "image/png"));

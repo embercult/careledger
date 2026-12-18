@@ -109,3 +109,14 @@ def test_the_documents_list_shows_the_channel_and_the_family_member(client, db, 
     assert client.post("/api/login", json={"name": "Viplav", "password": "pw"}).status_code == 200
     [doc] = client.get("/api/documents").json()
     assert doc["channel"] == "whatsapp" and doc["sent_by"] == "Mum"  # the family phone's label, not the number
+
+
+def test_sim_media_removed_after_intake(client, db, settings, tmp_path, synthetic_pdf):
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "m1").write_bytes(synthetic_pdf)
+    (media / "m2").write_bytes(b"not a pdf at all")
+    post(client, message())
+    post(client, message(msg_id="wamid.2", media_id="m2"))
+    _run(db, settings, media)
+    assert list(media.iterdir()) == []  # intake keeps the document, never the simulator's copy of the file
