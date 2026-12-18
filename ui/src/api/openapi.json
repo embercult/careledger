@@ -282,6 +282,17 @@
        }
       ],
       "title": "Uploaded By"
+     },
+     "waiting_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Waiting Until"
      }
     },
     "required": [
@@ -960,6 +971,17 @@
        }
       ],
       "title": "Output"
+     },
+     "run_after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run After"
      },
      "status": {
       "title": "Status",

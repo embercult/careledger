@@ -54,7 +54,7 @@ def _gemini_client(engine: Engine):
 
         return ReplayClient(engine, Path(os.environ.get("CARELEDGER_DEMO_PACK") or "demo/pack.jsonl"))
     return GeminiClient(engine, model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
-                        api_key=os.environ["GEMINI_API_KEY"])
+                        api_key=os.environ.get("GEMINI_API_KEY", ""))
 
 
 def extract(engine: Engine, claim: Claim) -> str | None:

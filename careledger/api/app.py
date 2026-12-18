@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 from careledger import schema
@@ -105,6 +105,10 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                              .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id)
                                           .outerjoin(s, (d.c.channel == "whatsapp") & (s.c.phone == d.c.family_phone)))
                              .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
+            st = schema.steps
+            waits = dict(c.execute(select(st.c.document_id, func.min(st.c.run_after)).where(
+                st.c.document_id.in_([r.id for r in rows]), st.c.status == "queued",
+                st.c.last_error.like("quota wait until%")).group_by(st.c.document_id)).all()) if rows else {}
             reps = c.execute(select(schema.reports.c.document_id, schema.reports.c.resent_of, schema.reports.c.amends)
                              .where(schema.reports.c.document_id.in_([r.id for r in rows]))).all() if rows else []
         by_doc: dict = {}
@@ -115,7 +119,8 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
                  "reports_note": _reports_note(by_doc.get(r.id, [])), "channel": r.channel,
                  # a family member's label (never the phone number) for WhatsApp; the uploader for the web
-                 "sent_by": (r.phone_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by}
+                 "sent_by": (r.phone_label or "a family phone") if r.channel == "whatsapp" else r.uploaded_by,
+                 "waiting_until": waits[r.id].isoformat() if r.id in waits else None}
                 for r in rows]
 
     _mount_ui(app)

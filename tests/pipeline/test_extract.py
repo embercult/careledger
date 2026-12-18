@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timedelta, timezone
 
 import httpx2
@@ -231,16 +232,44 @@ def test_per_day_quota_waits_until_tomorrow(db, settings, report18):
     assert row.status == "queued" and row.run_after > datetime.now(timezone.utc) + timedelta(minutes=30)
 
 
-def test_deferrals_are_capped(db, settings, report18):
-    from careledger.pipeline.extract import MAX_DEFERRALS
+def _waited_since(db, hours):
+    with db.begin() as c:
+        sid = c.execute(text("SELECT id FROM steps WHERE step = 'extract'")).scalar()
+        c.execute(text("INSERT INTO step_attempts (step_id, attempt, started_at, ended_at, worker, outcome, error) "
+                       "VALUES (:s, 0, now() - make_interval(hours => :h), now() - make_interval(hours => :h), "
+                       "'w', 'deferred', 'quota wait')"), {"s": sid, "h": hours})
+
+
+def test_quota_waits_give_up_after_72h(db, settings, report18):
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+    _waited_since(db, 73)
+    _extract_with(db, settings, FakeSdk(quota_error(per_day=True)))
+    (row,) = _q(db, "SELECT status, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "dead" and "quota" in row.last_error and "72 h" in row.last_error
+    (doc,) = _q(db, "SELECT status FROM documents")
+    assert doc.status == "dead"
+
+
+def test_quota_waits_within_72h_keep_waiting(db, settings, report18):
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+    _waited_since(db, 47)  # two daily waits so far
+    _extract_with(db, settings, FakeSdk(quota_error(per_day=True)))
+    (row,) = _q(db, "SELECT status FROM steps WHERE step = 'extract'")
+    assert row.status == "queued"
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404])
+def test_bad_key_gives_up_on_first_attempt(db, settings, report18, code):
+    from google.genai import errors
 
     pdf, _ = report18
     _prepare(db, settings, pdf)
-    with db.begin() as c:
-        c.execute(text("UPDATE steps SET deferrals = :n WHERE step = 'extract'"), {"n": MAX_DEFERRALS})
-    _extract_with(db, settings, FakeSdk(quota_error(per_day=False)))
-    (row,) = _q(db, "SELECT status, last_error FROM steps WHERE step = 'extract'")
-    assert row.status == "dead" and "quota" in row.last_error
+    _extract_with(db, settings, FakeSdk(errors.ClientError(code, {"error": {"code": code, "message": "API key not valid",
+                                                                              "status": "INVALID_ARGUMENT"}})))
+    (row,) = _q(db, "SELECT status, attempts, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "dead" and row.attempts == 1 and "Gemini refused the key or model" in row.last_error
 
 
 def test_ocr_pages_use_photo_rules(db, settings, report18, monkeypatch):

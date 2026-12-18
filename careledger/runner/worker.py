@@ -12,7 +12,7 @@ from sqlalchemy.engine import Engine
 
 from careledger.runner.fencing import LeaseLost, StepHandled
 from careledger.runner.handlers import HANDLERS, Handler
-from careledger.runner.queue import Claim, claim, complete, extend, fail
+from careledger.runner.queue import Claim, claim, complete, dead_letter, extend, fail
 
 log = logging.getLogger("careledger.worker")
 
@@ -36,7 +36,7 @@ def run_once(engine: Engine, worker: str, handlers: dict[str, Handler] = HANDLER
         return False
     handler = handlers.get(c.step)
     if handler is None:
-        fail(engine, c, f"unknown step '{c.step}'")
+        dead_letter(engine, c, f"unknown step '{c.step}': no worker can run it")
         return True
     stop = threading.Event()
     beat = threading.Thread(target=_heartbeat, args=(engine, c, lease_seconds, stop), daemon=True)

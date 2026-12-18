@@ -13,6 +13,16 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
+def _give_up(c: Connection, document_id, step: str, reason: str) -> None:
+    """A step that gave up leaves its document "Could not be read", in the same transaction, with the reason."""
+    from careledger.audit import append
+
+    c.execute(text("UPDATE documents SET status = 'dead' WHERE id = :d AND status IN ('received', 'processing')"),
+              {"d": document_id})
+    append(c, actor="system", action="document.gave_up", entity_ref=f"document:{document_id}",
+           document_id=document_id, reason=f"{step}: {reason}"[:500])
+
+
 BACKOFF = (timedelta(seconds=10), timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10))
 
 
@@ -59,7 +69,7 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
     with engine.begin() as c:
         while True:
             row = c.execute(text(f"""
-                SELECT id, status, attempts, max_attempts FROM steps
+                SELECT id, document_id, step, status, attempts, max_attempts FROM steps
                 WHERE ((status = 'queued' AND run_after <= :now) OR (status = 'running' AND lease_until < :now))
                 {scope}
                 ORDER BY run_after, id
@@ -80,6 +90,7 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
                 UPDATE steps SET status = 'dead', lease_token = NULL, lease_until = NULL,
                                  last_error = 'lease lost on the final attempt (did the step kill its worker?)'
                 WHERE id = :id"""), {"id": row.id})
+            _give_up(c, row.document_id, row.step, "lease lost on the final attempt (did the step kill its worker?)")
         step = c.execute(text("""
             UPDATE steps SET status = 'running', attempts = attempts + 1, lease_token = :token,
                              lease_until = :until
@@ -129,6 +140,8 @@ def fail(engine: Engine, claim_: Claim, error: str, *, now: datetime | None = No
         if row is None:
             return False
         _close_attempt(c, claim_, "error", error, now)
+        if row.status == "dead":
+            _give_up(c, claim_.document_id, claim_.step, f"gave up after {claim_.attempt} attempts: {error}")
     return True
 
 
@@ -145,17 +158,19 @@ def extend(engine: Engine, claim_: Claim, lease_seconds: int = 60, *, now: datet
 
 
 def defer(engine: Engine, claim_: Claim, until: datetime, reason: str, *, now: datetime | None = None) -> bool:
-    """Put the step back until `until` without spending an attempt (quota waits). Fenced."""
+    """A quota wait: put the step back until `until` without spending an attempt. Fenced."""
     now = _now(now)
+    why = f"quota wait until {until.isoformat()}: {reason}"
     with engine.begin() as c:
         row = c.execute(text("""
             UPDATE steps SET status = 'queued', run_after = :until, attempts = attempts - 1,
-                             deferrals = deferrals + 1, lease_token = NULL, lease_until = NULL
+                             deferrals = deferrals + 1, lease_token = NULL, lease_until = NULL, last_error = :why
             WHERE id = :id AND lease_token = :token AND status = 'running'
-            RETURNING id"""), {"until": until, "id": claim_.step_id, "token": claim_.lease_token}).first()
+            RETURNING id"""), {"until": until, "why": why, "id": claim_.step_id,
+                                 "token": claim_.lease_token}).first()
         if row is None:
             return False
-        _close_attempt(c, claim_, "error", f"deferred: {reason}", now)
+        _close_attempt(c, claim_, "deferred", why, now)
     return True
 
 
@@ -170,4 +185,5 @@ def dead_letter(engine: Engine, claim_: Claim, error: str, *, now: datetime | No
         if row is None:
             return False
         _close_attempt(c, claim_, "error", error, now)
+        _give_up(c, claim_.document_id, claim_.step, error)
     return True

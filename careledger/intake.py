@@ -70,8 +70,8 @@ def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: byte
                                                   repeat_of=original))
         if original is None:
             enqueue(c, doc_id, FIRST_STEP)
-        audit(c, actor="system", action="document.duplicate" if original else "document.received",
+        audit(c, actor="system", action="document.repeated" if original else "document.received",
               entity_ref=f"document:{doc_id}", document_id=doc_id,
-              reason=f"duplicate of {original}" if original else f"source={verdict.source}")
+              reason=f"repeat of {original}" if original else f"source={verdict.source}")
     write_anchor(engine, settings.data_dir / "audit_anchor")
     return IntakeResult(doc_id, "received", original, None)

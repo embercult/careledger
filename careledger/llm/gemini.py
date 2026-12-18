@@ -38,6 +38,10 @@ class RateLimited(LlmError):
         self.retry_after, self.per_day = retry_after, per_day
 
 
+class NotConfigured(LlmError):
+    """Gemini refused the key or the model (400/401/403/404), or no key is set: another attempt cannot fix it."""
+
+
 class Unavailable(LlmError):
     outcome = "unavailable"
 
@@ -111,7 +115,7 @@ class GeminiClient:
     def __init__(self, engine: Engine, *, model: str, api_key: str, sdk_client=None, timeout_ms: int = 180_000,
                  schema_version: str = "model_read/1"):
         self.engine, self.model, self.timeout_ms, self.schema_version = engine, model, timeout_ms, schema_version
-        if sdk_client is None:
+        if sdk_client is None and api_key:
             from google import genai
 
             sdk_client = genai.Client(api_key=api_key)
@@ -152,6 +156,8 @@ class GeminiClient:
         config = types.GenerateContentConfig(
             **GENERATION_CONFIG, response_json_schema=schema, http_options=types.HttpOptions(timeout=self.timeout_ms))
         contents = [types.Part.from_bytes(data=image_png, mime_type="image/png"), prompt]
+        if self.sdk is None:
+            raise NotConfigured("Gemini refused the key or model: no GEMINI_API_KEY is set")
         start = time.perf_counter()
         try:
             try:
@@ -161,6 +167,8 @@ class GeminiClient:
                     raise _rate_limited(exc, datetime.now(timezone.utc)) from exc
                 if "SAFETY" in str(exc).upper() or "BLOCK" in str(exc).upper():
                     raise Blocked(str(exc)) from exc
+                if exc.code in (400, 401, 403, 404):
+                    raise NotConfigured(f"Gemini refused the key or model ({exc.code}): {exc}") from exc
                 raise LlmError(f"client error {exc.code}: {exc}") from exc
             except errors.ServerError as exc:
                 raise Unavailable(f"{exc.code}: {exc}") from exc

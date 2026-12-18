@@ -29,7 +29,7 @@ def document_trace(engine: Engine, document_id) -> dict:
                          key=lambda x: (STEP_ORDER.get(x.step, 9), x.id)):
             attempts = c.execute(select(a).where(a.c.step_id == st.id).order_by(a.c.id)).all()
             steps.append({"step": st.step, "status": st.status, "attempts": st.attempts, "deferrals": st.deferrals,
-                          "last_error": st.last_error, "output": st.output_ref,
+                          "last_error": st.last_error, "output": st.output_ref, "run_after": _iso(st.run_after),
                           "attempts_detail": [{"attempt": x.attempt, "started_at": _iso(x.started_at),
                                                "ended_at": _iso(x.ended_at), "outcome": x.outcome, "error": x.error,
                                                "worker": x.worker} for x in attempts]})

@@ -52,7 +52,7 @@ def test_defer_does_not_spend_an_attempt(db):
     assert row.run_after == T0 + timedelta(seconds=60)
     with db.connect() as c:
         (att,) = c.execute(select(schema.step_attempts)).all()
-    assert att.outcome == "error" and att.error == "deferred: rate limited"
+    assert att.outcome == "deferred" and att.error.startswith("quota wait until") and att.error.endswith(": rate limited")
 
 
 def test_requeue_revives_dead_steps(db):

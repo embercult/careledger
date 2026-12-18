@@ -37,3 +37,21 @@ def test_timeline_groups_by_loinc(logged_in, db, settings):
     assert labels == {"Urea"}
     brief = logged_in.get("/api/patients/1/brief").json()
     assert [a["label"] for a in brief["lab_tests"]].count("Urea") == 1
+
+
+def test_defer_sets_reason_and_run_after_in_trace(db):
+    from datetime import datetime, timedelta, timezone
+
+    from careledger.runner.queue import claim, defer, enqueue
+    from careledger.trace import document_trace
+    from tests.runner.helpers import make_document
+
+    doc = make_document(db)
+    with db.begin() as c:
+        enqueue(c, doc, "extract")
+    now = datetime.now(timezone.utc)
+    cl = claim(db, "w", now=now)
+    defer(db, cl, now + timedelta(hours=9), "rate limited (per day)", now=now)
+    (step,) = document_trace(db, doc)["steps"]
+    assert step["run_after"] == (now + timedelta(hours=9)).isoformat()
+    assert step["last_error"].startswith("quota wait until") and step["attempts_detail"][0]["outcome"] == "deferred"

@@ -53,6 +53,14 @@ def test_same_file_twice_links_duplicate(logged_in, db, settings, synthetic_pdf)
     assert len(_rows(db, schema.steps)) == 1 and len(_blobs(settings)) == 1
 
 
+def test_repeated_file_audit_says_repeated(logged_in, db, settings, synthetic_pdf):
+    first = _upload(logged_in, synthetic_pdf).json()
+    second = _upload(logged_in, synthetic_pdf).json()
+    events = {(e.action, e.reason) for e in _rows(db, schema.audit_events)}
+    assert ("document.repeated", f"repeat of {first['document_id']}") in events
+    assert not any(a == "document.duplicate" for a, _ in events) and second["repeat_of"]
+
+
 def test_concurrent_duplicate_uploads_link(db, settings, synthetic_pdf):
     from careledger.db import make_engine
 
@@ -143,6 +151,19 @@ def test_every_upload_outcome_is_audited(logged_in, db, settings, synthetic_pdf)
     Image.new("RGB", (300, 300), "white").save(buf, format="PNG")
     _upload(logged_in, buf.getvalue(), "p.png", "image/png")
     actions = [r.action for r in _rows(db, schema.audit_events)]
-    assert actions == ["document.received", "document.duplicate", "document.rejected"]
+    assert actions == ["document.received", "document.repeated", "document.rejected"]
     report = verify_chain(db, settings.data_dir / "audit_anchor")
     assert report.ok and report.anchor_ok is True
+
+
+def test_document_list_says_when_a_quota_wait_ends(logged_in, db, synthetic_pdf):
+    from datetime import datetime, timedelta, timezone
+
+    from careledger.runner.queue import claim, defer
+
+    first = _upload(logged_in, synthetic_pdf).json()
+    now = datetime.now(timezone.utc)
+    cl = claim(db, "w", now=now)
+    defer(db, cl, now + timedelta(hours=9), "rate limited (per day)", now=now)
+    (row,) = [d for d in logged_in.get("/api/documents").json() if d["id"] == first["document_id"]]
+    assert row["waiting_until"] == (now + timedelta(hours=9)).isoformat()

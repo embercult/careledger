@@ -41,6 +41,7 @@ class DocumentRow(BaseModel):
     reports_note: str | None = None
     channel: str = "upload"
     sent_by: str | None = None  # "WhatsApp · Mum" label or the uploader; never a phone number
+    waiting_until: str | None = None  # a quota wait: when the model's free quota returns
 
 
 class RowWord(BaseModel):
@@ -177,6 +178,7 @@ class TraceStep(BaseModel):
     deferrals: int
     last_error: str | None
     output: str | None
+    run_after: str | None = None
     attempts_detail: list[TraceAttempt]
 
 

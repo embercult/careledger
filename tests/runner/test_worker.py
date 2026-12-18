@@ -52,7 +52,8 @@ def test_handler_exception_is_recorded_and_retried(db):
 def test_unknown_step_fails_with_reason(db):
     sid = _enqueue(db, "mystery")
     run_once(db, "w")
-    assert _step(db, sid).last_error == "unknown step 'mystery'"
+    assert _step(db, sid).last_error == "unknown step 'mystery': no worker can run it"
+    assert _step(db, sid).status == "dead"  # a retry cannot make an unknown step known
 
 
 def test_heartbeat_keeps_long_step_leased(db):

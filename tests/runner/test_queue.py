@@ -137,3 +137,57 @@ def test_dead_lettering_an_expired_step_still_claims_the_next(db):
     other = _enqueue(db, run_after=T0 + timedelta(seconds=30))
     got = claim(db, "w", now=T0 + timedelta(seconds=61))
     assert got is not None and got.step_id == other and _step(db, dying).status == "dead"
+
+
+def _doc_status(db, step_id):
+    with db.connect() as c:
+        doc = c.execute(select(schema.steps.c.document_id).where(schema.steps.c.id == step_id)).scalar()
+        status = c.execute(select(schema.documents.c.status).where(schema.documents.c.id == doc)).scalar()
+        gave_up = c.execute(select(schema.audit_events.c.reason).where(
+            schema.audit_events.c.action == "document.gave_up",
+            schema.audit_events.c.entity_ref == f"document:{doc}")).scalars().all()
+    return status, gave_up
+
+
+def test_dead_step_marks_document_could_not_be_read(db):
+    sid = _enqueue(db, max_attempts=1, run_after=T0)
+    c1 = claim(db, "w", now=T0)
+    assert fail(db, c1, "boom", now=T0)
+    status, gave_up = _doc_status(db, sid)
+    assert status == "dead" and gave_up and "noop" in gave_up[0] and "boom" in gave_up[0]
+
+
+def test_lease_lost_on_the_last_attempt_marks_document_could_not_be_read(db):
+    sid = _enqueue(db, max_attempts=1, run_after=T0)
+    assert claim(db, "w", now=T0, lease_seconds=10) is not None
+    assert claim(db, "w2", now=T0 + timedelta(minutes=5)) is None  # the dead step is not re-claimed
+    status, gave_up = _doc_status(db, sid)
+    assert status == "dead" and "lease lost" in gave_up[0]
+
+
+def test_quota_wait_attempt_outcome_is_deferred(db):
+    from careledger.runner.queue import defer
+
+    sid = _enqueue(db, run_after=T0)
+    c1 = claim(db, "w", now=T0)
+    assert defer(db, c1, T0 + timedelta(hours=9), "rate limited (per day)", now=T0)
+    (att,) = _attempts(db, sid)
+    step = _step(db, sid)
+    assert att.outcome == "deferred" and step.last_error.startswith("quota wait until 2026-12-17T21:00")
+    assert step.status == "queued"
+
+
+def test_requeue_resets_deferrals_and_scopes_to_document(db):
+    from sqlalchemy import text
+
+    from careledger.runner.requeue import requeue
+
+    a, b = _enqueue(db, step="extract"), _enqueue(db, step="extract")
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET status = 'dead', attempts = 5, deferrals = 30"))
+        c.execute(text("UPDATE documents SET status = 'dead'"))
+    doc_a = _step(db, a).document_id
+    assert requeue(db, "extract", document_id=doc_a) == 1
+    sa, sb = _step(db, a), _step(db, b)
+    assert (sa.status, sa.attempts, sa.deferrals) == ("queued", 0, 0) and sb.status == "dead"
+    assert _doc_status(db, a)[0] == "processing" and _doc_status(db, b)[0] == "dead"

@@ -13,6 +13,15 @@ export const REJECT_REASONS: Record<string, string> = {
   too_large: "That file is larger than 20 MB.",
 };
 
+export const REPEATED_FILE = "Same file as earlier, not read again";
+
+export function quotaWait(until: string): string {
+  const at = new Date(until);
+  const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day = at.toDateString() === new Date().toDateString() ? "" : ` on ${at.toLocaleDateString()}`;
+  return `Waiting for model quota, resumes about ${time}${day}`;
+}
+
 export const DOC_STATUS: Record<string, string> = {
   received: "Waiting to be read",
   processing: "Being read",

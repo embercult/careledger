@@ -80,3 +80,21 @@ test("a file sent on WhatsApp says so and names the family member, not the numbe
   renderApp("/");
   expect(await screen.findByText("WhatsApp · Mum")).toBeInTheDocument();
 });
+
+test("a document waiting for model quota says when it resumes", async () => {
+  setup([doc({ status: "processing", waiting_until: "2026-12-19T08:05:00+00:00" })]);
+  renderApp("/");
+  const row = await screen.findByRole("row", { name: /synthetic/i });
+  const when = new Date("2026-12-19T08:05:00+00:00").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  expect(within(row).getByText(new RegExp(`waiting for model quota, resumes .*${when}`, "i"))).toBeInTheDocument();
+});
+
+test("a repeated file is not polled and says it is not read again", async () => {
+  inboxConfig.pollMs = 50;
+  const server = setup([doc({ id: "d2", status: "received", repeat_of: "d1" })]);
+  renderApp("/");
+  const row = await screen.findByRole("row", { name: /synthetic/i });
+  expect(within(row).getByText(/same file as earlier, not read again/i)).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 200));
+  expect(server.calls.filter((c) => c.path === "/api/documents").length).toBe(1);
+});

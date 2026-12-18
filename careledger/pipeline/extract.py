@@ -7,17 +7,18 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import Engine
 
 from careledger import schema
 from careledger.audit import append as audit, write_anchor
 from careledger.grounding import RowCheck, check_row, row_slopes
-from careledger.llm.gemini import BadJson, Blocked, DemoMiss, GeminiClient, RateLimited, SourceNotApproved, Truncated
+from careledger.llm.gemini import (BadJson, Blocked, DemoMiss, GeminiClient, NotConfigured, RateLimited,
+                                   SourceNotApproved, Truncated)
 from careledger.llm.model_read import READ_A_SCHEMA, build_prompt
 from careledger.pipeline.words import load_words
 from careledger.runner.fencing import StepHandled, fenced
@@ -25,7 +26,7 @@ from careledger.runner.queue import Claim, dead_letter, defer
 from careledger.words import Word
 
 ClientFactory = Callable[[Engine], GeminiClient]
-MAX_DEFERRALS = 48  # ~2 days of per-day quota waits, or 48 minutes of per-minute ones; then give up visibly
+QUOTA_WAIT_LIMIT = timedelta(hours=72)  # from the first quota wait: two daily resets missed, then give up visibly
 UNREADABLE = (Blocked, Truncated, BadJson)
 
 
@@ -130,13 +131,19 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
             results[p.id] = _read_page(client, claim, attempt_id, p, words_by_page[p.id],
                                        (data_dir / p.image_ref).read_bytes())
     except RateLimited as exc:
+        now = datetime.now(timezone.utc)
         with engine.connect() as c:
-            deferrals = c.execute(select(schema.steps.c.deferrals).where(schema.steps.c.id == claim.step_id)).scalar()
-        if deferrals >= MAX_DEFERRALS:
-            dead_letter(engine, claim, f"quota: deferred {deferrals} times, still rate limited ({exc})")
+            first = c.execute(select(func.min(schema.step_attempts.c.started_at)).where(
+                schema.step_attempts.c.step_id == claim.step_id,
+                schema.step_attempts.c.outcome == "deferred")).scalar()
+        if first is not None and now - first >= QUOTA_WAIT_LIMIT:
+            dead_letter(engine, claim, f"quota: still rate limited 72 h after the first quota wait ({exc})")
             raise StepHandled("quota exhausted") from exc
-        defer(engine, claim, datetime.now(timezone.utc) + exc.retry_after, str(exc))
+        defer(engine, claim, now + exc.retry_after, str(exc))
         raise StepHandled("deferred for quota") from exc
+    except NotConfigured as exc:  # a wrong key or model: retrying for 13 minutes would only hide it
+        dead_letter(engine, claim, str(exc))
+        raise StepHandled("Gemini not configured") from exc
     except SourceNotApproved as exc:
         dead_letter(engine, claim, f"source_not_approved: {exc}")
         raise StepHandled("source not approved") from exc

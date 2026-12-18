@@ -392,6 +392,8 @@ export interface components {
             status: string;
             /** Uploaded By */
             uploaded_by: string | null;
+            /** Waiting Until */
+            waiting_until?: string | null;
         };
         /** GroupingBody */
         GroupingBody: {
@@ -591,6 +593,8 @@ export interface components {
             last_error: string | null;
             /** Output */
             output: string | null;
+            /** Run After */
+            run_after?: string | null;
             /** Status */
             status: string;
             /** Step */

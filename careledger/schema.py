@@ -10,7 +10,7 @@ metadata = MetaData()
 SOURCE = Enum("synthetic", "public_dataset", "none", name="document_source")
 DOC_STATUS = Enum("received", "rejected", "processing", "done", "dead", name="document_status")
 STEP_STATUS = Enum("queued", "running", "done", "dead", name="step_status")
-OUTCOME = Enum("ok", "error", "lease_lost", name="attempt_outcome")
+OUTCOME = Enum("ok", "error", "lease_lost", "deferred", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
 VALUE_STATUS = Enum("extracted", "auto_checked", "needs_review", "verified", "rejected", "replaced",
                    "already_shown", name="value_status")

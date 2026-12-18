@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ChangeEvent, type DragEvent, useState } from "react";
 import { api, type DocumentRow, unwrap } from "../api/client";
-import { DOC_STATUS, reasonText } from "../copy";
+import { DOC_STATUS, quotaWait, REPEATED_FILE, reasonText } from "../copy";
 import "./inbox.css";
 
 export const inboxConfig = { pollMs: 3000 };
@@ -17,7 +17,9 @@ export function InboxPage() {
   const docs = useQuery({
     queryKey: ["documents"],
     queryFn: async () => unwrap(await api.GET("/api/documents")),
-    refetchInterval: (q) => ((q.state.data ?? []).some((d) => BUSY.has(d.status)) ? inboxConfig.pollMs : false),
+    // a repeated file is never read again, so it is not busy whatever its status says
+    refetchInterval: (q) => ((q.state.data ?? []).some((d) => !d.repeat_of && BUSY.has(d.status))
+      ? inboxConfig.pollMs : false),
   });
 
   async function upload(file: File) {
@@ -81,8 +83,8 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
             <td>{new Date(d.received_at).toLocaleString()}</td>
             <td>{d.source === "public_dataset" ? "public dataset" : d.source}</td>
             <td>
-              {DOC_STATUS[d.status] ?? d.status}
-              {d.repeat_of && <span className="muted"> · the same file was received earlier</span>}
+              {d.repeat_of ? REPEATED_FILE : (DOC_STATUS[d.status] ?? d.status)}
+              {d.waiting_until && <span className="muted"> · {quotaWait(d.waiting_until)}</span>}
               {d.reports_note && <span className="muted"> · {d.reports_note}</span>}
               {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
             </td>
