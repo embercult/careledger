@@ -19,7 +19,8 @@ from careledger import schema
 from careledger.data import load_lab_tests
 from careledger.generator import PATIENTS, ground_truth, make_report, render_pdf
 from careledger.intake import ingest
-from careledger.pipeline.extract import handle_extract
+from careledger.llm.model_read import SCHEMA_VERSION
+from careledger.pipeline.extract import date_word_ids, handle_extract
 from careledger.pipeline.pages import handle_pages
 from careledger.pipeline.words import handle_words
 from careledger.route import handle_route
@@ -47,7 +48,7 @@ def value_word(words, label: str, value_text: str, used: set):
 class GroundTruthClient:
     """Answers model read from the generator's ground truth, citing the page's real word ids."""
 
-    model, schema_version = "ground-truth", "model_read/1"
+    model, schema_version = "ground-truth", SCHEMA_VERSION
 
     def __init__(self, engine: Engine, truths: dict[uuid.UUID, dict]):
         self.engine, self.truths = engine, truths
@@ -70,6 +71,8 @@ class GroundTruthClient:
                          "value_ids": [value.word_id], "unit_ids": [w.word_id for w in unit], "range_ids": []})
         head = (truth.get("page_headers") or {}).get(page_no) or truth
         return {"doc_type": "lab_report", "lab_name": head["lab_name"], "collection_date": head["collection_date"],
+                "collection_date_ids": date_word_ids(sorted(words, key=lambda w: (round(w.y0 / 8), w.x0)),
+                                                     head["collection_date"]),
                 "report_date": head["report_date"], "patient": {"name": (head.get("patient") or {}).get("name", "")},
                 "rows": rows}
 

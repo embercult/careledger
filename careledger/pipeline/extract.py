@@ -46,6 +46,33 @@ def parse_report_date(s: str | None) -> date | None:
         return None
 
 
+def _word_id(w) -> str:
+    return getattr(w, "word_id", None) or w.id
+
+
+def date_word_ids(words, date_text: str | None) -> list[str]:
+    """The ids of the word(s) on the page that print `date_text` (preferring the one after "Collected")."""
+    target = parse_report_date(date_text)
+    if target is None:
+        return []
+    seq = list(words)
+    for size in (1, 2, 3):
+        hits = [i for i in range(len(seq) - size + 1)
+                if parse_report_date(" ".join(w.text for w in seq[i:i + size])) == target]
+        if hits:
+            best = next((i for i in hits if i and "collect" in seq[i - 1].text.lower()), hits[0])
+            return [_word_id(w) for w in seq[best:best + size]]
+    return []
+
+
+def date_grounded(words: dict[str, Word], ids: list[str], date_text: str | None) -> bool:
+    """The collection date is grounded when the words it cites exist and say the same date."""
+    target = parse_report_date(date_text)
+    if target is None or not ids or any(i not in words for i in ids):
+        return False
+    return parse_report_date(" ".join(words[i].text for i in ids)) == target
+
+
 def _check(rows: list[dict], words: dict[str, Word], image_page: bool) -> list[RowCheck]:
     slopes = row_slopes(rows, words) if image_page else [None] * len(rows)
     return [check_row(r, words, image_page=image_page, slope=s) for r, s in zip(rows, slopes)]
@@ -157,6 +184,9 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
             a = res["answer"] or {}
             head = {"lab_name": a.get("lab_name") or "", "collection_date": a.get("collection_date") or "",
                     "report_date": a.get("report_date") or "", "patient_name": (a.get("patient") or {}).get("name") or ""}
+            if res["answer"]:
+                head["collection_date_grounded"] = date_grounded(words_by_page[pid], a.get("collection_date_ids") or [],
+                                                                 a.get("collection_date"))
             c.execute(update(schema.pages).where(schema.pages.c.id == pid)
                       .values(header=head if res["answer"] and any(head.values()) else None))
         if report_id is None:

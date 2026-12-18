@@ -23,7 +23,7 @@ from careledger.grounding import normalise_token
 from careledger.normalise import load_units, normalise
 from careledger.pipeline.words import load_words
 from careledger.table_read import agree, match_row, parse_table, table_header
-from careledger.validate import abnormal, date_ok, flag_consistent, plausible
+from careledger.validate import Check, abnormal, date_ok, flag_consistent, plausible
 
 GATES = ("approved_source", "grounded", "unit_matches_evidence", "table_read_agrees", "exact_alias_loinc", "unit_valid",
          "value_plausible", "flag_consistent", "dates_valid", "layout_trusted", "patient_resolved", "grouping_certain",
@@ -106,6 +106,16 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     else:
         layout_detail = "layout not yet trusted (k=3)"
     dates = date_ok(rep.collection_date, rep.report_date)
+    if dates.result == "pass":
+        from careledger.pipeline.extract import parse_report_date
+
+        heads = conn.execute(select(schema.pages.c.header).join(
+            schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id).where(
+            schema.report_pages.c.report_id == report_id)).scalars().all()
+        if not any(h and h.get("collection_date_grounded") and parse_report_date(h.get("collection_date"))
+                   == rep.collection_date for h in heads):
+            dates = Check("fail", "collection date not printed on the page: its words were not cited, "
+                                  "or they say another date")
     summary = RouteSummary()
 
     # Descriptive columns (lab_test, LOINC, canonical value) for values people already decided, e.g. verified

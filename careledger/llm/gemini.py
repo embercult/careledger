@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 
 from careledger import schema as tables
+from careledger.llm.model_read import SCHEMA_VERSION
 
 TIMEOUTS = (httpx.TimeoutException, httpx2.TimeoutException)  # google-genai 3.x uses httpx2 by default
 GENERATION_CONFIG = {"temperature": 0, "response_mime_type": "application/json", "max_output_tokens": 32768}
@@ -113,7 +114,7 @@ def _rate_limited(exc: errors.ClientError, now: datetime) -> RateLimited:
 
 class GeminiClient:
     def __init__(self, engine: Engine, *, model: str, api_key: str, sdk_client=None, timeout_ms: int = 180_000,
-                 schema_version: str = "model_read/1"):
+                 schema_version: str = SCHEMA_VERSION):
         self.engine, self.model, self.timeout_ms, self.schema_version = engine, model, timeout_ms, schema_version
         if sdk_client is None and api_key:
             from google import genai

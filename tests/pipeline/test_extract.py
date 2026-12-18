@@ -47,7 +47,10 @@ def answer_from_truth(db, doc, truth, page_no, *, wrong_value_for: int | None = 
         rows.append({"label_raw": r["label"], "value_raw": value_raw, "unit_raw": r["unit"], "range_raw": r["range_text"],
                      "flag_raw": r["flag"], "label_ids": [w.word_id for w in sorted(label, key=lambda w: w.x0)],
                      "value_ids": value_ids, "unit_ids": [w.word_id for w in unit][:1], "range_ids": []})
+    from careledger.pipeline.extract import date_word_ids
+
     return {"doc_type": "lab_report", "lab_name": truth["lab_name"], "collection_date": truth["collection_date"],
+            "collection_date_ids": date_word_ids(words, truth["collection_date"]),
             "report_date": truth["report_date"], "patient": {"name": ""}, "rows": rows}
 
 
@@ -311,3 +314,41 @@ def test_ocr_unit_that_disagrees_with_the_model_is_evidence_not_the_shown_unit(d
     first = _report_values(db)[0]
     assert first.unit_text is None and first.unit_raw
     assert first.gates["unit_matches_evidence"] == {"result": "fail", "page_text": "7p/6"}
+
+
+def _headers(db):
+    return [h for (h,) in _q(db, "SELECT header FROM pages ORDER BY page_no")]
+
+
+def test_collection_date_is_grounded_only_when_its_words_say_it(db, settings, report18):
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    good = answer_from_truth(db, doc, truth, 1)
+    elsewhere = {**answer_from_truth(db, doc, truth, 2), "collection_date_ids": good["rows"][0]["value_ids"]}
+    sdk = FakeSdk(response(good), response(elsewhere))
+    handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir, client_factory=_factory(sdk))
+    h1, h2 = _headers(db)
+    assert h1["collection_date_grounded"] is True and h2["collection_date_grounded"] is False
+
+
+def test_grounded_date_in_another_format_passes():
+    from careledger.pipeline.extract import date_grounded
+    from careledger.words import Word
+
+    words = {"w1": Word("w1", "Collected:", 0, 0, 1, 1), "w2": Word("w2", "15/02/2026", 2, 0, 3, 1)}
+    assert date_grounded(words, ["w2"], "15 Feb 2026") and not date_grounded(words, ["w2"], "16 Feb 2026")
+    assert not date_grounded(words, [], "15/02/2026") and not date_grounded(words, ["w9"], "15/02/2026")
+
+
+def test_ungrounded_collection_date_blocks_auto_check(db, settings, report18):
+    from careledger.route import handle_route
+
+    pdf, truth = report18
+    doc = _prepare(db, settings, pdf)
+    a1, a2 = (answer_from_truth(db, doc, truth, n) for n in (1, 2))
+    a1["collection_date_ids"], a2["collection_date_ids"] = [], []
+    handle_extract(db, claim_step(db, "extract"), data_dir=settings.data_dir,
+                   client_factory=_factory(FakeSdk(response(a1), response(a2))))
+    handle_route(db, claim_step(db, "route"))
+    gates = [f.gates["dates_valid"] for f in _report_values(db)]
+    assert all(g["result"] == "fail" and "not printed" in g["detail"] for g in gates), gates[0]

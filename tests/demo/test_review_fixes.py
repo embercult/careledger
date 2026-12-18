@@ -59,7 +59,7 @@ def test_an_unreadable_answer_is_recorded_and_replayed_as_unreadable(db, setting
     from careledger.llm.gemini import Truncated
 
     class Broken:
-        model, schema_version = "m", "model_read/1"
+        model, schema_version = "m", "model_read/2"
 
         def generate_json(self, **kw):
             raise Truncated("MAX_TOKENS")
@@ -78,7 +78,7 @@ def test_record_never_leaves_a_partial_pack(db, settings, tmp_path):
     from careledger.llm.gemini import RateLimited
 
     class Busy:
-        model, schema_version = "m", "model_read/1"
+        model, schema_version = "m", "model_read/2"
 
         def generate_json(self, **kw):
             from datetime import timedelta

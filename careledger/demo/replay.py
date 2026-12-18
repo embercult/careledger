@@ -17,6 +17,7 @@ from PIL import Image
 from sqlalchemy import insert, select
 
 from careledger import schema as tables
+from careledger.llm.model_read import SCHEMA_VERSION
 from careledger.llm.gemini import (
     BadJson,
     Blocked,
@@ -97,7 +98,7 @@ class ReplayClient:
             raise ValueError(f"the demo pack mixes models: {sorted(m or '?' for m in models)}")
         self.model = model or next(iter(models), None) or "none"
         versions = {r.get("schema_version") for r in self.pack.values()} - {None}
-        self.schema_version = schema_version or next(iter(versions), None) or "model_read/1"
+        self.schema_version = schema_version or next(iter(versions), None) or SCHEMA_VERSION
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:

@@ -14,7 +14,7 @@ def test_recorded_pack_replays_the_demo_files_into_an_empty_database(db, setting
         c.execute(text("SET LOCAL session_replication_role = replica"))
         c.execute(text("TRUNCATE documents, pages, words, reports, report_pages, report_values, review_queue, steps, "
                        "step_attempts, llm_calls, llm_cache, audit_events, layouts CASCADE"))
-    load(db, settings, files, client=ReplayClient(db, pack, model="ground-truth", schema_version="model_read/1"))
+    load(db, settings, files, client=ReplayClient(db, pack, model="ground-truth", schema_version="model_read/2"))
     with db.connect() as c:
         report_values = c.execute(text("SELECT count(*) FROM report_values")).scalar()
         misses = c.execute(text("SELECT count(*) FROM llm_calls WHERE outcome = 'demo_miss'")).scalar()
@@ -66,7 +66,7 @@ def test_load_refuses_when_the_pack_does_not_match_the_files(db, settings, tmp_p
            client_factory=lambda e, truths: GroundTruthClient(e, truths))
     other = demo_files(tmp_path / "files", settings.qr_secret, only=["basic_2"])
     with pytest.raises(IncompleteRecording, match="does not match the demo files"):
-        load(db, settings, other, client=ReplayClient(db, pack, schema_version="model_read/1"))
+        load(db, settings, other, client=ReplayClient(db, pack, schema_version="model_read/2"))
 
 
 def test_recording_model_ignores_the_environment(monkeypatch):
