@@ -316,3 +316,9 @@ test("the patient question can answer not one of ours", async () => {
   await userEvent.click(await screen.findByRole("button", { name: /not one of ours/i }));
   await waitFor(() => expect(posted(server, "/not-ours")).toHaveLength(1));
 });
+
+test("a test printed twice on the page says so", async () => {
+  setup(valueItem({ printed_times: 2 }));
+  renderApp("/review");
+  expect(await screen.findByText(/printed 2 times on this page/i)).toBeInTheDocument();
+});

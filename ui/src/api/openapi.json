@@ -1297,6 +1297,11 @@
       "title": "Page Width Px",
       "type": "integer"
      },
+     "printed_times": {
+      "default": 1,
+      "title": "Printed Times",
+      "type": "integer"
+     },
      "range_raw": {
       "anyOf": [
        {

@@ -28,14 +28,14 @@ def test_grounded_unique_name_is_assigned():
 def test_ambiguous_or_ungrounded_name_is_not_assigned():
     twins = PATIENTS + [SimpleNamespace(id=3, display_name="Sushila Devi (aunt)", name_variants=["Sushila Devi"])]
     words = _line(100, "Patient", "Name:", "Sushila", "Devi")
-    assert match_patient("Sushila Devi", words, twins) == (None, "ambiguous: matches 2 parents")
+    assert match_patient("Sushila Devi", words, twins) == (None, "ambiguous: matches 2 patients")
     assert match_patient("Sushila Devi", _line(100, "Patient", "Name:", "Ramesh", "Kumar"), PATIENTS) == \
         (None, "header name 'Sushila Devi' is not on the page")
 
 
 def test_unknown_name_is_not_assigned():
     words = _line(100, "Patient", "Name:", "Anita", "Rao")
-    assert match_patient("Anita Rao", words, PATIENTS) == (None, "header name 'Anita Rao' matches no parent")
+    assert match_patient("Anita Rao", words, PATIENTS) == (None, "header name 'Anita Rao' matches no patient")
     assert match_patient("", words, PATIENTS) == (None, "no patient name in the header")
 
 

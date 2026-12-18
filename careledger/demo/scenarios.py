@@ -211,5 +211,5 @@ def resent(engine, settings) -> dict:
                                 "WHERE report_id = :r"), {"r": dup.id}).one()
     return {"original_report": orig, "resent_of": dup.resent_of, "values": counts[0], "already_shown": counts[1],
             "story": [f"The same report arrived twice, as two different files ({first} and {second}).",
-                      (f"Same lab, date, parent and all {counts[0]} values: the second is linked to the first and its "
+                      (f"Same lab, date, patient and all {counts[0]} values: the second is linked to the first and its "
                       f"{counts[1]} values are not shown again. The Inbox says so.")]}

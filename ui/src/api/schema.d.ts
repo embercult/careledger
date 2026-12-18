@@ -736,6 +736,11 @@ export interface components {
             page_no: number;
             /** Page Width Px */
             page_width_px: number;
+            /**
+             * Printed Times
+             * @default 1
+             */
+            printed_times: number;
             /** Range Raw */
             range_raw: string | null;
             /** Report Id */

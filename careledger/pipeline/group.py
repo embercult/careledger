@@ -3,11 +3,11 @@
 Extract writes one provisional report per document. The group step, run at the start of `route`, then:
 1. splits the document's pages into reports by each page's header (lab, collection date, patient name); a page
    without a header continues the report before it;
-2. chooses the parent from the header when the name is unique and printed on the page (patient_match);
-3. compares each new report's content with earlier reports: an exact match (same lab, collection date, parent and
-   every label/value pair) is a resent report: its values are already shown, so they are hidden; the same lab, date and parent with some values changed
+2. chooses the patient from the header when the name is unique and printed on the page (patient_match);
+3. compares each new report's content with earlier reports: an exact match (same lab, collection date, patient and
+   every label/value pair) is a resent report: its values are already shown, so they are hidden; the same lab, date and patient with some values changed
    is an amendment: its unchanged values are hidden (already shown) and its changed values go to review;
-4. otherwise, if an earlier report from another document has the same lab, collection date and parent, arrived
+4. otherwise, if an earlier report from another document has the same lab, collection date and patient, arrived
    within 72 h and shares no test with it, asks a person "same report?" (e.g. a report sent as two photos).
 Every automatic decision is audited as worker:group, and a person can override it. The step is idempotent:
 a report it has formed is marked `grouped` and never formed twice.
@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.engine import Connection
@@ -35,7 +36,11 @@ ACTOR = "worker:group"
 def _key(h: dict | None) -> tuple | None:
     if not h:
         return None
-    key = (" ".join((h.get("lab_name") or "").casefold().split()), (h.get("collection_date") or "").strip(),
+    from careledger.pipeline.extract import parse_report_date
+
+    raw_date = (h.get("collection_date") or "").strip()
+    date = parse_report_date(raw_date) or raw_date  # one date printed two ways is still one report
+    key = (" ".join((h.get("lab_name") or "").casefold().split()), date,
            normalise_name((h.get("patient") or {}).get("name") if "patient" in h else h.get("patient_name")))
     # A lab letterhead alone (no date, no name) is a continuation page, not a new report.
     return key if key[1] or key[2] else None
@@ -131,8 +136,8 @@ def _who(rep) -> str:
 
 
 def _identity(rep) -> tuple | None:
-    """(lab, collection date, parent) — or None when any is unknown: then nothing is linked or hidden, because
-    two parents' same-day reports from one lab must never be taken for each other (decision 065)."""
+    """(lab, collection date, patient) — or None when any is unknown: then nothing is linked or hidden, because
+    two patients' same-day reports from one lab must never be taken for each other (decision 065)."""
     if not _norm(rep.lab_name) or rep.collection_date is None or not (rep.patient_id or normalise_name(rep.header_name)):
         return None
     return _norm(rep.lab_name), rep.collection_date, _who(rep)
@@ -185,7 +190,10 @@ def _link_copies(conn, report_id, document_id) -> None:
     pairs = _pairs(conn, report_id)
     sig = content_signature(rep.lab_name, rep.collection_date, _who(rep), pairs) if ident else None
     conn.execute(update(r).where(r.c.id == report_id).values(content_signature=sig))
-    if ident is None or not pairs:
+    if ident is None:
+        _ask_about_headerless(conn, rep, pairs, document_id)
+        return
+    if not pairs:
         return
     # Two workers grouping two copies at once must see each other: one lock per (lab, date).
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"group|{ident[0]}|{ident[1]}"})
@@ -199,7 +207,7 @@ def _link_copies(conn, report_id, document_id) -> None:
         conn.execute(update(ri).where(ri.c.report_id == report_id, ri.c.resolved_at.is_(None),
                                       ri.c.kind.in_(("value", "patient"))).values(resolved_at=_now()))
         audit(conn, actor=ACTOR, action="report.resent", entity_ref=f"report:{report_id}",
-              document_id=document_id, reason=f"same lab, date, parent and all {len(pairs)} values as report:{original.id}")
+              document_id=document_id, reason=f"same lab, date, patient and all {len(pairs)} values as report:{original.id}")
         return
     candidates = [e for e in conn.execute(select(r).where(r.c.id != report_id, r.c.resent_of.is_(None),
                                                           r.c.grouped.is_(True), r.c.collection_date == rep.collection_date)
@@ -221,7 +229,7 @@ def _link_copies(conn, report_id, document_id) -> None:
         _hide(conn, same)
         conn.execute(update(r).where(r.c.id == report_id).values(amends=e.id))
         audit(conn, actor=ACTOR, action="report.amends", entity_ref=f"report:{report_id}", document_id=document_id,
-              reason=f"amends report:{e.id}; changed: {', '.join(changed)}; {len(same)} unchanged values already shown")
+              reason=f"amends report:{e.id}; {len(changed)} tests changed; {len(same)} unchanged values already shown")
         return
     for e in candidates:
         if e.document_id == rep.document_id or abs((rep.created_at - e.created_at).total_seconds()) > SAME_REPORT_WINDOW_S:
@@ -229,14 +237,43 @@ def _link_copies(conn, report_id, document_id) -> None:
         if {lbl for lbl, _ in pairs} & {lbl for lbl, _ in _pairs(conn, e.id)}:
             continue  # a test printed in both is not a continuation
         conn.execute(insert(ri).values(kind="grouping", report_id=report_id, other_report_id=e.id,
-                                       reason="same_report: same lab, collection date and parent, no test in common"))
+                                       reason="same_report: same lab, collection date and patient, no test in common"))
         audit(conn, actor=ACTOR, action="report.grouping_asked", entity_ref=f"report:{report_id}",
               document_id=document_id, reason=f"same report as report:{e.id}?")
         return
 
 
+def _ask_whose_report(conn, report_id) -> None:
+    """Values coming back on a report with no patient need "whose report is this?" asked again."""
+    rep = conn.execute(select(r.c.patient_id).where(r.c.id == report_id)).first()
+    if rep is None or rep.patient_id is not None:
+        return
+    if conn.execute(select(ri.c.id).where(ri.c.report_id == report_id, ri.c.kind == "patient",
+                                          ri.c.resolved_at.is_(None))).first() is None:
+        conn.execute(insert(ri).values(kind="patient", report_id=report_id, reason="choose_patient"))
+
+
+def _ask_about_headerless(conn, rep, pairs, document_id) -> None:
+    """A file with no header of its own (the second photo of a report): ask whether it continues the newest report
+    from another file received in the last 72 h, whoever's it is. Nothing is linked without a person's answer."""
+    if _norm(rep.lab_name) or rep.collection_date is not None or normalise_name(rep.header_name) or not pairs:
+        return
+    if conn.execute(select(ri.c.id).where(ri.c.report_id == rep.id, ri.c.kind == "grouping")).first():
+        return
+    newest = conn.execute(select(r).where(r.c.id != rep.id, r.c.document_id != rep.document_id,
+                                          r.c.resent_of.is_(None), r.c.grouped.is_(True),
+                                          r.c.created_at >= rep.created_at - timedelta(seconds=SAME_REPORT_WINDOW_S))
+                          .order_by(r.c.created_at.desc()).limit(1)).first()
+    if newest is None:
+        return
+    conn.execute(insert(ri).values(kind="grouping", report_id=rep.id, other_report_id=newest.id,
+                                   reason="same_report: this file has no header of its own"))
+    audit(conn, actor=ACTOR, action="report.grouping_asked", entity_ref=f"report:{rep.id}",
+          document_id=document_id, reason=f"same report as report:{newest.id}? (no header)")
+
+
 def unlink_copies(conn, report_id, actor: str, why: str) -> list:
-    """Show again what was hidden on this report and on reports linked to it (after a parent change or a
+    """Show again what was hidden on this report and on reports linked to it (after a patient change or a
     rejection made the link wrong): their hidden values return to review, audited one by one. Returns the reports
     touched, for re-routing."""
     touched = [report_id] + list(conn.execute(select(r.c.id).where(
@@ -249,6 +286,8 @@ def unlink_copies(conn, report_id, actor: str, why: str) -> list:
             conn.execute(insert(ri).values(kind="value", value_id=fid, report_id=rid, reason="unlinked"))
             audit(conn, actor=actor, action="value.shown_again", entity_ref=f"value:{fid}", document_id=doc, reason=why)
         conn.execute(update(r).where(r.c.id == rid).values(resent_of=None, amends=None))
+        if hidden:
+            _ask_whose_report(conn, rid)
     return touched
 
 
@@ -264,4 +303,6 @@ def show_label_again(conn, report_id, label: str, actor: str, why: str) -> list:
             conn.execute(insert(ri).values(kind="value", value_id=x.id, report_id=rid, reason="unlinked"))
             audit(conn, actor=actor, action="value.shown_again", entity_ref=f"value:{x.id}", document_id=doc, reason=why)
             out.append(rid)
+        if rid in out:
+            _ask_whose_report(conn, rid)
     return out

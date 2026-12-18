@@ -187,13 +187,13 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             "flag_consistent": flag_check.as_gate(),
             "dates_valid": dates.as_gate(),
             "layout_trusted": _g("pass" if trusted else "fail", layout_detail),
-            "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "parent not chosen"),
+            "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "patient not chosen"),
             "grouping_certain": grouping_gate(report_value),
             "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
             "pixels_agree": gates.get("pixels_agree") or _g("fail", "pixels not read"),
         })
         always = {"image_page": not text_page,
-                  # moved to another report or parent, or un-hidden: a person looks again before it shows
+                  # moved to another report or patient, or un-hidden: a person looks again before it shows
                   "regrouped": report_value.id in regrouped,
                   # abnormal if EITHER read says so: one model misread must not hide a lab's flag
                   "abnormal": abnormal(n.value_num, report_value.range_raw, report_value.flag_raw)

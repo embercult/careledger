@@ -71,6 +71,7 @@ class ValueView(BaseModel):
     gates: dict[str, Any]
     status: str
     version: int
+    printed_times: int = 1  # the same test name printed this many times on the page
 
 
 class PageRef(BaseModel):

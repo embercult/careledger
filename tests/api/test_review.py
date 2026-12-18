@@ -208,3 +208,14 @@ def test_patient_item_carries_the_first_page(logged_in, db, settings):
     _, report, page, _ = seed_report(db, settings, n=0, patient=None)
     item = logged_in.get("/api/review/next").json()
     assert item["kind"] == "patient" and item["page"]["page_id"] == page and item["page"]["page_width_px"] == 1654
+
+
+def test_value_view_counts_printed_times(db, settings):
+    from careledger.review import value_view
+
+    _, report, page, report_values = seed_report(db, settings, n=2)
+    with db.begin() as c:  # the same test printed again on the page (e.g. in S.I. units)
+        c.execute(text("UPDATE report_values SET label_text = 'Test0', label_raw = 'Test0' WHERE id = :v"),
+                  {"v": report_values[1]})
+    with db.connect() as c:
+        assert value_view(c, report_values[0])["printed_times"] == 2

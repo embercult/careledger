@@ -30,3 +30,4 @@ rect.crop { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray
 .grouping-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grouping-page { margin: 0; }
 .grouping-page figcaption { margin-bottom: 4px; }
+.value-panel .hint { background: #fff4e0; color: #6b3d00; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.9rem; }

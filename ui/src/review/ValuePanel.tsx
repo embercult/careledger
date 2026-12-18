@@ -83,6 +83,10 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
           Check the highlighted page carefully before accepting it.
         </div>
       )}
+      {reportValue.printed_times > 1 && (
+        <p className="hint">This test is printed {reportValue.printed_times} times on this page (an older column, or
+          another unit): check this is the current result.</p>
+      )}
       {whyReview(reportValue.gates).length > 0 && (
         <div className="why">
           <p className="muted">Why this needs your review:</p>

@@ -418,3 +418,73 @@ def test_an_amendment_does_not_count_towards_layout_trust(db, settings, tmp_path
             review.verify(db, x.id, 1, version=x.version)
     [amend] = [r for r in _reports(db, amend.document_id)]
     assert amend.trust_counted is False
+
+
+def test_date_formats_do_not_split_a_report():
+    assert split_pages([H, {**H, "collection_date": "01-02-2025"}]) == [[1, 2]]
+    assert split_pages([H, {**H, "collection_date": "01 Feb 2025"}]) == [[1, 2]]
+    no_name = {"lab_name": "Lab", "collection_date": "01/02/2025", "patient": {"name": ""}}
+    assert split_pages([H, no_name]) == [[1], [2]]  # a missing name still starts a new report: a person is asked
+
+
+def _unread(truth):
+    return {**truth, "patient": {"name": ""}, "page_headers": {
+        k: {**v, "patient": {"name": ""}} for k, v in (truth.get("page_headers") or {}).items()}}
+
+
+def test_assigning_a_patient_links_a_resent_report(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(41)
+    truths = {}
+    first = _reports(db, _run(db, settings, _pdf(tmp_path, a, "first"), ground_truth(a), truths))[0]
+    copy_doc = _run(db, settings, _pdf(tmp_path, _resent(a), "copy"), _unread(ground_truth(_resent(a))), truths)
+    copy = _reports(db, copy_doc)[0]
+    assert first.patient_id is not None and copy.patient_id is None and copy.resent_of is None
+    review.assign_patient(db, copy.id, first.patient_id, 1)
+    copy = _reports(db, copy_doc)[0]
+    assert copy.resent_of == first.id
+    assert {x.status for x in _report_values(db, copy.id)} == {"already_shown"}
+
+
+def test_shown_again_values_of_an_unassigned_resend_reopen_whose_report(db, settings, tmp_path):
+    from careledger import review
+
+    _users(db)
+    a = _spec(42)
+    truths = {}
+    first = _reports(db, _run(db, settings, _pdf(tmp_path, a, "first"), ground_truth(a), truths))[0]
+    copy_doc = _run(db, settings, _pdf(tmp_path, _resent(a), "copy"), ground_truth(_resent(a)), truths)
+    copy = _reports(db, copy_doc)[0]
+    assert copy.resent_of == first.id
+    with db.begin() as c:  # the copy's patient is not known (e.g. it was linked before the patient was cleared)
+        c.execute(text("UPDATE reports SET patient_id = NULL WHERE id = :r"), {"r": copy.id})
+    victim = _report_values(db, first.id)[0]
+    review.reject(db, victim.id, 1, version=victim.version, reason="not_a_test_result")
+    with db.connect() as c:
+        open_patient = c.execute(text("SELECT count(*) FROM review_queue WHERE report_id = :r AND kind = 'patient' "
+                                      "AND resolved_at IS NULL"), {"r": copy.id}).scalar()
+    assert open_patient == 1
+
+
+def test_headerless_photo_asks_same_report(db, settings, tmp_path):
+    import dataclasses
+
+    from careledger import review
+
+    _users(db)
+    a = _spec(43, n=12)
+    p1, p2 = dataclasses.replace(a, rows=a.rows[:6]), dataclasses.replace(a, rows=a.rows[6:])
+    truths = {}
+    first = _reports(db, _run(db, settings, _pdf(tmp_path, p1, "p1h"), ground_truth(p1), truths))[0]
+    bare = {**ground_truth(p2), "lab_name": "", "collection_date": "", "report_date": "", "patient": {"name": ""}}
+    second = _reports(db, _run(db, settings, _pdf(tmp_path, p2, "p2h"), bare, truths))[0]
+    item = _grouping_item(db)
+    assert item.report_id == second.id and item.other_report_id == first.id
+    review.answer_grouping(db, item.id, same=True, user_id=1)
+    moved = [x for x in _report_values(db, first.id) if x.page_id in {v.page_id for v in _report_values(db, first.id)}]
+    assert len(moved) == 12
+    with db.connect() as c:
+        rep = c.execute(text("SELECT collection_date, patient_id FROM reports WHERE id = :r"), {"r": first.id}).one()
+    assert rep.collection_date is not None and rep.patient_id == first.patient_id

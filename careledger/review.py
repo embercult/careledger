@@ -80,7 +80,17 @@ def value_view(c: Connection, value_id) -> dict:
             "label_raw": row.label_raw,
             "label_text": row.label_text, "value_raw": row.value_raw, "unit_raw": row.unit_raw,
             "unit_text": row.unit_text, "range_raw": row.range_raw, "flag_raw": row.flag_raw, "bbox": bbox,
-            "row_words": words, "gates": row.gates, "status": row.status, "version": row.version}
+            "row_words": words, "gates": row.gates, "status": row.status, "version": row.version,
+            "printed_times": _printed_times(c, row)}
+
+
+def _printed_times(c: Connection, row) -> int:
+    """How many live values on this page carry the same test name (a hint: an older column, or S.I. units)."""
+    label = " ".join((row.label_text or row.label_raw or "").casefold().split())
+    others = c.execute(select(f.c.label_text, f.c.label_raw).where(
+        f.c.report_id == row.report_id, f.c.page_id == row.page_id,
+        f.c.status.notin_(("rejected", "replaced", "already_shown")))).all()
+    return max(1, sum(" ".join((x.label_text or x.label_raw or "").casefold().split()) == label for x in others))
 
 
 def next_item(engine: Engine) -> dict | None:
@@ -88,7 +98,8 @@ def next_item(engine: Engine) -> dict | None:
         item = c.execute(
             select(ri, f.c.page_id, f.c.row_index).select_from(ri.outerjoin(f, ri.c.value_id == f.c.id))
             .where(ri.c.resolved_at.is_(None))
-            .order_by((ri.c.kind == "grouping").desc(), (ri.c.kind == "patient").asc(), (ri.c.kind == "unreadable_page").asc(),
+            # a report's questions come before its values: a value cannot be decided until they are answered
+            .order_by((ri.c.kind == "grouping").desc(), (ri.c.kind == "patient").desc(), (ri.c.kind == "unreadable_page").asc(),
                       ri.c.report_id, f.c.page_id,
                       f.c.row_index, ri.c.id)
             .limit(1)).first()
@@ -273,7 +284,7 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
             raise NotFound("patient or report")
         changed = report.patient_id is not None and report.patient_id != patient_id
         reopened = []
-        if changed:  # regrouping (design §6): values decided under the other parent are checked again
+        if changed:  # regrouping (design §6): values decided under the other patient are checked again
             reopened = c.execute(update(f).where(f.c.report_id == report_id, f.c.status.in_(("verified", "auto_checked")))
                                  .values(status="needs_review", version=f.c.version + 1).returning(f.c.id)).scalars().all()
             for fid in reopened:
@@ -283,11 +294,14 @@ def assign_patient(engine: Engine, report_id, patient_id: int, user_id: int, anc
         from careledger.route import route_report
 
         touched = [report_id]
-        if changed:  # copies linked under the old parent are no longer copies: their hidden values come back
-            from careledger.pipeline.group import _link_copies, unlink_copies
+        from careledger.pipeline.group import _link_copies, unlink_copies
 
-            touched = unlink_copies(c, report_id, f"user:{_user_name(c, user_id)}", "the report's parent changed")
-            _link_copies(c, report_id, report.document_id)  # and it may be a copy of the new parent's report
+        if changed:  # copies linked under the old patient are no longer copies: their hidden values come back
+            touched = unlink_copies(c, report_id, f"user:{_user_name(c, user_id)}", "the report's patient changed")
+            _link_copies(c, report_id, report.document_id)  # and it may be a copy of the new patient's report
+        elif report.resent_of is None and report.amends is None:
+            # first choice of patient: with it known, this may be a copy of a report whose patient the header gave
+            _link_copies(c, report_id, report.document_id)
         for rid in dict.fromkeys(touched):
             route_report(c, rid)  # the patient gate changed; locks values before the audit lock below
         audit(c, actor=f"user:{_user_name(c, user_id)}", action="report.patient_changed" if changed else "report.patient_assigned",
