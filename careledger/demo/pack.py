@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import random
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -94,10 +95,26 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
                     "extract": lambda e, c, cl=client: handle_extract(e, c, data_dir=settings.data_dir,
                                                                       client_factory=lambda _e: cl),
                     "route": lambda e, c: handle_route(e, c)}
-        while run_once(engine, "demo", handlers=handlers, document_id=doc):
+        while run_once(engine, "demo", handlers=handlers, document_id=doc) or _wait_for_retry(engine, doc):
             pass
         docs.append(doc)
     return docs
+
+
+MAX_WAIT_S = 660  # the runner's longest backoff is 10 min; a longer wait is the daily quota, so give up
+
+
+def _wait_for_retry(engine, doc) -> bool:
+    """A busy model (503, timeout, per-minute quota) leaves the step queued for later: wait for it, don't move on."""
+    from sqlalchemy import text
+
+    with engine.connect() as c:
+        wait = c.execute(text("SELECT extract(epoch FROM min(run_after) - now()) FROM steps "
+                              "WHERE document_id = :d AND status = 'queued'"), {"d": doc}).scalar()
+    if wait is None or wait > MAX_WAIT_S:
+        return False
+    time.sleep(max(0.0, float(wait)) + 0.1)
+    return True
 
 
 class IncompleteRecording(Exception):

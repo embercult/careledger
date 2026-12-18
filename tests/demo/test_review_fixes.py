@@ -6,10 +6,11 @@ from sqlalchemy import text
 
 from careledger.demo.replay import DemoMiss, ReplayClient
 from careledger.sources.guard import SourceGuard
+from tests.demo.helpers import png_bytes
 from tests.pipeline.conftest import upload
 
 ROOT = Path(__file__).resolve().parents[2]
-PNG = b"\x89PNG fake page"
+PNG = png_bytes()
 
 
 def test_the_committed_demo_files_are_approved_under_any_qr_secret():
@@ -82,7 +83,7 @@ def test_record_never_leaves_a_partial_pack(db, settings, tmp_path):
         def generate_json(self, **kw):
             from datetime import timedelta
 
-            raise RateLimited(timedelta(seconds=60), per_day=True)
+            raise RateLimited(timedelta(hours=9), per_day=True)  # a daily limit: hours, so record gives up
 
     pack = tmp_path / "pack.jsonl"
     pack.write_text("previous pack\n")
@@ -90,3 +91,29 @@ def test_record_never_leaves_a_partial_pack(db, settings, tmp_path):
     with pytest.raises(IncompleteRecording):
         record(db, settings, files, pack, client_factory=lambda e, truths: Busy())
     assert pack.read_text() == "previous pack\n"
+
+
+def test_record_waits_for_a_retry_when_gemini_is_briefly_busy(db, settings, tmp_path, monkeypatch):
+    # Seen on the first real recording: one 503 made `record` move on and lose the whole pack.
+    from careledger.demo import pack as pack_mod
+    from careledger.devseed import GroundTruthClient
+    from careledger.llm.gemini import Unavailable
+
+    class BusyOnce(GroundTruthClient):
+        calls = 0
+
+        def generate_json(self, **kw):
+            BusyOnce.calls += 1
+            if BusyOnce.calls == 1:
+                raise Unavailable("503: high demand")
+            return super().generate_json(**kw)
+
+    def skip_the_wait(_seconds):
+        with db.begin() as c:
+            c.execute(text("UPDATE steps SET run_after = now() WHERE status = 'queued'"))
+
+    monkeypatch.setattr(pack_mod.time, "sleep", skip_the_wait)
+    files = pack_mod.demo_files(ROOT / "demo" / "files", settings.qr_secret, only=["basic_1"])
+    pack = tmp_path / "pack.jsonl"
+    pack_mod.record(db, settings, files, pack, client_factory=lambda e, truths: BusyOnce(e, truths))
+    assert BusyOnce.calls >= 2 and pack.exists()

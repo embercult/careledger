@@ -30,3 +30,31 @@ def test_secrets_and_private_data_stay_out_of_the_image():
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
     for path in (".env", "data/raw", "var", "spike/out", ".superpowers", "ui/node_modules"):
         assert path in ignore, path
+
+
+def test_every_third_party_import_is_a_runtime_dependency():
+    # The first Docker run failed on `import httpx`: it was only a dev dependency, which the image leaves out.
+    import ast
+    import sys
+    import tomllib
+    from importlib.metadata import packages_distributions
+
+    def norm(n):
+        return re.sub(r"[-_.]+", "-", n).lower()
+
+    deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    declared = {norm(re.split(r"[\[<>=!~ ]", d)[0]) for d in deps}
+    dists = packages_distributions()
+    missing = {}
+    for path in (ROOT / "careledger").rglob("*.py"):
+        if path.name == "devdb.py":
+            continue  # pgserver: the local dev database, never used in the image
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            for top in {n.split(".")[0] for n in names}:
+                if top == "careledger" or top in sys.stdlib_module_names:
+                    continue
+                if not {norm(d) for d in dists.get(top, [top])} & declared:
+                    missing.setdefault(top, path.name)
+    assert missing == {}

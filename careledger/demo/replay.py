@@ -2,7 +2,7 @@
 without a key, on any day, with the answers the model really gave.
 
 A pack is JSON Lines, one recorded read-A answer per line, keyed by the page's content (page number, sha256 of the
-page image, prompt hash, model, schema version) and NOT by document id, so it replays into any database. The replay
+page's pixels, prompt hash, model, schema version) and NOT by document id, so it replays into any database. The replay
 client keeps every rule of the live one: the approved-source re-check runs first, and every answer is logged in
 `llm_calls` (as a cache hit). A miss never falls back to a live call: it raises DemoMiss, which dead-letters the step.
 """
@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 
+from PIL import Image
 from sqlalchemy import insert, select
 
 from careledger import schema as tables
@@ -24,8 +26,16 @@ from careledger.llm.gemini import (
 )
 
 
+def pixel_hash(image_png: bytes) -> str:
+    """Hash of what the page looks like, not of the file: Linux and Windows render the same pixels but compress the
+    PNG differently, and a pack recorded on one must replay on the other."""
+    with Image.open(BytesIO(image_png)) as im:
+        rgb = im.convert("RGB")
+        return hashlib.sha256(f"{rgb.width}x{rgb.height}|".encode() + rgb.tobytes()).hexdigest()
+
+
 def pack_key(page_no: int, image_png: bytes, prompt: str, model: str, schema_version: str) -> str:
-    parts = [str(page_no), hashlib.sha256(image_png).hexdigest(), hashlib.sha256(prompt.encode()).hexdigest(), model,
+    parts = [str(page_no), pixel_hash(image_png), hashlib.sha256(prompt.encode()).hexdigest(), model,
              schema_version]
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
