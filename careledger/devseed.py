@@ -94,7 +94,7 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1, unkno
         spec = make_report(rng, lab_tests, "basic", PATIENTS[i % 2], n_rows=rng.randint(6, 12))
         pdf = render_pdf(spec, out_dir / f"{spec.report_id}.pdf", settings.qr_secret).read_bytes()
         result = ingest(engine, settings, guard, data=pdf, filename=f"{spec.report_id}.pdf", mime="application/pdf",
-                        channel="upload", channel_message_id=None, family_phone="devseed", user_id=None)
+                        channel="seed", channel_message_id=None, family_phone=None, user_id=None)
         truths[result.document_id] = ground_truth(spec)
         if unknown_parent:
             truths[result.document_id]["patient"] = {"name": ""}
@@ -172,7 +172,7 @@ def seed_trusted_demo(engine: Engine, settings: Settings, *, user_name: str = "V
 
 
 def seed_grouping_demo(engine: Engine, settings: Settings) -> dict:
-    """Step 5 demo: a report, the same report sent again (suppressed), a corrected version with one value changed
+    """Step 5 demo: a report, the same report sent again (resent: not shown twice), a corrected version with one value changed
     (an amendment), and a report sent as two files (a "same report?" question)."""
     import dataclasses
 
@@ -180,7 +180,7 @@ def seed_grouping_demo(engine: Engine, settings: Settings) -> dict:
 
     if not _local(settings.database_url):
         raise SystemExit("devseed only runs against a local database")
-    s = Submitter(engine, settings, seed=77, family_phone="devseed")
+    s = Submitter(engine, settings, seed=77, channel="seed")
     a = s.spec(0)
     original = s.send(a, ground_truth(a))
     again = dataclasses.replace(a, layout="dense")

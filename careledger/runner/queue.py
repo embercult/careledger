@@ -45,7 +45,7 @@ def enqueue(conn: Connection, document_id: uuid.UUID, step: str, *, run_after: d
                         {"doc": document_id, "step": step}).scalar_one()
 
 
-DEMO_SENDER = "demo"  # documents sent by the demos (step 6) are worked only by the demo that sent them
+DEMO_CHANNEL = "demo"  # documents sent in by the demos (step 6) are worked only by the demo that sent them
 
 
 def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime | None = None,
@@ -55,7 +55,7 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
     now = _now(now)
     token = uuid.uuid4()
     scope = ("AND document_id = :doc" if document_id is not None else
-             "AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = steps.document_id AND d.family_phone = :demo)")
+             "AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = steps.document_id AND d.channel = :demo)")
     with engine.begin() as c:
         while True:
             row = c.execute(text(f"""
@@ -64,7 +64,7 @@ def claim(engine: Engine, worker: str, *, lease_seconds: int = 60, now: datetime
                 {scope}
                 ORDER BY run_after, id
                 FOR UPDATE SKIP LOCKED
-                LIMIT 1"""), {"now": now, "doc": document_id, "demo": DEMO_SENDER}).first()
+                LIMIT 1"""), {"now": now, "doc": document_id, "demo": DEMO_CHANNEL}).first()
             if row is None:
                 return None
             if row.status != "running":

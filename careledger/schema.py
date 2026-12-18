@@ -13,7 +13,7 @@ STEP_STATUS = Enum("queued", "running", "done", "dead", name="step_status")
 OUTCOME = Enum("ok", "error", "lease_lost", name="attempt_outcome")
 WORD_SOURCE = Enum("text_layer", "ocr", name="word_source")
 VALUE_STATUS = Enum("extracted", "auto_checked", "needs_review", "verified", "rejected", "replaced",
-                   "resent", name="value_status")
+                   "already_shown", name="value_status")
 REVIEW_KIND = Enum("value", "patient", "unreadable_page", "grouping", name="review_kind")
 
 users = Table(
@@ -30,7 +30,7 @@ documents = Table(
     Column("channel_message_id", Text),
     Column("family_phone", Text),
     Column("sha256", Text, nullable=False, index=True),
-    Column("duplicate_of", UUID(as_uuid=True), ForeignKey("documents.id")),
+    Column("repeat_of", UUID(as_uuid=True), ForeignKey("documents.id")),
     Column("source", SOURCE, nullable=False),
     Column("source_ok", Boolean, nullable=False),
     Column("reject_reason", Text),
@@ -127,7 +127,7 @@ reports = Table(
     Column("trust_counted", Boolean, nullable=False, server_default="false"),
     Column("header_name", Text),  # the patient name model read found in the header
     Column("content_signature", Text),
-    Column("duplicate_of", UUID(as_uuid=True), ForeignKey("reports.id")),
+    Column("resent_of", UUID(as_uuid=True), ForeignKey("reports.id")),
     Column("amends", UUID(as_uuid=True), ForeignKey("reports.id")),
     Column("grouped", Boolean, nullable=False, server_default="false"),  # the group step has run (idempotence)
     Index("ix_reports_layout", "layout_fingerprint"),

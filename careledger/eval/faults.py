@@ -95,8 +95,8 @@ def run_faults(engine, settings, *, n_per_kind: int = 5, seed: int = 0) -> list[
                 "route": lambda e, cl: handle_route(e, cl)}
 
     def ingest_case(case):
-        res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="upload",
-                     channel_message_id=None, family_phone="faults", user_id=None)
+        res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="eval",
+                     channel_message_id=None, family_phone=None, user_id=None)
         truths[res.document_id] = case.truth
         return res.document_id
 

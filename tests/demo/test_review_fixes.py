@@ -37,7 +37,7 @@ def test_general_workers_never_take_a_demo_documents_steps(db, settings, report1
 
     doc = upload(db, settings, report18[0])
     with db.begin() as c:
-        c.execute(text("UPDATE documents SET family_phone = 'demo' WHERE id = :d"), {"d": doc})
+        c.execute(text("UPDATE documents SET channel = 'demo' WHERE id = :d"), {"d": doc})
     assert claim(db, "a normal worker") is None
     mine = claim(db, "demo", document_id=doc)
     assert mine is not None and mine.document_id == doc
@@ -49,7 +49,7 @@ def test_demo_claims_take_only_their_own_document(db, settings, report18):
     other = upload(db, settings, report18[0])
     mine = upload(db, settings, report18[0] + b"\n%mine")
     with db.begin() as c:
-        c.execute(text("UPDATE documents SET family_phone = 'demo' WHERE id = :d"), {"d": mine})
+        c.execute(text("UPDATE documents SET channel = 'demo' WHERE id = :d"), {"d": mine})
     got = claim(db, "demo", document_id=mine)
     assert got.document_id == mine and got.document_id != other
 

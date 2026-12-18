@@ -24,7 +24,7 @@ FIRST_STEP = "pages"
 class IntakeResult:
     document_id: uuid.UUID
     status: str
-    duplicate_of: uuid.UUID | None
+    repeat_of: uuid.UUID | None
     reason: str | None
 
 
@@ -63,11 +63,11 @@ def ingest(engine: Engine, settings: Settings, guard: SourceGuard, *, data: byte
         original = c.execute(
             select(schema.documents.c.id)
             .where(schema.documents.c.sha256 == sha, schema.documents.c.source_ok.is_(True),
-                   schema.documents.c.duplicate_of.is_(None))
+                   schema.documents.c.repeat_of.is_(None))
             .order_by(schema.documents.c.received_at, schema.documents.c.id).limit(1)).scalar()
         c.execute(insert(schema.documents).values(**base, source=verdict.source, source_ok=True, status="received",
                                                   hmac_key=secrets.token_bytes(32), blob_ref=blob_ref,
-                                                  duplicate_of=original))
+                                                  repeat_of=original))
         if original is None:
             enqueue(c, doc_id, FIRST_STEP)
         audit(c, actor="system", action="document.duplicate" if original else "document.received",

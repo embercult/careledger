@@ -44,7 +44,7 @@ def _report(seed: int, n: int = 8):
 def _upload(engine, settings, spec, name: str):
     pdf = render_pdf(spec, settings.data_dir / "demo" / f"{name}.pdf", settings.qr_secret).read_bytes()
     return ingest(engine, settings, SourceGuard(settings.qr_secret, {}), data=pdf, filename=f"{name}.pdf",
-                  mime="application/pdf", channel="upload", channel_message_id=None, family_phone="demo",
+                  mime="application/pdf", channel="demo", channel_message_id=None, family_phone=None,
                   user_id=None).document_id
 
 
@@ -206,10 +206,10 @@ def resent(engine, settings) -> dict:
     _drain(engine, handlers, second)
     with engine.connect() as c:
         orig = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": first}).scalar()
-        dup = c.execute(text("SELECT id, duplicate_of FROM reports WHERE document_id = :d"), {"d": second}).one()
-        counts = c.execute(text("SELECT count(*), count(*) FILTER (WHERE status = 'resent') FROM report_values "
+        dup = c.execute(text("SELECT id, resent_of FROM reports WHERE document_id = :d"), {"d": second}).one()
+        counts = c.execute(text("SELECT count(*), count(*) FILTER (WHERE status = 'already_shown') FROM report_values "
                                 "WHERE report_id = :r"), {"r": dup.id}).one()
-    return {"original_report": orig, "duplicate_of": dup.duplicate_of, "values": counts[0], "suppressed": counts[1],
+    return {"original_report": orig, "resent_of": dup.resent_of, "values": counts[0], "already_shown": counts[1],
             "story": [f"The same report arrived twice, as two different files ({first} and {second}).",
                       (f"Same lab, date, parent and all {counts[0]} values: the second is linked to the first and its "
                       f"{counts[1]} values are not shown again. The Inbox says so.")]}

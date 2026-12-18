@@ -30,9 +30,9 @@ export function InboxPage() {
       bodySerializer: () => form,
     });
     setUploading(false);
-    const body = (res.data ?? res.error) as { status?: string; reason?: string | null; duplicate_of?: string | null };
+    const body = (res.data ?? res.error) as { status?: string; reason?: string | null; repeat_of?: string | null };
     if (res.response.ok) {
-      setNotice({ kind: "ok", text: body.duplicate_of
+      setNotice({ kind: "ok", text: body.repeat_of
         ? `${file.name} was already uploaded; linked to the earlier copy.`
         : `Uploaded ${file.name}. It will be read in a moment.` });
     } else {
@@ -82,7 +82,7 @@ function DocumentTable({ rows, loading }: { rows: DocumentRow[]; loading: boolea
             <td>{d.source === "public_dataset" ? "public dataset" : d.source}</td>
             <td>
               {DOC_STATUS[d.status] ?? d.status}
-              {d.duplicate_of && <span className="muted"> · duplicate of an earlier upload</span>}
+              {d.repeat_of && <span className="muted"> · the same file was received earlier</span>}
               {d.reports_note && <span className="muted"> · {d.reports_note}</span>}
               {d.reject_reason && <span className="muted"> · {reasonText(d.reject_reason)}</span>}
             </td>

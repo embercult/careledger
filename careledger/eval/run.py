@@ -137,9 +137,9 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
     }
     outcomes = []
     for case in cases:
-        res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="upload",
-                     channel_message_id=None, family_phone="eval", user_id=None)
-        if res.status != "received" or res.duplicate_of is not None:
+        res = ingest(engine, settings, guard, data=case.data, filename=case.name, mime=case.mime, channel="eval",
+                     channel_message_id=None, family_phone=None, user_id=None)
+        if res.status != "received" or res.repeat_of is not None:
             raise IncompleteRun(f"{case.name}: intake {res.status} {res.reason or 'duplicate'}")
         truths[res.document_id] = case.truth
         client = client_factory(engine, truths)

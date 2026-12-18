@@ -109,14 +109,14 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
                                                                           filename=None))
                 continue
             # Crash recovery: intake already ran for this message (unique on channel + message id).
-            existing = c.execute(select(docs.c.id, docs.c.status, docs.c.reject_reason, docs.c.duplicate_of)
+            existing = c.execute(select(docs.c.id, docs.c.status, docs.c.reject_reason, docs.c.repeat_of)
                                  .where(docs.c.channel == "whatsapp", docs.c.channel_message_id == row.message_id)).first()
             if existing is not None:
                 c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=existing.id))
                 replied = c.execute(select(schema.whatsapp_outbox.c.id)
                                     .where(schema.whatsapp_outbox.c.in_reply_to == row.message_id)).first()
                 if replied is None:
-                    _reply(c, messenger, row, _ack(existing.status, existing.reject_reason, existing.duplicate_of))
+                    _reply(c, messenger, row, _ack(existing.status, existing.reject_reason, existing.repeat_of))
                 continue
             # Claim it before the slow part, so a second worker leaves it alone (until the claim goes stale).
             c.execute(update(inbox).where(inbox.c.id == row.id).values(status="processing", claimed_at=text("now()")))
@@ -140,14 +140,14 @@ def process_inbox(engine, settings, guard, media: MediaSource, messenger: Messen
             continue
         with engine.begin() as c:
             c.execute(update(inbox).where(inbox.c.id == row.id).values(status="done", document_id=result.document_id))
-            _reply(c, messenger, row, _ack(result.status, result.reason, result.duplicate_of))
+            _reply(c, messenger, row, _ack(result.status, result.reason, result.repeat_of))
     return handled
 
 
-def _ack(status: str, reason: str | None, duplicate_of) -> str:
+def _ack(status: str, reason: str | None, repeat_of) -> str:
     if status == "rejected":
         return f"Could not use this file: {REASONS.get(reason, 'it was not accepted')}."
-    if duplicate_of is not None:
+    if repeat_of is not None:
         return "Already received this file earlier, so there is nothing new to check."
     return "Report received. It will be ready to check in CareLedger shortly."
 

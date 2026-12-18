@@ -28,7 +28,7 @@ def test_synthetic_pdf_creates_document_and_queues_pages(logged_in, db, settings
     r = _upload(logged_in, synthetic_pdf)
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["status"] == "received" and body["duplicate_of"] is None and body["reason"] is None
+    assert body["status"] == "received" and body["repeat_of"] is None and body["reason"] is None
     (doc,) = _rows(db, schema.documents)
     assert doc.source == "synthetic" and doc.source_ok and len(doc.hmac_key) == 32 and doc.uploaded_by == 1
     assert (settings.data_dir / doc.blob_ref).read_bytes() == synthetic_pdf
@@ -49,7 +49,7 @@ def test_unapproved_image_is_rejected_and_not_stored(logged_in, db, settings):
 def test_same_file_twice_links_duplicate(logged_in, db, settings, synthetic_pdf):
     first = _upload(logged_in, synthetic_pdf).json()
     second = _upload(logged_in, synthetic_pdf)
-    assert second.status_code == 201 and second.json()["duplicate_of"] == first["document_id"]
+    assert second.status_code == 201 and second.json()["repeat_of"] == first["document_id"]
     assert len(_rows(db, schema.steps)) == 1 and len(_blobs(settings)) == 1
 
 
@@ -70,9 +70,9 @@ def test_concurrent_duplicate_uploads_link(db, settings, synthetic_pdf):
     [t.start() for t in threads]
     [t.join() for t in threads]
     engine.dispose()
-    originals = [r for r in results if r.duplicate_of is None]
-    dups = [r for r in results if r.duplicate_of is not None]
-    assert len(originals) == 1 and len(dups) == 1 and dups[0].duplicate_of == originals[0].document_id
+    originals = [r for r in results if r.repeat_of is None]
+    dups = [r for r in results if r.repeat_of is not None]
+    assert len(originals) == 1 and len(dups) == 1 and dups[0].repeat_of == originals[0].document_id
     assert len(_rows(db, schema.steps)) == 1
 
 
@@ -90,7 +90,7 @@ def test_list_documents_newest_first(logged_in, synthetic_pdf):
     b = _upload(logged_in, synthetic_pdf).json()["document_id"]
     docs = logged_in.get("/api/documents").json()
     assert [d["id"] for d in docs] == [b, a]
-    assert docs[0]["duplicate_of"] == a and docs[0]["uploaded_by"] == "Viplav"
+    assert docs[0]["repeat_of"] == a and docs[0]["uploaded_by"] == "Viplav"
 
 
 class _InstantGuard:
@@ -117,9 +117,9 @@ def test_simultaneous_duplicates_link_without_a_slow_guard(db, settings):
         threads = [threading.Thread(target=go) for _ in range(4)]
         [t.start() for t in threads]
         [t.join() for t in threads]
-        originals = [r for r in results if r.duplicate_of is None]
+        originals = [r for r in results if r.repeat_of is None]
         assert len(results) == 4 and len(originals) == 1, round_
-        assert all(r.duplicate_of == originals[0].document_id for r in results if r is not originals[0])
+        assert all(r.repeat_of == originals[0].document_id for r in results if r is not originals[0])
     engine.dispose()
 
 

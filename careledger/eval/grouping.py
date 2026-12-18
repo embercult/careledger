@@ -1,7 +1,7 @@
 """Step 5 grouping check (no quota: ground-truth model read). A fixed synthetic set of the ways families send
 reports, and what the group step made of each:
 - split: two reports in one PDF -> two reports, each with its own parent;
-- duplicate: the same report sent again as a different file -> suppressed and linked;
+- resent: the same report sent again as a different file -> linked, its values not shown twice;
 - amendment: the same report with one value changed -> linked, the changed value held for review;
 - two-part: one report sent as two files -> "same report?" asked;
 - unknown parent: a name that is none of the parents -> the parent question stays.
@@ -36,8 +36,8 @@ from careledger.sources.guard import SourceGuard
 class Submitter:
     """Sends synthetic files through the real pipeline with the ground-truth model read (no quota)."""
 
-    def __init__(self, engine, settings, *, seed: int, family_phone: str):
-        self.engine, self.settings, self.seed, self.family_phone = engine, settings, seed, family_phone
+    def __init__(self, engine, settings, *, seed: int, channel: str):
+        self.engine, self.settings, self.seed, self.channel = engine, settings, seed, channel
         self.lab_tests = load_lab_tests()
         self.guard = SourceGuard(settings.qr_secret, {})
         self.out_dir = Path(settings.data_dir) / "grouping"
@@ -60,16 +60,16 @@ class Submitter:
         pdf = render_pdf(spec_or_specs, self.out_dir / f"g{self.seed}_{self.counter}.pdf",
                          self.settings.qr_secret).read_bytes()
         doc = ingest(self.engine, self.settings, self.guard, data=pdf, filename=f"g{self.counter}.pdf",
-                     mime="application/pdf", channel="upload", channel_message_id=None, family_phone=self.family_phone,
+                     mime="application/pdf", channel=self.channel, channel_message_id=None, family_phone=None,
                      user_id=None).document_id
         self.truths[doc] = truth
-        while run_once(self.engine, self.family_phone, handlers=self.handlers):
+        while run_once(self.engine, self.channel, handlers=self.handlers):
             pass
         return doc
 
 
 def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dict:
-    s = Submitter(engine, settings, seed=seed, family_phone="eval-grouping")
+    s = Submitter(engine, settings, seed=seed, channel="eval")
     expected: dict = {}  # document id -> expected parent names of its reports, in page order (None = must ask)
 
     def spec(patient, n=6):
@@ -88,7 +88,7 @@ def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dic
                     FROM reports r LEFT JOIN patients p ON p.id = r.patient_id WHERE r.document_id = :d
                     ORDER BY page_nos"""), {"d": doc}).all()
 
-    res = {k: 0 for k in ("split_ok", "split_total", "duplicates_suppressed", "duplicates_total", "amendments_linked",
+    res = {k: 0 for k in ("split_ok", "split_total", "resent_linked", "resent_total", "amendments_linked",
                           "amendments_total", "same_report_asked", "same_report_total", "unknown_parent_asked",
                           "unknown_parent_total")}
     for i in range(n_per_case):
@@ -102,8 +102,8 @@ def run_grouping(engine, settings, *, n_per_case: int = 5, seed: int = 0) -> dic
         orig = send(c, ground_truth(c), [c.patient.name])
         again = dataclasses.replace(c, layout="dense")
         dup = send(again, ground_truth(again), [c.patient.name])
-        res["duplicates_total"] += 1
-        res["duplicates_suppressed"] += reports(dup)[0].duplicate_of == reports(orig)[0].id
+        res["resent_total"] += 1
+        res["resent_linked"] += reports(dup)[0].resent_of == reports(orig)[0].id
 
         d = spec(i % 2)
         row = d.rows[0]
@@ -156,7 +156,7 @@ def _bump(value_text: str) -> str:
 
 def render_grouping(res: dict) -> str:
     rows = [("Two reports in one PDF split correctly", res["split_ok"], res["split_total"]),
-            ("Same report sent again: suppressed and linked", res["duplicates_suppressed"], res["duplicates_total"]),
+            ("Same report sent again: linked, not shown twice", res["resent_linked"], res["resent_total"]),
             ("One value changed: linked as an amendment", res["amendments_linked"], res["amendments_total"]),
             ("One report in two files: 'same report?' asked", res["same_report_asked"], res["same_report_total"]),
             ("Name that is no parent: the parent question stays", res["unknown_parent_asked"], res["unknown_parent_total"])]

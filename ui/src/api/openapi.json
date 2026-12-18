@@ -212,17 +212,6 @@
       "title": "Channel",
       "type": "string"
      },
-     "duplicate_of": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Duplicate Of"
-     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -241,6 +230,17 @@
        }
       ],
       "title": "Reject Reason"
+     },
+     "repeat_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repeat Of"
      },
      "reports_note": {
       "anyOf": [
@@ -289,7 +289,7 @@
      "status",
      "source",
      "reject_reason",
-     "duplicate_of",
+     "repeat_of",
      "received_at",
      "uploaded_by"
     ],
@@ -1034,17 +1034,6 @@
       "title": "Document Id",
       "type": "string"
      },
-     "duplicate_of": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Duplicate Of"
-     },
      "reason": {
       "anyOf": [
        {
@@ -1056,6 +1045,17 @@
       ],
       "title": "Reason"
      },
+     "repeat_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repeat Of"
+     },
      "status": {
       "title": "Status",
       "type": "string"
@@ -1064,7 +1064,7 @@
     "required": [
      "document_id",
      "status",
-     "duplicate_of",
+     "repeat_of",
      "reason"
     ],
     "title": "UploadResult",

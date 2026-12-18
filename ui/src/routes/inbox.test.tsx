@@ -5,7 +5,7 @@ import { ME, renderApp } from "../test/render";
 import { inboxConfig } from "./inbox";
 
 const doc = (over: Record<string, unknown> = {}) => ({
-  id: "d1", status: "done", source: "synthetic", reject_reason: null, duplicate_of: null,
+  id: "d1", status: "done", source: "synthetic", reject_reason: null, repeat_of: null,
   received_at: "2026-12-17T10:00:00+00:00", uploaded_by: "Viplav", ...over,
 });
 
@@ -23,7 +23,7 @@ test("uploads and lists the document", async () => {
   const server = setup();
   server.on("POST /api/documents", () => {
     server.on("GET /api/documents", [doc({ status: "received" })]);
-    return json({ document_id: "d1", status: "received", duplicate_of: null, reason: null }, 201);
+    return json({ document_id: "d1", status: "received", repeat_of: null, reason: null }, 201);
   });
   renderApp("/");
   await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("r.pdf", "application/pdf"));
@@ -34,7 +34,7 @@ test("uploads and lists the document", async () => {
 
 test("rejected upload shows the reason", async () => {
   const server = setup([doc()]);
-  server.on("POST /api/documents", () => json({ document_id: "d2", status: "rejected", duplicate_of: null,
+  server.on("POST /api/documents", () => json({ document_id: "d2", status: "rejected", repeat_of: null,
     reason: "pii_not_checked" }, 422));
   renderApp("/");
   await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("eka.png", "image/png"));
@@ -51,7 +51,7 @@ test.each([400, 413])("too large is refused (%i)", async (status) => {
 
 test("duplicate upload says so", async () => {
   const server = setup();
-  server.on("POST /api/documents", { document_id: "d3", status: "received", duplicate_of: "d1", reason: null }, 201);
+  server.on("POST /api/documents", { document_id: "d3", status: "received", repeat_of: "d1", reason: null }, 201);
   renderApp("/");
   await userEvent.upload(await screen.findByLabelText(/choose a report/i), file("r.pdf", "application/pdf"));
   expect(await screen.findByText(/already uploaded/i)).toBeInTheDocument();

@@ -532,10 +532,13 @@ A stranger's message is recorded as ignored and gets no reply; its number and me
 
 The video, the README and the database would each have told a different story.
 **Decision.** A grilling session settled 31 terms in `CONTEXT.md` (a glossary only). The names were then carried all the way down, not just into prose:
-- Migration 0008 renames tables, columns, enum values and queue kinds in place (`report_values`, `review_queue`, `family_phones`, `auto_checked` / `resent` / `replaced`, `model_read` / `table_read`, `lab_test_key`, `family_phone`) and rewrites the stored gate key.
+- Migration 0008 renames tables, columns, enum values and queue kinds in place (`report_values`, `review_queue`, `family_phones`, `auto_checked` / `already_shown` / `replaced`, `reports.resent_of`, `documents.repeat_of`, `model_read` / `table_read`, `lab_test_key`, `family_phone`) and rewrites the stored gate key.
 - The code, API (`/api/values/…`), UI, eval wording, README and this log follow.
 - A test fails if an old name comes back. A second test checks that every CSS class the UI uses is styled, after the rename had silently unstyled two screens.
 
 **Why all the way down.** A glossary that the code contradicts is a translation table that every reader has to apply; nothing was live, so the cost of renaming was only the work.
 **Kept.** `patient` was already the glossary term. Old audit events were renamed too and the hash chain recomputed, which was possible only because nothing was live; on a live system the log would keep its history and the migration would add a mapping instead. Git history keeps the original wording.
-**Open.** A resent report's link is still the column `reports.duplicate_of`. The same file uploaded twice is `documents.duplicate_of`, which is a different thing and has no glossary term yet.
+**Settled after the review of this step.** Three names the first pass got wrong were put to the user and changed:
+- A value hidden because the same value is already shown is **already shown** (status `already_shown`): every value of a resent report, and the unchanged values of an amendment. The first pass called both `resent`, which is false for an amendment.
+- A resent report links to the first through `reports.resent_of`. The identical file received again is a **repeated file** (`documents.repeat_of`): a different idea, caught at intake by the file's bytes.
+- Where a document came from is its **channel**: `upload`, `whatsapp`, `demo`, `eval`, `seed`. The demo, eval and seed tools had been writing markers such as "demo" into the old sender column, which the rename had made `family_phone`. That column now holds only real WhatsApp numbers, and workers leave the `demo` channel alone.

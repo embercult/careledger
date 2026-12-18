@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         result = ingest(engine, settings, guard, data=data, filename=file.filename or "", mime=file.content_type or "",
                         channel="upload", channel_message_id=None, family_phone=None, user_id=user["id"])
         body = {"document_id": str(result.document_id), "status": result.status,
-                "duplicate_of": str(result.duplicate_of) if result.duplicate_of else None, "reason": result.reason}
+                "repeat_of": str(result.repeat_of) if result.repeat_of else None, "reason": result.reason}
         return JSONResponse(body, status_code=422 if result.status == "rejected" else 201)
 
     from careledger.api.review_routes import make_router
@@ -99,19 +99,19 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
         d, u = schema.documents, schema.users
         with engine.connect() as c:
             s = schema.family_phones
-            rows = c.execute(select(d.c.id, d.c.status, d.c.source, d.c.reject_reason, d.c.duplicate_of,
+            rows = c.execute(select(d.c.id, d.c.status, d.c.source, d.c.reject_reason, d.c.repeat_of,
                                     d.c.received_at, u.c.name.label("uploaded_by"), d.c.channel,
                                     s.c.label.label("phone_label"))
                              .select_from(d.outerjoin(u, d.c.uploaded_by == u.c.id)
                                           .outerjoin(s, (d.c.channel == "whatsapp") & (s.c.phone == d.c.family_phone)))
                              .order_by(d.c.received_at.desc(), d.c.id.desc()).limit(200)).all()
-            reps = c.execute(select(schema.reports.c.document_id, schema.reports.c.duplicate_of, schema.reports.c.amends)
+            reps = c.execute(select(schema.reports.c.document_id, schema.reports.c.resent_of, schema.reports.c.amends)
                              .where(schema.reports.c.document_id.in_([r.id for r in rows]))).all() if rows else []
         by_doc: dict = {}
         for x in reps:
             by_doc.setdefault(x.document_id, []).append(x)
         return [{"id": str(r.id), "status": r.status, "source": r.source, "reject_reason": r.reject_reason,
-                 "duplicate_of": str(r.duplicate_of) if r.duplicate_of else None,
+                 "repeat_of": str(r.repeat_of) if r.repeat_of else None,
                  "received_at": r.received_at.isoformat(), "uploaded_by": r.uploaded_by,
                  "reports_note": _reports_note(by_doc.get(r.id, [])), "channel": r.channel,
                  # a family member's label (never the phone number) for WhatsApp; the uploader for the web
@@ -124,7 +124,7 @@ def create_app(settings: Settings | None = None, manifest: dict[str, ManifestEnt
 
 def _reports_note(reports) -> str | None:
     """What step 5 did with this file's reports, in plain words for the Inbox."""
-    if reports and all(x.duplicate_of for x in reports):
+    if reports and all(x.resent_of for x in reports):
         return "same report as an earlier upload; its values are not repeated"
     if any(x.amends for x in reports):
         return "amends an earlier report; changed values need a check"

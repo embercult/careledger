@@ -23,7 +23,7 @@ down_revision = "0007"
 
 GENESIS = "0" * 64
 
-STATUSES = {"auto_accepted": "auto_checked", "suppressed_duplicate": "resent", "superseded": "replaced"}
+STATUSES = {"auto_accepted": "auto_checked", "suppressed_duplicate": "already_shown", "superseded": "replaced"}
 KINDS = {"fact": "value", "page": "unreadable_page"}
 ACTIONS = {
     "fact.corrected": "value.corrected", "fact.extracted": "value.extracted", "fact.regrouped": "value.regrouped",
@@ -33,17 +33,22 @@ ACTIONS = {
 }
 # Words inside audit references and reasons (ids follow them, so they are matched with their punctuation).
 TEXT = [("fact:", "value:"), ("review_item:", "review_queue:"), ("supersedes ", "replaces "),
-        ("auto_accepted", "auto_checked"), ("suppressed_duplicate", "resent"), ("superseded", "replaced"),
+        ("auto_accepted", "auto_checked"), ("suppressed_duplicate", "already_shown"), ("superseded", "replaced"),
+        ("unchanged values suppressed", "unchanged values already shown"),
         ("read_b_agrees", "table_read_agrees"), (" facts, ", " values, ")]
 FREE_TEXT = ("fact.rejected", "value.rejected")  # their reason is what a caregiver typed: left as written
 # Constraint and sequence names follow their tables: (table after the rename, old prefix, new prefix, column renames)
 NAMES = [("report_values", "facts_", "report_values_", {"supersedes": "replaces"}),
          ("review_queue", "review_items_", "review_queue_", {"fact_id": "value_id"}),
-         ("family_phones", "allowed_senders_", "family_phones_", {})]
+         ("family_phones", "allowed_senders_", "family_phones_", {}),
+         ("reports", "reports_", "reports_", {"duplicate_of": "resent_of"}),
+         ("documents", "documents_", "documents_", {"duplicate_of": "repeat_of"})]
 SEQUENCES = [("review_items_id_seq", "review_queue_id_seq")]
 
 RENAMES = [  # (table, old column, new column) on tables that keep their names
     ("documents", "sender", "family_phone"),
+    ("documents", "duplicate_of", "repeat_of"),
+    ("reports", "duplicate_of", "resent_of"),
     ("whatsapp_inbox", "sender", "family_phone"),
     ("whatsapp_outbox", "to_phone", "family_phone"),
 ]
@@ -93,6 +98,8 @@ def _rename_names(down: bool) -> None:
             new = dst + name[len(src):]
             for a, b in cols.items():
                 new = new.replace(f"_{a}_", f"_{b}_")
+            if new == name:
+                continue
             conn.execute(text(f'ALTER TABLE {table} RENAME CONSTRAINT "{name}" TO "{new}"'))
     for old, new in SEQUENCES:
         a, b = (new, old) if down else (old, new)

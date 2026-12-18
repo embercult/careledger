@@ -31,7 +31,7 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
         return  # not finished
     if corrected or any(s in ("rejected", "replaced") for s in statuses):
         return  # finished, but not clean
-    if rep.amends is not None or rep.duplicate_of is not None or "resent" in statuses:
+    if rep.amends is not None or rep.resent_of is not None or "already_shown" in statuses:
         return  # a copy or an amendment: its values were mostly checked on the earlier report, not here
     photo = conn.execute(select(schema.pages.c.id).join(schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id)
                          .where(schema.report_pages.c.report_id == report_id,

@@ -374,14 +374,14 @@ export interface components {
              * @default upload
              */
             channel: string;
-            /** Duplicate Of */
-            duplicate_of: string | null;
             /** Id */
             id: string;
             /** Received At */
             received_at: string;
             /** Reject Reason */
             reject_reason: string | null;
+            /** Repeat Of */
+            repeat_of: string | null;
             /** Reports Note */
             reports_note?: string | null;
             /** Sent By */
@@ -617,10 +617,10 @@ export interface components {
         UploadResult: {
             /** Document Id */
             document_id: string;
-            /** Duplicate Of */
-            duplicate_of: string | null;
             /** Reason */
             reason: string | null;
+            /** Repeat Of */
+            repeat_of: string | null;
             /** Status */
             status: string;
         };

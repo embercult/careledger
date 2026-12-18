@@ -25,4 +25,4 @@ def test_misaligned_value_is_caught(db, settings):
 
 def test_a_resent_report_is_linked_and_not_shown_twice(db, settings):
     out = scenarios.resent(db, settings)
-    assert out["duplicate_of"] == out["original_report"] and out["suppressed"] == out["values"] > 0
+    assert out["resent_of"] == out["original_report"] and out["already_shown"] == out["values"] > 0

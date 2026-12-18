@@ -196,7 +196,7 @@ def _amended_values(c, report_value) -> list:
     rows = c.execute(select(f).where(f.c.report_id == amends, f.c.status.in_(("needs_review", "auto_checked", "verified")))
                      .order_by(f.c.id).with_for_update()).all()
     mine = c.execute(select(f).where(f.c.report_id == report_value.report_id,
-                                     f.c.status.notin_(("rejected", "replaced", "resent")))).all()
+                                     f.c.status.notin_(("rejected", "replaced", "already_shown")))).all()
     hits = [x for x in rows if lbl(x) == label]
     # Retire only a one-to-one match: a test printed twice on either report is never retired by name.
     return hits if len(hits) == 1 and sum(lbl(x) == label for x in mine) == 1 else []
@@ -218,12 +218,12 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
 
         report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
         layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
-        from careledger.pipeline.group import unsuppress_label
+        from careledger.pipeline.group import show_label_again
         from careledger.route import route_report
 
         rejected = c.execute(select(f.c.label_text, f.c.label_raw).where(f.c.id == value_id)).one()
         label = " ".join((rejected.label_text or rejected.label_raw or "").casefold().split())
-        for rid in set(unsuppress_label(c, report_id, label, f"user:{_user_name(c, user_id)}",
+        for rid in set(show_label_again(c, report_id, label, f"user:{_user_name(c, user_id)}",
                                         f"the value it copied (value:{value_id}) was rejected")):
             route_report(c, rid)
     _anchor(engine, anchor)
@@ -360,7 +360,7 @@ def answer_grouping(engine: Engine, item_id: int, *, same: bool, user_id: int, a
             if gone.trust_counted and gone.layout_fingerprint:  # its pages now count under the report they joined
                 c.execute(update(schema.layouts).where(schema.layouts.c.fingerprint == gone.layout_fingerprint)
                           .values(clean_verified_reports=func.greatest(schema.layouts.c.clean_verified_reports - 1, 0)))
-            c.execute(update(r).where(r.c.duplicate_of == new).values(duplicate_of=old))
+            c.execute(update(r).where(r.c.resent_of == new).values(resent_of=old))
             c.execute(update(r).where(r.c.amends == new).values(amends=old))
             c.execute(r.delete().where(r.c.id == new))
             from careledger.pipeline.group import _identity, _pairs, _who, content_signature

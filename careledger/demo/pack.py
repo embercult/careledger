@@ -88,7 +88,7 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
     guard, docs = SourceGuard(settings.qr_secret, {}), []
     for f in files:
         doc = ingest(engine, settings, guard, data=f.path.read_bytes(), filename=f.path.name, mime="application/pdf",
-                     channel="upload", channel_message_id=None, family_phone="demo", user_id=None).document_id
+                     channel="demo", channel_message_id=None, family_phone=None, user_id=None).document_id
         client = client_for(doc, f)
         handlers = {"pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
                     "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),

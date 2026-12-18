@@ -34,7 +34,7 @@ def test_documents_list_says_duplicate_or_amendment(logged_in, db, settings):
     dup_doc, dup, _, _ = seed_report(db, settings, patient=1)
     amend_doc, amend, _, _ = seed_report(db, settings, patient=1)
     with db.begin() as c:
-        c.execute(text("UPDATE reports SET duplicate_of = :o WHERE id = :d"), {"o": old, "d": dup})
+        c.execute(text("UPDATE reports SET resent_of = :o WHERE id = :d"), {"o": old, "d": dup})
         c.execute(text("UPDATE reports SET amends = :o WHERE id = :d"), {"o": old, "d": amend})
     notes = {r["id"]: r["reports_note"] for r in logged_in.get("/api/documents").json()}
     assert notes[str(dup_doc)] == "same report as an earlier upload; its values are not repeated"

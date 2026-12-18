@@ -119,14 +119,14 @@ def _report_values(db, report_id):
                          .order_by(schema.report_values.c.row_index)).all()
 
 
-def test_resent_report_is_suppressed_and_linked(db, settings, tmp_path):
+def test_resent_report_is_linked_and_not_shown_twice(db, settings, tmp_path):
     a = _spec(5)
     truths = {}
     first = _run(db, settings, _pdf(tmp_path, a, "first"), ground_truth(a), truths)
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "second"), ground_truth(_resent(a)), truths)
     [orig], [dup] = _reports(db, first), _reports(db, second)
-    assert dup.duplicate_of == orig.id and orig.duplicate_of is None
-    assert {x.status for x in _report_values(db, dup.id)} == {"resent"}
+    assert dup.resent_of == orig.id and orig.resent_of is None
+    assert {x.status for x in _report_values(db, dup.id)} == {"already_shown"}
     with db.connect() as c:
         open_items = c.execute(text("SELECT count(*) FROM review_queue WHERE report_id = :r AND resolved_at IS NULL"),
                                {"r": dup.id}).scalar()
@@ -134,7 +134,7 @@ def test_resent_report_is_suppressed_and_linked(db, settings, tmp_path):
     assert open_items == 0 and str(orig.id) in audited
 
 
-def test_duplicate_of_a_duplicate_points_at_the_original(db, settings, tmp_path):
+def test_a_resend_of_a_resend_points_at_the_original(db, settings, tmp_path):
     import dataclasses
 
     a = _spec(6)
@@ -143,7 +143,7 @@ def test_duplicate_of_a_duplicate_points_at_the_original(db, settings, tmp_path)
     _run(db, settings, _pdf(tmp_path, _resent(a), "2"), ground_truth(_resent(a)), truths)
     third_spec = dataclasses.replace(a, report_id=a.report_id + "x")  # a third copy, different bytes again
     third = _run(db, settings, _pdf(tmp_path, third_spec, "3"), ground_truth(third_spec), truths)
-    assert _reports(db, third)[0].duplicate_of == _reports(db, first)[0].id
+    assert _reports(db, third)[0].resent_of == _reports(db, first)[0].id
 
 
 def test_one_changed_value_is_an_amendment_not_a_duplicate(db, settings, tmp_path):
@@ -153,14 +153,14 @@ def test_one_changed_value_is_an_amendment_not_a_duplicate(db, settings, tmp_pat
     first = _run(db, settings, _pdf(tmp_path, a, "orig"), ground_truth(a), truths)
     second = _run(db, settings, _pdf(tmp_path, b, "amended"), ground_truth(b), truths)
     [orig], [amend] = _reports(db, first), _reports(db, second)
-    assert amend.duplicate_of is None and amend.amends == orig.id
+    assert amend.resent_of is None and amend.amends == orig.id
     report_values = {x.value_raw: x for x in _report_values(db, amend.id)}
     changed = report_values[new_row.value_text]
     assert changed.status == "needs_review"
     assert changed.gates["grouping_certain"]["result"] == "fail"
     assert old_row.value_text in changed.gates["grouping_certain"]["detail"]
     unchanged = [x for v, x in report_values.items() if v != new_row.value_text]
-    assert unchanged and all(x.status == "resent" for x in unchanged)  # already on the timeline
+    assert unchanged and all(x.status == "already_shown" for x in unchanged)  # already on the timeline
 
 
 def test_group_step_is_idempotent(db, settings, tmp_path):
@@ -300,8 +300,8 @@ def test_unread_parent_names_never_link_two_reports(db, settings, tmp_path):
     _run(db, settings, _pdf(tmp_path, a, "m"), ta, truths)
     second = _run(db, settings, _pdf(tmp_path, b, "f"), tb, truths)
     [rep] = _reports(db, second)
-    assert rep.amends is None and rep.duplicate_of is None
-    assert "resent" not in {x.status for x in _report_values(db, rep.id)}
+    assert rep.amends is None and rep.resent_of is None
+    assert "already_shown" not in {x.status for x in _report_values(db, rep.id)}
 
 
 def test_a_test_printed_twice_is_never_matched_by_name(db, settings, tmp_path):
@@ -315,14 +315,14 @@ def test_a_test_printed_twice_is_never_matched_by_name(db, settings, tmp_path):
     _run(db, settings, _pdf(tmp_path, a, "t1"), ground_truth(a), truths)
     second = _run(db, settings, _pdf(tmp_path, b, "t2"), ground_truth(b), truths)
     [rep] = _reports(db, second)
-    assert rep.duplicate_of is None
+    assert rep.resent_of is None
     label = " ".join(a.rows[0].label.casefold().split())
     twins = [x for x in _report_values(db, rep.id) if " ".join((x.label_text or x.label_raw).casefold().split()) == label]
     assert len(twins) == 2 and all(x.status == "needs_review" for x in twins)
     assert all("printed more than once" in x.gates["grouping_certain"]["detail"] for x in twins)
 
 
-def test_changing_the_parent_of_a_suppressed_copy_brings_its_values_back(db, settings, tmp_path):
+def test_changing_the_patient_of_a_resent_report_shows_its_values_again(db, settings, tmp_path):
     from careledger import review
 
     _users(db)
@@ -333,8 +333,8 @@ def test_changing_the_parent_of_a_suppressed_copy_brings_its_values_back(db, set
     [dup] = _reports(db, second)
     review.assign_patient(db, dup.id, 2, 1)  # it was the other parent's report after all
     [dup] = _reports(db, second)
-    assert dup.duplicate_of is None
-    assert "resent" not in {x.status for x in _report_values(db, dup.id)}
+    assert dup.resent_of is None
+    assert "already_shown" not in {x.status for x in _report_values(db, dup.id)}
 
 
 def test_rejecting_the_originals_value_brings_back_the_hidden_copy(db, settings, tmp_path):
@@ -362,7 +362,7 @@ def test_a_resend_of_a_report_whose_values_were_all_rejected_is_not_hidden(db, s
     for x in _report_values(db, _reports(db, first)[0].id):
         review.reject(db, x.id, 1, version=x.version, reason="Unreadable")
     second = _run(db, settings, _pdf(tmp_path, _resent(a), "z2"), ground_truth(_resent(a)), truths)
-    assert _reports(db, second)[0].duplicate_of is None
+    assert _reports(db, second)[0].resent_of is None
 
 
 def test_a_regrouped_value_waits_for_a_person_even_on_a_trusted_layout(db, settings, tmp_path):

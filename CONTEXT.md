@@ -36,12 +36,20 @@ _Avoid_: QR (in user-facing prose)
 One received file, from an upload or one WhatsApp message; it may hold several reports.
 _Avoid_: file (in prose), upload
 
+**Channel**:
+How a document arrived: a web upload, WhatsApp, or the demos, evaluation and seed tools.
+_Avoid_: source (that is whether it is an approved source), sender
+
+**Repeated file**:
+The identical file received again; it is stored once and never read twice.
+_Avoid_: duplicate, resent report (that is the same report in a different file)
+
 **Report**:
 One lab report, identified by its header (lab, collection date, patient); it may span pages of several documents.
 _Avoid_: document, PDF
 
 **Resent report**:
-The same report received again; its values are linked to the first and not shown twice.
+The same report received again in a different file; it is linked to the first, and its values are already shown.
 _Avoid_: duplicate, suppressed report
 
 **Amendment**:
@@ -107,6 +115,10 @@ _Avoid_: auto-accepted, approved
 **Verified**:
 A value a caregiver confirmed against the highlighted spot on the page, including a corrected one.
 _Avoid_: approved, reviewed, checked
+
+**Already shown**:
+A value not shown again because the same value is already shown: every value of a resent report, and the unchanged values of an amendment.
+_Avoid_: suppressed, duplicate, resent (for a value)
 
 **Correction**:
 A caregiver's edit of a value's number or unit to what the page prints; the corrected value is verified.

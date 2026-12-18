@@ -190,7 +190,7 @@ def test_auto_accept_flow(server, db, tmp_path):
 
 
 def test_grouping_flow(server, db, tmp_path):
-    """A resent report is suppressed, an amendment says what changed, and a report sent as two files is asked
+    """A resent report is not shown twice, an amendment says what changed, and a report sent as two files is asked
     about ('same report?'); answering yes joins them."""
     from playwright.sync_api import expect, sync_playwright
 
@@ -218,5 +218,5 @@ def test_grouping_flow(server, db, tmp_path):
     with db.connect() as c:
         assert c.execute(text("SELECT count(*) FROM reports WHERE document_id = :d"),
                          {"d": demo["second_part"]}).scalar() == 0  # joined into the first part's report
-        assert c.execute(text("SELECT count(*) FROM report_values WHERE status = 'resent'")).scalar() > 0
+        assert c.execute(text("SELECT count(*) FROM report_values WHERE status = 'already_shown'")).scalar() > 0
     assert verify_chain(db, settings.data_dir / "audit_anchor").ok

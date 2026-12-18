@@ -22,7 +22,7 @@ class Ok(BaseModel):
 class UploadResult(BaseModel):
     document_id: str
     status: str
-    duplicate_of: str | None
+    repeat_of: str | None
     reason: str | None
 
 
@@ -35,7 +35,7 @@ class DocumentRow(BaseModel):
     status: str
     source: str
     reject_reason: str | None
-    duplicate_of: str | None
+    repeat_of: str | None
     received_at: str
     uploaded_by: str | None
     reports_note: str | None = None
