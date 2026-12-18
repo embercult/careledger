@@ -52,8 +52,7 @@ def _gemini_client(engine: Engine):
     if os.environ.get("CARELEDGER_DEMO") == "1":  # demo mode: replay recorded answers, never call Gemini (067)
         from careledger.demo.replay import ReplayClient
 
-        return ReplayClient(engine, Path(os.environ.get("CARELEDGER_DEMO_PACK") or "demo/pack.jsonl"),
-                            model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite")
+        return ReplayClient(engine, Path(os.environ.get("CARELEDGER_DEMO_PACK") or "demo/pack.jsonl"))
     return GeminiClient(engine, model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                         api_key=os.environ["GEMINI_API_KEY"])
 

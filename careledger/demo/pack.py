@@ -84,7 +84,7 @@ def demo_files(out_dir: Path, secret: bytes, only: list[str] | None = None) -> l
     return out
 
 
-def _run(engine, settings, files: list[DemoFile], client_for) -> list:
+def _run(engine, settings, files: list[DemoFile], client_for, progress=lambda line: None) -> list:
     guard, docs = SourceGuard(settings.qr_secret, {}), []
     for f in files:
         doc = ingest(engine, settings, guard, data=f.path.read_bytes(), filename=f.path.name, mime="application/pdf",
@@ -95,8 +95,10 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
                     "extract": lambda e, c, cl=client: handle_extract(e, c, data_dir=settings.data_dir,
                                                                       client_factory=lambda _e: cl),
                     "route": lambda e, c: handle_route(e, c)}
-        while run_once(engine, "demo", handlers=handlers, document_id=doc) or _wait_for_retry(engine, doc):
+        while run_once(engine, "demo", handlers=handlers, document_id=doc) or _wait_for_retry(
+                engine, doc, lambda line, n=f.name: progress(f"{n}: {line}")):
             pass
+        progress(f"{f.name}: {'not finished' if _unfinished(engine, [doc]) else 'done'}")
         docs.append(doc)
     return docs
 
@@ -104,15 +106,22 @@ def _run(engine, settings, files: list[DemoFile], client_for) -> list:
 MAX_WAIT_S = 660  # the runner's longest backoff is 10 min; a longer wait is the daily quota, so give up
 
 
-def _wait_for_retry(engine, doc) -> bool:
+def _wait_for_retry(engine, doc, progress=lambda line: None) -> bool:
     """A busy model (503, timeout, per-minute quota) leaves the step queued for later: wait for it, don't move on."""
     from sqlalchemy import text
 
     with engine.connect() as c:
-        wait = c.execute(text("SELECT extract(epoch FROM min(run_after) - now()) FROM steps "
-                              "WHERE document_id = :d AND status = 'queued'"), {"d": doc}).scalar()
-    if wait is None or wait > MAX_WAIT_S:
+        row = c.execute(text("SELECT extract(epoch FROM run_after - now()) AS wait, step, attempts, last_error "
+                             "FROM steps WHERE document_id = :d AND status = 'queued' ORDER BY run_after LIMIT 1"),
+                        {"d": doc}).first()
+    if row is None or row.wait is None:
         return False
+    why = (row.last_error or "queued").splitlines()[0][:120]
+    if row.wait > MAX_WAIT_S:
+        progress(f"{row.step}: {why}; next try in {row.wait / 3600:.1f} h, stopping here")
+        return False
+    progress(f"{row.step}: {why}; retry in {max(0, round(row.wait))} s (attempt {row.attempts + 1})")
+    wait = row.wait
     time.sleep(max(0.0, float(wait)) + 0.1)
     return True
 
@@ -130,11 +139,12 @@ def _unfinished(engine, docs) -> list:
             or c.execute(text("SELECT status FROM documents WHERE id = :d"), {"d": d}).scalar() != "done"]
 
 
-def record(engine, settings, files: list[DemoFile], pack_path: Path, *, client_factory) -> list:
-    """client_factory(engine, truths) -> a live read-A client (GeminiClient in use; a stand-in in tests)."""
+def record(engine, settings, files: list[DemoFile], pack_path: Path, *, client_factory, progress=print) -> list:
+    """client_factory(engine, truths) -> a live model-read client (GeminiClient in use; a stand-in in tests).
+
+    Resumes: answers an unfinished recording already wrote (same model) are reused, never asked for again."""
     pack_path = Path(pack_path)
     tmp = pack_path.with_suffix(".recording")
-    tmp.unlink(missing_ok=True)
     truths: dict = {}
     live = client_factory(engine, truths)
     rec = RecordingClient(live, tmp)
@@ -143,10 +153,13 @@ def record(engine, settings, files: list[DemoFile], pack_path: Path, *, client_f
         truths[doc] = f.truth
         return rec
 
-    docs = _run(engine, settings, files, client_for)
+    if rec.recorded:
+        progress(f"resuming: {len(rec.recorded)} answers already recorded on {rec.model}")
+    docs = _run(engine, settings, files, client_for, progress)
     unfinished = _unfinished(engine, docs)
     if unfinished:
-        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish; kept {pack_path}")
+        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish; kept {pack_path}, "
+                                  f"answers so far are in {tmp} and the next recording resumes from them")
     tmp.replace(pack_path)  # all or nothing: never a partial pack
     return docs
 
@@ -155,5 +168,12 @@ def load(engine, settings, files: list[DemoFile], *, client) -> list:
     docs = _run(engine, settings, files, lambda doc, f: client)
     unfinished = _unfinished(engine, docs)
     if unfinished:
-        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish (is the pack recorded?)")
+        from sqlalchemy import text
+
+        with engine.connect() as c:
+            misses = c.execute(text("SELECT count(*) FROM llm_calls WHERE outcome = 'demo_miss' "
+                                    "AND document_id = ANY(:d)"), {"d": list(docs)}).scalar()
+        why = ("the demo pack does not match the demo files: re-record it" if misses
+               else "is the pack recorded?")
+        raise IncompleteRecording(f"{len(unfinished)} of {len(docs)} demo files did not finish ({why})")
     return docs

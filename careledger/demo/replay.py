@@ -46,17 +46,22 @@ class RecordingClient:
     def __init__(self, inner, pack_path: Path):
         self.inner, self.pack_path = inner, Path(pack_path)
         self.model, self.schema_version = inner.model, inner.schema_version
+        # answers already recorded by an earlier, unfinished recording on the same model: never asked for again
+        self.recorded = {k: r for k, r in _read_pack(self.pack_path).items() if r.get("model") == self.model}
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:
         key = pack_key(page_no, image_png, prompt, self.model, self.schema_version)
+        if key in self.recorded:
+            return _answer(self.recorded[key])
         try:
             answer = self.inner.generate_json(document_id=document_id, page_no=page_no, image_png=image_png,
                                               prompt=prompt, schema=schema, step_attempt_id=step_attempt_id)
         except (Blocked, Truncated, BadJson) as exc:  # an unreadable answer replays as unreadable, retry and all
-            self._write({"key": key, "model": self.model, "error": type(exc).__name__, "message": str(exc)})
+            self._write({"key": key, "model": self.model, "schema_version": self.schema_version,
+                         "error": type(exc).__name__, "message": str(exc)})
             raise
-        self._write({"key": key, "model": self.model, "answer": answer})
+        self._write({"key": key, "model": self.model, "schema_version": self.schema_version, "answer": answer})
         return answer
 
     def _write(self, row: dict) -> None:
@@ -65,15 +70,34 @@ class RecordingClient:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def _read_pack(path: Path) -> dict:
+    rows = {}
+    if path.exists():  # a missing pack is a miss on every page, never a crash or a live call
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                rows[row["key"]] = row
+    return rows
+
+
+def _answer(row: dict) -> dict:
+    if "error" in row:
+        raise {"Blocked": Blocked, "Truncated": Truncated, "BadJson": BadJson}[row["error"]](row["message"])
+    return row["answer"]
+
+
 class ReplayClient:
-    def __init__(self, engine, pack_path: Path, *, model: str, schema_version: str = "model_read/1"):
-        self.engine, self.model, self.schema_version = engine, model, schema_version
-        self.pack_path, self.pack = Path(pack_path), {}
-        if self.pack_path.exists():  # a missing pack is a miss on every page, never a crash or a live call
-            for line in self.pack_path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    row = json.loads(line)
-                    self.pack[row["key"]] = row
+    """The model is the pack's own, not the environment's: a pack recorded on one model replays as that model."""
+
+    def __init__(self, engine, pack_path: Path, *, model: str | None = None, schema_version: str | None = None):
+        self.engine, self.pack_path = engine, Path(pack_path)
+        self.pack = _read_pack(self.pack_path)
+        models = {r.get("model") for r in self.pack.values()}
+        if model is None and len(models) > 1:
+            raise ValueError(f"the demo pack mixes models: {sorted(m or '?' for m in models)}")
+        self.model = model or next(iter(models), None) or "none"
+        versions = {r.get("schema_version") for r in self.pack.values()} - {None}
+        self.schema_version = schema_version or next(iter(versions), None) or "model_read/1"
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:
@@ -92,6 +116,4 @@ class ReplayClient:
                 error=why or row.get("error")))
         if row is None:
             raise DemoMiss(f"page {page_no} of document {document_id}: {why}")
-        if "error" in row:
-            raise {"Blocked": Blocked, "Truncated": Truncated, "BadJson": BadJson}[row["error"]](row["message"])
-        return row["answer"]
+        return _answer(row)

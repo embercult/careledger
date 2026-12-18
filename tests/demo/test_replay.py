@@ -96,3 +96,15 @@ def test_the_pack_key_depends_on_pixels_not_on_png_compression():
     a, b = png_bytes(1), png_bytes(9)
     assert a != b
     assert pack_key(1, a, "p", "m", "s") == pack_key(1, b, "p", "m", "s")
+
+
+def test_replay_takes_the_model_from_the_pack_not_the_environment(db, settings, report18, tmp_path, monkeypatch):
+    doc = _doc(db, settings, report18)
+    pack = tmp_path / "pack.jsonl"
+    RecordingClient(Inner({"rows": []}), pack).generate_json(
+        document_id=doc, page_no=1, image_png=PNG, prompt="p", schema={}, step_attempt_id=None)
+    monkeypatch.setenv("GEMINI_MODEL", "something-else")
+    replay = ReplayClient(db, pack)
+    assert replay.model == "gemini-x"
+    assert replay.generate_json(document_id=doc, page_no=1, image_png=PNG, prompt="p", schema={},
+                                step_attempt_id=None) == {"rows": []}

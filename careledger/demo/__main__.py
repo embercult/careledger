@@ -16,12 +16,18 @@ from careledger.settings import load_settings
 from careledger.users import seed_users
 
 PACK = Path("demo/pack.jsonl")
+RECORDING_MODEL = "gemini-3.5-flash-lite"  # decision 039; GEMINI_MODEL in .env does not change what the pack records
+
+
+def recording_model(arg: str | None) -> str:
+    return arg or RECORDING_MODEL
 FILES = Path("demo/files")
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m careledger.demo")
     ap.add_argument("command", choices=["kill-worker", "quota", "misaligned", "resent", "record", "load"])
+    ap.add_argument("--model", help=f"record: the model to record with (default {RECORDING_MODEL})")
     args = ap.parse_args(argv)
     settings = load_settings()
     from careledger.devseed import _local
@@ -39,7 +45,8 @@ def main(argv: list[str] | None = None) -> None:
 
         url = _fresh_db(settings.database_url, "careledger_demo_record")
         rec_engine = make_engine(url)
-        key, model = os.environ["GEMINI_API_KEY"], os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+        key, model = os.environ["GEMINI_API_KEY"], recording_model(args.model)
+        print(f"recording the demo pack on {model}")
         PACK.parent.mkdir(exist_ok=True)
         docs = pack.record(rec_engine, replace(settings, database_url=url, data_dir=Path("var/demo-record")),
                            pack.demo_files(FILES, settings.qr_secret), PACK,
@@ -49,9 +56,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "load":
         from careledger.demo.replay import ReplayClient
 
-        model = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
-        docs = pack.load(engine, settings, pack.demo_files(FILES, settings.qr_secret),
-                         client=ReplayClient(engine, PACK, model=model))
+        docs = pack.load(engine, settings, pack.demo_files(FILES, settings.qr_secret), client=ReplayClient(engine, PACK))
         print(f"loaded {len(docs)} demo files with Gemini's recorded answers; open http://127.0.0.1:8000/review")
         return
     run = {"kill-worker": lambda: scenarios.kill_worker(engine, settings, database_url=settings.database_url),
