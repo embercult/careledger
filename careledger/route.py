@@ -27,7 +27,7 @@ from careledger.validate import Check, abnormal, date_ok, flag_consistent, plaus
 
 GATES = ("approved_source", "grounded", "unit_matches_evidence", "table_read_agrees", "exact_alias_loinc", "unit_valid",
          "value_plausible", "flag_consistent", "dates_valid", "layout_trusted", "patient_resolved", "grouping_certain",
-         "text_layer_page")
+         "text_layer_page", "pixels_agree")
 OPEN = ("extracted", "needs_review", "auto_checked")
 LOW_OCR = 0.85
 f, r, p, ri = schema.report_values, schema.reports, schema.pages, schema.review_queue
@@ -189,6 +189,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             "patient_resolved": _g("pass" if rep.patient_id else "fail", "" if rep.patient_id else "parent not chosen"),
             "grouping_certain": grouping_gate(report_value),
             "text_layer_page": _g("pass" if text_page else "fail", "" if text_page else "photo or scan"),
+            "pixels_agree": gates.get("pixels_agree") or _g("fail", "pixels not read"),
         })
         always = {"image_page": not text_page,
                   # moved to another report or parent, or un-hidden: a person looks again before it shows

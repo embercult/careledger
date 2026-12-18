@@ -21,6 +21,7 @@ from careledger.llm.gemini import (BadJson, Blocked, DemoMiss, GeminiClient, Not
                                    SourceNotApproved, Truncated)
 from careledger.llm.model_read import READ_A_SCHEMA, build_prompt
 from careledger.pipeline.words import load_words
+from careledger.pixel_read import pixels_gate, read_boxes
 from careledger.runner.fencing import StepHandled, fenced
 from careledger.runner.queue import Claim, dead_letter, defer
 from careledger.words import Word
@@ -71,6 +72,26 @@ def date_grounded(words: dict[str, Word], ids: list[str], date_text: str | None)
     if target is None or not ids or any(i not in words for i in ids):
         return False
     return parse_report_date(" ".join(words[i].text for i in ids)) == target
+
+
+def _pixel_reads(pages, results, words_by_page, data_dir: Path) -> dict:
+    """Text pages only: what the page image shows under each value's cited words (the third read)."""
+    from PIL import Image
+
+    out = {}
+    for p in pages:
+        res = results.get(p.id)
+        if p.word_source != "text_layer" or not res or not res["answer"]:
+            continue
+        words = words_by_page[p.id]
+        boxes = []
+        for row in res["answer"].get("rows") or []:
+            cited = [words[i] for i in row.get("value_ids") or [] if i in words]
+            boxes.append((min(w.x0 for w in cited), min(w.y0 for w in cited), max(w.x1 for w in cited),
+                          max(w.y1 for w in cited)) if cited else None)
+        with Image.open(data_dir / p.image_ref) as im:
+            out[p.id] = read_boxes(im, boxes)
+    return out
 
 
 def _check(rows: list[dict], words: dict[str, Word], image_page: bool) -> list[RowCheck]:
@@ -178,6 +199,8 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
         dead_letter(engine, claim, f"demo: {exc}")
         raise StepHandled("not in the demo pack") from exc
 
+    pixels = _pixel_reads(pages, results, words_by_page, data_dir)
+
     n_values = n_grounded = 0
     with fenced(engine, claim) as c:
         for pid, res in results.items():  # each page's own header: step 5 groups pages into reports by it
@@ -214,7 +237,10 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
                 gates = {"approved_source": {"result": "pass"},
                          "grounded": {"result": "pass" if chk.grounded else "fail", "reasons": chk.reasons},
                          "unit_matches_evidence": {"result": "pass" if chk.unit_ok else "fail"},
-                         "image_page": p.word_source == "ocr"}
+                         "image_page": p.word_source == "ocr",
+                         "pixels_agree": (pixels_gate(row.get("value_raw") or "", pixels[p.id][i])
+                                          if p.id in pixels else
+                                          {"result": "n/a", "detail": "photo: its words already come from the pixels"})}
                 unit_text = chk.unit_text
                 if p.word_source == "ocr" and not chk.unit_ok and chk.unit_text:
                     # OCR of a unit is the weaker read on images (e.g. 'g/dL' -> '7p/6'): keep it as evidence for
