@@ -169,6 +169,7 @@ def main(argv: list[str] | None = None) -> None:
               "- Synthetic PDFs have perfect text layers; real lab PDFs are messier.",
               "- New layouts are 3 layouts, written by a separate agent after the table read was frozen.",
               "- Real images are few (single labeller) and their labelled truth is AI-made: shared blind spots would hide errors.",
+              "- Real-image collection dates were added later by a second blind AI labeller: 22 of 31 images print one; 9 (blanked or not printed) are left out of the date check. Where only a registration, received or result-column date was printed (6 images), that date was used.",
               "- The simulated caregiver always fixes what it is shown; real caregivers make mistakes (not measured).",
               "- Photos never auto-check by design, so real images measure model read accuracy and review load, not auto-checking.",
               "- Where nothing auto-checks, a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is its own table.",

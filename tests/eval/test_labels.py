@@ -23,3 +23,12 @@ def test_every_usable_label_is_pii_checked_in_the_manifest():
 
 def test_at_least_30_usable_images():
     assert sum(1 for x in LABELS if x["usable"] and x["pii_ok"]) >= 30
+
+
+def test_real_image_labels_have_dates_or_none():
+    from datetime import date
+
+    for x in [x for x in LABELS if x["usable"] and x["pii_ok"]]:
+        printed = x.get("collection_date")
+        assert printed == "none printed" or date.fromisoformat(printed), x["file"]
+        assert "AI" in x["collection_date_labeller"]

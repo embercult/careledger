@@ -92,7 +92,9 @@
     "flag": "High"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2021-08-25",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_002.png",
@@ -201,7 +203,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2021-04-21",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_003.png",
@@ -286,7 +290,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2020-11-03",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_005.png",
@@ -381,7 +387,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2023-12-22",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_006.png",
@@ -465,7 +473,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2019-02-03",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_008.png",
@@ -514,7 +524,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2017-02-14",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_012.png",
@@ -546,7 +558,9 @@
     "flag": "L"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2018-11-02",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_013.png",
@@ -564,7 +578,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2019-05-11",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_014.png",
@@ -592,7 +608,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2023-12-31",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_016.png",
@@ -694,7 +712,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2021-03-05",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_017.png",
@@ -747,7 +767,9 @@
     "flag": "H"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_019.png",
@@ -775,7 +797,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2022-01-29",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_021.png",
@@ -813,7 +837,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2018-07-09",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_024.png",
@@ -887,7 +913,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2023-09-11",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_027.png",
@@ -912,7 +940,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_028.png",
@@ -940,7 +970,9 @@
     "flag": "High"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_033.png",
@@ -1028,7 +1060,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2020-12-04",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_034.png",
@@ -1081,7 +1115,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_035.png",
@@ -1120,7 +1156,9 @@
     "flag": "H"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2020-01-13",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_036.png",
@@ -1187,7 +1225,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2023-09-16",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_037.png",
@@ -1225,7 +1265,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_040.png",
@@ -1243,7 +1285,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2019-03-17",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_042.png",
@@ -1376,7 +1420,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_044.png",
@@ -1464,7 +1510,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_047.png",
@@ -1489,7 +1537,9 @@
     "flag": "L"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_048.png",
@@ -1563,7 +1613,9 @@
     "flag": "High"
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2021-06-09",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_049.png",
@@ -1598,7 +1650,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "none printed",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_054.png",
@@ -1707,7 +1761,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2020-01-24",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_055.png",
@@ -1725,7 +1781,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2017-12-01",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_056.png",
@@ -1834,7 +1892,9 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2017-12-01",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  },
  {
   "file": "eka_057.png",
@@ -1852,6 +1912,8 @@
     "flag": ""
    }
   ],
-  "labeller": "Claude (AI), blind to pipeline output — decision 058"
+  "labeller": "Claude (AI), blind to pipeline output — decision 058",
+  "collection_date": "2018-06-14",
+  "collection_date_labeller": "Claude (AI), blind to the system's output, 2026-12-19"
  }
 ]
