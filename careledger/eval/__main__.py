@@ -108,6 +108,21 @@ def main(argv: list[str] | None = None) -> None:
         half = args.flash_sample // 2
         sample = synthetic_cases(list(DEV_LAYOUTS), half, 101, secret, Path("var/eval/cases/A"))[:half] + eka_cases()[:half]
         results["Sample on gemini-3.8-flash"] = slice_run("flash sample", sample, "gemini-3.8-flash")
+    variance_md = ""
+    if args.variance:  # two uncached runs of the same known-layout pages (about 20 calls)
+        from careledger.eval.variance import VARIANCE_PAGES, render_variance, run_variance
+
+        pages = synthetic_cases(list(DEV_LAYOUTS), VARIANCE_PAGES, 101, secret, Path("var/eval/cases/A"))
+        n = iter(range(2))
+
+        def fresh():
+            url = _fresh_db(base.database_url, f"careledger_eval_variance_{next(n)}")
+            return make_engine(url), replace(base, database_url=url, data_dir=Path("var/eval/variance"))
+
+        try:
+            variance_md = render_variance(run_variance(fresh, pages, factories=[_gemini(model), _gemini(model)]))
+        except IncompleteRun as exc:
+            notes.append(f"- Variance check not reported: {exc}")
     stem = results_name(wanted, [codes[k] for k, v in results.items() if v and k in codes])
     partial = stem != "RESULTS.md"
     grouping_md = ""
@@ -162,7 +177,7 @@ def main(argv: list[str] | None = None) -> None:
               "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Table read was not changed.",
               "- Real-image labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as repeated rows in review.",
               "- Fault injection edits the stored words of text-layer PDFs; the page image is not changed, so the pixel read (decision 062, amended in step 10) sees the original. Real faults in a page's pixels as well as its text would not be caught this way."]
-    md = render(reported, meta, extra=grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
+    md = render(reported, meta, extra=variance_md + grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / stem).write_text(md, encoding="utf-8")
     if partial:
         print(f"incomplete run: wrote {OUT / stem}; the published RESULTS.md is unchanged")
