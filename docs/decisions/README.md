@@ -650,3 +650,11 @@ The video, the README and the database would each have told a different story.
 **Why.** The model is the one part of the pipeline the gates are meant to distrust; the comparison shows how much each model leaves for the gates and the caregiver.
 **Trade-off accepted.** Free hosted APIs differ in data terms: NIM's trial terms are unclear on reuse, OpenRouter depends on the model's host, and Mistral's free plan trains on your data. That is acceptable only because nothing but approved sources (synthetic reports and the privacy-checked public images) ever leaves the machine.
 **What would change my mind.** Decision 039 is rewritten from the first `eval/MODELS.md`: another model with fewer silent errors and a better F1 at a usable speed replaces Flash-Lite as the default.
+
+**Also fixed after the two-axis review of decision 076.**
+- "Seconds per call" counted failed calls too, differently per provider; it now counts only calls that answered, and failed calls are their own column.
+- A finish reason other than stop, length or content filter (OpenRouter's "error", or none) was treated as a truncated answer and spent the page's one re-ask; it is now "provider busy", as is a 200 answer carrying an error.
+- 400, 402 (no plan) and 413 now give up at once, like a refused key, instead of retrying.
+- A per-day limit waits for the provider's own reset (its reset header or Retry-After, also as a date), not Gemini's midnight Pacific.
+- A config error (unknown provider, no LLM_MODEL, no base URL) gives up at once with the reason instead of crashing the step.
+- The error taxonomy moved out of the Gemini module into its own (`careledger/llm/errors.py`).

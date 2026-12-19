@@ -17,7 +17,8 @@ def _doc(auto_ok=2, auto_bad=0, review=1, calls=2, latency=6.0, slice_="Known la
 def test_one_row_per_model_with_the_comparison_columns():
     md = render_models([
         ModelRun("gemini:gemini-3.5-flash-lite", {"Known layouts": [_doc(), _doc()]}, failed_calls=1),
-        ModelRun("nim:qwen/qwen3.5-122b-a10b", {"Known layouts": [_doc(auto_bad=1, latency=20.0)]}, failed_calls=0),
+        ModelRun("nim:qwen/qwen3.5-122b-a10b", {"Known layouts": [_doc(auto_bad=1, latency=20.0)]}, failed_calls=0,
+                 ok_calls=2, ok_latency_s=20.0),
     ])
     assert "| gemini:gemini-3.5-flash-lite |" in md and "| nim:qwen/qwen3.5-122b-a10b |" in md
     for col in ("Silent errors", "F1", "Review rate", "Seconds per call", "Failed calls"):
@@ -51,7 +52,7 @@ def test_compare_models_runs_each_model_on_the_same_sample(settings, tmp_path, m
             return lambda engine, truths: GroundTruthClient(engine, truths)
         return lambda engine, truths: Refusing(engine)
 
-    monkeypatch.setattr(main, "_gemini", factory)
+    monkeypatch.setattr(main, "_client_factory", factory)
     monkeypatch.setattr(main, "OUT", tmp_path)
     monkeypatch.setattr(main, "eka_cases", lambda: [])
     md = main.compare_models(settings, ["gemini:good", "nim:refusing"], 2, 0, 0)
@@ -62,6 +63,13 @@ def test_compare_models_runs_each_model_on_the_same_sample(settings, tmp_path, m
     assert (tmp_path / "MODELS.md").read_text(encoding="utf-8") == md
 
 
-def test_no_per_slice_table_when_no_model_read_a_page():
+def test_no_per_slice_table_when_no_model_answered():
     md = render_models([ModelRun("nim:gone", {}, failed_calls=1, note="410 gone")])
     assert "Per slice" not in md
+
+
+def test_seconds_per_call_counts_only_calls_that_answered():
+    """A model whose failed calls were slow must not look slow, nor one whose failures were instant look fast."""
+    run = ModelRun("m", {"Known layouts": [_doc(calls=10, latency=500.0)]}, failed_calls=8, ok_calls=2, ok_latency_s=20.0)
+    row = next(line for line in render_models([run]).splitlines() if line.startswith("| m |"))
+    assert "| 2 | 10.0 s | 8 |" in row

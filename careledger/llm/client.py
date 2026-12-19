@@ -1,7 +1,7 @@
 """What every live model-read client shares, whatever the provider (design §5.1).
 
 Order for every call: approved-source re-check → cache → call → map failures to the small taxonomy in
-careledger.llm.gemini → cache only complete answers → log the call. Subclasses supply only the call itself.
+careledger.llm.errors → cache only complete answers → log the call. Subclasses supply only the call itself.
 There is no silent fallback to another model: that would change what the eval measures (decision 040).
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 
 from careledger import schema as tables
+from careledger.llm.errors import LlmError, SourceNotApproved
 from careledger.llm.model_read import SCHEMA_VERSION
 
 APPROVED_SOURCES = ("synthetic", "public_dataset")
@@ -52,8 +53,6 @@ class CachedJsonClient:
 
     def generate_json(self, *, document_id: uuid.UUID, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id: int | None) -> dict:
-        from careledger.llm.gemini import LlmError, SourceNotApproved
-
         with self.engine.connect() as c:
             doc = c.execute(select(tables.documents.c.source_ok, tables.documents.c.source)
                             .where(tables.documents.c.id == document_id)).first()

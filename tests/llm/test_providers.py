@@ -1,6 +1,8 @@
 """Choosing the model-read client from config: provider presets and the `provider:model` spec."""
 import pytest
 
+from careledger.llm.gemini import NotConfigured
+
 from careledger.llm.gemini import GeminiClient
 from careledger.llm.openai_compat import OpenAICompatClient
 from careledger.llm.providers import PROVIDERS, client_from_env, make_client, parse_spec
@@ -9,7 +11,7 @@ from careledger.llm.providers import PROVIDERS, client_from_env, make_client, pa
 def test_parse_spec():
     assert parse_spec("nim:qwen/qwen3.5-122b-a10b") == ("nim", "qwen/qwen3.5-122b-a10b")
     assert parse_spec("gemini-3.5-flash-lite") == ("gemini", "gemini-3.5-flash-lite")
-    with pytest.raises(ValueError, match="unknown provider"):
+    with pytest.raises(NotConfigured, match="unknown provider"):
         parse_spec("nope:model")
 
 
@@ -50,3 +52,14 @@ def test_worker_keeps_gemini_model_for_gemini(db):
 
 def test_every_provider_names_its_key():
     assert all(p.key_env for p in PROVIDERS.values())
+
+
+@pytest.mark.parametrize("env, message", [
+    ({"LLM_PROVIDER": "nope"}, "unknown LLM_PROVIDER"),
+    ({"LLM_PROVIDER": "nim"}, "LLM_MODEL is not set"),
+    ({"LLM_PROVIDER": "openai_compat", "LLM_MODEL": "m"}, "OPENAI_COMPAT_BASE_URL is not set"),
+])
+def test_config_errors_are_not_configured(db, env, message):
+    """A worker step turns NotConfigured into an immediate give-up (decision 075), so config errors must be one."""
+    with pytest.raises(NotConfigured, match=message):
+        client_from_env(db, env=env)

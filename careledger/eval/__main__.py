@@ -54,7 +54,7 @@ def results_name(wanted: list[str], reported: list[str]) -> str:
     return "RESULTS.md" if all(x in reported for x in needed) else "RESULTS.partial.md"
 
 
-def _gemini(model: str):
+def _client_factory(model: str):
     """A client factory for a model spec (`provider:model`; a bare id is Gemini)."""
     provider, name = parse_spec(model)
     return lambda engine, truths: make_client(engine, provider, name)
@@ -94,12 +94,18 @@ def compare_models(base, specs: list[str], n_known: int, n_new: int, n_real: int
             engine = make_engine(url)
             settings = replace(base, database_url=url, data_dir=Path("var/eval/models") / f"{i}_{code}")
             try:
-                run.slices[name] = run_slice(engine, settings, cases, client_factory=_gemini(spec), slice_name=name)
+                run.slices[name] = run_slice(engine, settings, cases, client_factory=_client_factory(spec), slice_name=name)
             except IncompleteRun as exc:
                 run.note = f"{name}: {exc}"
             finally:
                 with engine.connect() as c:
-                    run.failed_calls += c.execute(sql("SELECT count(*) FROM llm_calls WHERE outcome <> 'ok'")).scalar()
+                    failed, ok, ok_s = c.execute(sql(
+                        "SELECT count(*) FILTER (WHERE outcome <> 'ok'), count(*) FILTER (WHERE outcome = 'ok' AND NOT "
+                        "cache_hit), coalesce(sum(latency_s) FILTER (WHERE outcome = 'ok' AND NOT cache_hit), 0) "
+                        "FROM llm_calls")).one()
+                run.failed_calls += failed
+                run.ok_calls += ok
+                run.ok_latency_s += float(ok_s)
                 engine.dispose()
             if run.note:
                 break
@@ -128,7 +134,7 @@ def main(argv: list[str] | None = None) -> None:
         engine = make_engine(url)
         settings = replace(base, database_url=url, data_dir=Path("var/eval") / name.replace(" ", "_"))
         try:
-            return run_slice(engine, settings, cases, client_factory=_gemini(mdl), slice_name=name)
+            return run_slice(engine, settings, cases, client_factory=_client_factory(mdl), slice_name=name)
         except IncompleteRun as exc:
             notes.append(f"- Slice {name} not reported: {exc}")
             return None
@@ -170,7 +176,7 @@ def main(argv: list[str] | None = None) -> None:
             return make_engine(url), replace(base, database_url=url, data_dir=Path("var/eval/variance"))
 
         try:
-            variance_md = render_variance(run_variance(fresh, pages, factories=[_gemini(model), _gemini(model)]))
+            variance_md = render_variance(run_variance(fresh, pages, factories=[_client_factory(model), _client_factory(model)]))
         except IncompleteRun as exc:
             notes.append(f"- Variance check not reported: {exc}")
     stem = results_name(wanted, [codes[k] for k, v in results.items() if v and k in codes])

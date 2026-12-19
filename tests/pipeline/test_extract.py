@@ -356,3 +356,21 @@ def test_ungrounded_collection_date_blocks_auto_check(db, settings, report18):
     handle_route(db, claim_step(db, "route"))
     gates = [f.gates["dates_valid"] for f in _report_values(db)]
     assert all(g["result"] == "fail" and "not printed" in g["detail"] for g in gates), gates[0]
+
+
+def test_a_misconfigured_provider_gives_up_on_first_attempt(db, settings, report18):
+    """Review of decision 076: a config error raised while building the client (unknown provider, no LLM_MODEL)
+    must dead-letter at once, like a refused key, not crash the step and retry."""
+    from careledger.llm.gemini import NotConfigured
+    from careledger.runner.worker import run_once
+
+    pdf, _ = report18
+    _prepare(db, settings, pdf)
+
+    def factory(engine):
+        raise NotConfigured("LLM_MODEL is not set for LLM_PROVIDER=nim")
+
+    run_once(db, "w", handlers={"extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir,
+                                                                        client_factory=factory)})
+    (row,) = _q(db, "SELECT status, attempts, last_error FROM steps WHERE step = 'extract'")
+    assert row.status == "dead" and row.attempts == 1 and "LLM_MODEL is not set" in row.last_error

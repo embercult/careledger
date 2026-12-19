@@ -125,6 +125,12 @@ def _status(code, body=None, headers=None):
     (_status(404), NotConfigured, None),
     (_status(410), NotConfigured, None),  # the model reached its end of life
     (_status(503), Unavailable, None),
+    (_status(400), NotConfigured, None),  # bad model id or unsupported parameter: retrying cannot fix it
+    (_status(402), NotConfigured, None),  # no plan or credits (Mistral without a subscription)
+    (_status(413), NotConfigured, None),  # page too large for this endpoint
+    (completion("", finish="error"), Unavailable, None),  # a provider fault, not a truncated answer
+    (httpx.Response(200, json={"error": {"message": "upstream failed", "code": 502}}), Unavailable, None),
+    (httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]}), Unavailable, None),  # no finish reason
     (_status(500), Unavailable, None),
     (httpx.ReadTimeout("stuck"), TimedOut, None),
     (completion('{"rows": [', finish="length"), Truncated, lambda e: e.finish_reason == "length"),
@@ -202,3 +208,27 @@ def test_small_page_is_sent_unchanged_under_the_cap(db):
     _call(client, doc)
     parts = json.loads(script.requests[0].content)["messages"][0]["content"]
     assert next(p for p in parts if p["type"] == "image_url")["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_per_day_limit_waits_for_the_providers_reset_header(db):
+    """OpenRouter resets at UTC midnight and says when in X-RateLimit-Reset (ms); Pacific midnight is Gemini's."""
+    from datetime import datetime, timezone
+
+    doc = make_document(db)
+    reset = datetime.now(timezone.utc) + timedelta(hours=3)
+    resp = _status(429, {"error": {"message": "Rate limit exceeded: free-models-per-day"}},
+                   headers={"x-ratelimit-reset": str(int(reset.timestamp() * 1000))})
+    with pytest.raises(RateLimited) as info:
+        _call(_client(db, Script(resp)), doc)
+    assert info.value.per_day and abs(info.value.retry_after - timedelta(hours=3)) < timedelta(minutes=1)
+
+
+def test_retry_after_as_an_http_date_is_honoured(db):
+    from datetime import datetime, timezone
+    from email.utils import format_datetime
+
+    doc = make_document(db)
+    when = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=300), usegmt=True)
+    with pytest.raises(RateLimited) as info:
+        _call(_client(db, Script(_status(429, headers={"retry-after": when}))), doc)
+    assert not info.value.per_day and timedelta(seconds=240) < info.value.retry_after <= timedelta(seconds=300)

@@ -171,10 +171,10 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
             done_pages = {r[0] for r in c.execute(select(schema.report_values.c.page_id).where(schema.report_values.c.report_id == report_id))}
         words_by_page = {p.id: load_words(c, p.id) for p in pages}
     todo = [p for p in pages if p.id not in done_pages]
-    client = client_factory(engine) if todo else None
     attempt_id = _attempt_id(engine, claim)
     results = {}
     try:
+        client = client_factory(engine) if todo else None  # inside: a config error gives up like a refused key
         for p in todo:
             results[p.id] = _read_page(client, claim, attempt_id, p, words_by_page[p.id],
                                        (data_dir / p.image_ref).read_bytes())
@@ -189,7 +189,7 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
         raise StepHandled("deferred for quota") from exc
     except NotConfigured as exc:  # a wrong key or model: retrying for 13 minutes would only hide it
         dead_letter(engine, claim, str(exc))
-        raise StepHandled("Gemini not configured") from exc
+        raise StepHandled("model provider not configured") from exc
     except SourceNotApproved as exc:
         dead_letter(engine, claim, f"source_not_approved: {exc}")
         raise StepHandled("source not approved") from exc

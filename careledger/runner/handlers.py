@@ -45,7 +45,7 @@ def words(engine: Engine, claim: Claim) -> str | None:
     return handle_words(engine, claim, data_dir=_data_dir())
 
 
-def _gemini_client(engine: Engine):
+def _model_client(engine: Engine):
     _data_dir()  # loads .env
     if os.environ.get("CARELEDGER_DEMO") == "1":  # demo mode: replay recorded answers, never call Gemini (067)
         from careledger.demo.replay import ReplayClient
@@ -59,7 +59,7 @@ def _gemini_client(engine: Engine):
 def extract(engine: Engine, claim: Claim) -> str | None:
     from careledger.pipeline.extract import handle_extract
 
-    return handle_extract(engine, claim, data_dir=_data_dir(), client_factory=_gemini_client)
+    return handle_extract(engine, claim, data_dir=_data_dir(), client_factory=_model_client)
 
 
 def route(engine: Engine, claim: Claim) -> str | None:

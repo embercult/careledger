@@ -16,6 +16,8 @@ class ModelRun:
     slices: dict[str, list[DocOutcome]] = field(default_factory=dict)
     failed_calls: int = 0  # calls that did not return a usable answer (rate limited, busy, timeout, bad JSON...)
     note: str = ""  # why it did not finish, if it did not
+    ok_calls: int = 0  # live calls that answered
+    ok_latency_s: float = 0.0  # their total time: seconds per call = ok_latency_s / ok_calls
 
 
 def _pct(x: float | None) -> str:
@@ -39,15 +41,17 @@ def render_models(runs: list[ModelRun], sample: str = "") -> str:
             continue
         s = summarise(docs)
         silent = f"{s['auto_critical']} of {s['auto_checked']}" if s["auto_checked"] else "nothing auto-checked"
-        per_call = f"{s['latency_s'] / s['llm_calls']:.1f} s" if s["llm_calls"] else "—"
+        per_call = f"{run.ok_latency_s / run.ok_calls:.1f} s" if run.ok_calls else "—"
         lines.append(f"| {run.spec} | {len(docs)} | {silent} | {s['reviewed_critical']} of {s['reviewed_shown']} | "
                      f"{_pct(s['precision'])} | {_pct(s['recall'])} | {_pct(f1(s['precision'], s['recall']))} | "
-                     f"{_pct(s['review_rate'])} | {_pct(s['auto_share'])} | {s['llm_calls']} | {per_call} | "
+                     f"{_pct(s['review_rate'])} | {_pct(s['auto_share'])} | {run.ok_calls} | {per_call} | "
                      f"{run.failed_calls} |")
     lines += ["", "Silent errors: wrong auto-checked values (no person looked). Wrong after review: wrong values a "
               "caregiver verified, which the simulated caregiver never does, so a non-zero means a gate let a wrong "
               "value through as matching the page. Precision, recall and F1 are the model read alone, before any "
-              "gate. Seconds per call counts only calls that answered. Failed calls includes retried ones."]
+              "gate. Calls and seconds per call count only live calls that answered; failed calls are counted apart, "
+              "retries included. NVIDIA NIM rows see each page as a JPEG under 180 KB (its inline image limit); the "
+              "others see the PNG."]
     names = sorted({n for r in runs for n in r.slices})
     if names:
         lines += ["", "## Per slice (F1 · review rate)", "",

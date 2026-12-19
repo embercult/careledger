@@ -19,13 +19,14 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 import httpx
 from sqlalchemy.engine import Engine
 
 from careledger.llm.client import CachedJsonClient
-from careledger.llm.gemini import (BadJson, Blocked, LlmError, NotConfigured, RateLimited, TimedOut, Truncated,
-                                   Unavailable, _next_pacific_midnight)
+from careledger.llm.errors import (BadJson, Blocked, LlmError, NotConfigured, RateLimited, TimedOut, Truncated,
+                                   Unavailable)
 from careledger.llm.model_read import SCHEMA_VERSION
 
 JSON_MODES = ("json_schema", "json_object", "none")
@@ -52,9 +53,37 @@ def fit_image(image_png: bytes, max_bytes: int | None) -> tuple[str, bytes]:
     raise LlmError(f"page image could not be shrunk under {max_bytes} bytes")
 
 
+FINISHED = ("stop", "eos", "end_turn")
+REFUSED = (400, 401, 402, 403, 404, 410, 413)  # key, plan, model, parameters or page size: retrying cannot fix it
+
+
 def _per_day(body: str) -> bool:
     low = body.lower()
-    return "per-day" in low or "per day" in low or "daily" in low
+    return "per-day" in low or "per day" in low or "per_day" in low
+
+
+def _rate_limited(resp: httpx.Response, now: datetime) -> RateLimited:
+    """When to try again: the provider's reset header (ms since the epoch, OpenRouter) or Retry-After (seconds or
+    an HTTP date); a per-day limit with neither waits for the next UTC midnight."""
+    per_day = _per_day(resp.text)
+    wait = None
+    reset = resp.headers.get("x-ratelimit-reset", "")
+    if reset.isdigit():
+        wait = datetime.fromtimestamp(int(reset) / (1000 if len(reset) > 11 else 1), timezone.utc) - now
+    retry_after = resp.headers.get("retry-after", "")
+    if wait is None and retry_after:
+        try:
+            wait = timedelta(seconds=float(retry_after))
+        except ValueError:
+            try:
+                wait = parsedate_to_datetime(retry_after) - now
+            except (TypeError, ValueError):
+                wait = None
+    if wait is None:
+        tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+        wait = tomorrow - now if per_day else timedelta(seconds=60)
+    return RateLimited(max(wait, timedelta(seconds=1)), per_day,
+                       f"rate limited ({'per day' if per_day else 'per minute'}): {resp.text[:200]}")
 
 
 class OpenAICompatClient(CachedJsonClient):
@@ -101,15 +130,8 @@ class OpenAICompatClient(CachedJsonClient):
             raise Unavailable(f"connection failed: {exc}") from exc
         log["latency"] = round(time.perf_counter() - start, 2)
         if resp.status_code == 429:
-            now = datetime.now(timezone.utc)
-            if _per_day(resp.text):
-                raise RateLimited(_next_pacific_midnight(now) - now, True, f"rate limited (per day): {resp.text[:200]}")
-            try:
-                wait = timedelta(seconds=float(resp.headers.get("retry-after", "")))
-            except ValueError:
-                wait = timedelta(seconds=60)
-            raise RateLimited(wait, False)
-        if resp.status_code in (401, 403, 404, 410):  # 410: the model reached its end of life
+            raise _rate_limited(resp, datetime.now(timezone.utc))
+        if resp.status_code in REFUSED:
             raise NotConfigured(f"{self.base_url} refused the key or model ({resp.status_code}): {resp.text[:300]}")
         if resp.status_code >= 500:
             raise Unavailable(f"{resp.status_code}: {resp.text[:300]}")
@@ -117,18 +139,20 @@ class OpenAICompatClient(CachedJsonClient):
             raise LlmError(f"client error {resp.status_code}: {resp.text[:300]}")
         try:
             payload = resp.json()
-            choice = payload["choices"][0]
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise BadJson(f"unexpected response: {resp.text[:200]}") from exc
+        except ValueError as exc:
+            raise Unavailable(f"the endpoint did not answer with JSON: {resp.text[:200]}") from exc
+        if not isinstance(payload, dict) or payload.get("error") or not payload.get("choices"):
+            raise Unavailable(f"the provider reported an error: {resp.text[:300]}")  # OpenRouter: 200 + error body
+        choice = payload["choices"][0]
         usage = payload.get("usage") or {}
-        finish = choice.get("finish_reason") or "unknown"
+        finish = choice.get("finish_reason") or "none"
         log.update(in_tok=usage.get("prompt_tokens"), out_tok=usage.get("completion_tokens"), finish=finish)
         if finish == "content_filter":
             raise Blocked(f"finish_reason={finish}")
         if finish == "length":
             raise Truncated(finish)
-        if finish not in ("stop", "eos", "end_turn"):
-            raise Truncated(finish)
+        if finish not in FINISHED:  # "error", none...: a provider fault, not an answer cut short
+            raise Unavailable(f"finish_reason={finish}")
         content = (choice.get("message") or {}).get("content") or ""
         fenced = _FENCE.match(content)
         try:

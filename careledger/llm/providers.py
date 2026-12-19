@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.engine import Engine
 
+from careledger.llm.errors import NotConfigured
+
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
@@ -44,7 +46,7 @@ def parse_spec(spec: str) -> tuple[str, str]:
         return "gemini", spec
     provider, model = spec.split(":", 1)
     if provider not in PROVIDERS:
-        raise ValueError(f"unknown provider {provider!r}: use one of {', '.join(PROVIDERS)}")
+        raise NotConfigured(f"unknown provider {provider!r}: use one of {', '.join(PROVIDERS)}")
     return provider, model
 
 
@@ -60,7 +62,7 @@ def make_client(engine: Engine, provider: str, model: str, *, env: Mapping[str, 
 
     base_url = p.base_url or env.get(p.base_url_env or "", "")
     if not base_url:
-        raise ValueError(f"{p.base_url_env} is not set")
+        raise NotConfigured(f"{p.base_url_env} is not set")
     json_mode = env.get(p.json_mode_env or "", "") or p.json_mode
     return OpenAICompatClient(engine, model=model, base_url=base_url, api_key=key, json_mode=json_mode,
                               max_image_bytes=p.max_image_bytes)
@@ -70,10 +72,10 @@ def client_from_env(engine: Engine, *, env: Mapping[str, str] | None = None):
     env = os.environ if env is None else env
     provider = env.get("LLM_PROVIDER") or "gemini"
     if provider not in PROVIDERS:
-        raise ValueError(f"unknown LLM_PROVIDER {provider!r}: use one of {', '.join(PROVIDERS)}")
+        raise NotConfigured(f"unknown LLM_PROVIDER {provider!r}: use one of {', '.join(PROVIDERS)}")
     model = env.get("LLM_MODEL") or (env.get("GEMINI_MODEL") if provider == "gemini" else "") or ""
     if not model:
         if provider != "gemini":
-            raise ValueError(f"LLM_MODEL is not set for LLM_PROVIDER={provider}")
+            raise NotConfigured(f"LLM_MODEL is not set for LLM_PROVIDER={provider}")
         model = DEFAULT_MODEL
     return make_client(engine, provider, model, env=env)

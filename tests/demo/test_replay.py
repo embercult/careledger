@@ -85,7 +85,7 @@ def test_demo_mode_worker_uses_the_pack_and_needs_no_key(db, tmp_path, monkeypat
     monkeypatch.setenv("CARELEDGER_DEMO_PACK", str(pack))
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(handlers, "_data_dir", lambda: tmp_path)
-    assert isinstance(handlers._gemini_client(db), ReplayClient)
+    assert isinstance(handlers._model_client(db), ReplayClient)
 
 
 def test_the_pack_key_depends_on_pixels_not_on_png_compression():

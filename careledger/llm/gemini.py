@@ -16,81 +16,13 @@ from google.genai import errors
 from sqlalchemy.engine import Engine
 
 from careledger.llm.client import CachedJsonClient
+from careledger.llm.errors import (  # noqa: F401  (re-exported: callers import the taxonomy from here)
+    LlmError, RateLimited, NotConfigured, Unavailable, TimedOut, Blocked, Truncated, BadJson, DemoMiss, SourceNotApproved, _walk, _next_pacific_midnight)
 from careledger.llm.model_read import SCHEMA_VERSION
 
 TIMEOUTS = (httpx.TimeoutException, httpx2.TimeoutException)  # google-genai 3.x uses httpx2 by default
 GENERATION_CONFIG = {"temperature": 0, "response_mime_type": "application/json", "max_output_tokens": 32768}
 BLOCK_REASONS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
-
-
-class LlmError(Exception):
-    outcome = "error"
-
-
-class RateLimited(LlmError):
-    outcome = "rate_limited"
-
-    def __init__(self, retry_after: timedelta, per_day: bool, message: str = ""):
-        super().__init__(message or f"rate limited ({'per day' if per_day else 'per minute'})")
-        self.retry_after, self.per_day = retry_after, per_day
-
-
-class NotConfigured(LlmError):
-    """Gemini refused the key or the model (400/401/403/404), or no key is set: another attempt cannot fix it."""
-
-
-class Unavailable(LlmError):
-    outcome = "unavailable"
-
-
-class TimedOut(LlmError):
-    outcome = "timeout"
-
-
-class Blocked(LlmError):
-    outcome = "blocked"
-
-
-class Truncated(LlmError):
-    outcome = "truncated"
-
-    def __init__(self, finish_reason: str):
-        super().__init__(f"finish_reason={finish_reason}")
-        self.finish_reason = finish_reason
-
-
-class BadJson(LlmError):
-    outcome = "bad_json"
-
-
-class DemoMiss(LlmError):
-    """Demo mode: this page was never recorded into the demo pack (decision 067)."""
-    outcome = "demo_miss"
-
-
-class SourceNotApproved(LlmError):
-    outcome = "source_not_approved"
-
-
-def _walk(obj):
-    if isinstance(obj, dict):
-        yield obj
-        for v in obj.values():
-            yield from _walk(v)
-    elif isinstance(obj, list):
-        for v in obj:
-            yield from _walk(v)
-
-
-def _next_pacific_midnight(now: datetime) -> datetime:
-    try:
-        from zoneinfo import ZoneInfo
-
-        tz = ZoneInfo("America/Los_Angeles")
-    except Exception:  # noqa: BLE001 - no tz database: use PST
-        tz = timezone(timedelta(hours=-8))
-    local = now.astimezone(tz)
-    return (local + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0).astimezone(timezone.utc)
 
 
 def _rate_limited(exc: errors.ClientError, now: datetime) -> RateLimited:
