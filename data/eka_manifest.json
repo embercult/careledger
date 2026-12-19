@@ -21,7 +21,7 @@
     "sha256": "b1203cf0366dc64cd87779515a156bfc6d0afa83ed84467d382dbdef51a31697",
     "document_type": "Lab-report",
     "pii_checked": false,
-    "pii_notes": "ORDER NO. 26841951 readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
+    "pii_notes": "an order number readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes Checked by Claude (AI) while labelling, on the author's delegation (2026-12-17)."
   },
   {
     "file": "eka_004.png",

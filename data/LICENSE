@@ -4,10 +4,31 @@ https://creativecommons.org/licenses/by-sa/4.0/
 
 They are adapted from:
 - EkaCare NidaanKosha-100k (ekacare/NidaanKosha-100k-V1.0 on Hugging Face), CC BY-SA 4.0: lab test names,
-  units and value distributions in analytes.csv are derived from its statistics.
+  units and value distributions in lab_tests.csv are derived from its statistics.
 - LOINC codes (https://loinc.org): "This material contains content from LOINC (http://loinc.org). LOINC is
   copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)
   Committee and is available at no cost under the license at http://loinc.org/license."
 
-eka_manifest.json lists SHA-256 hashes and review notes for images from ekacare/medical_records_parsing_validation_set
-(MIT); the images themselves are not in this repository.
+Two files are derived from ekacare/medical_records_parsing_validation_set (Eka Care, on Hugging Face), which is
+licensed under the MIT licence, and are distributed under that licence rather than CC BY-SA:
+- eka_manifest.json: SHA-256 hashes of its images and the privacy check notes for each;
+- eval/eka_labels.json: the test rows (and collection dates) transcribed from those images, made by an AI
+  labeller, as stated in the file and in eval/RESULTS.md.
+The images themselves are not in this repository.
+
+MIT licence, as it applies to the dataset and to these two derived files:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without
+  limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+  Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+  conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions
+  of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+  TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+  THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.

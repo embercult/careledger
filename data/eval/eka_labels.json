@@ -209,7 +209,7 @@
   "usable_reason": "Liver profile results table; each test also printed with an S.I. unit second line - only the Conventional line transcribed as the row",
   "capture": "digital",
   "pii_ok": false,
-  "pii_notes": "ORDER NO. 26841951 readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes",
+  "pii_notes": "an order number readable (lab order ID); name, HH no, age, sex, referrer, phone, header, signature redacted with grey boxes",
   "rows": [
    {
     "label": "Total Protein",
