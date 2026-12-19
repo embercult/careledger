@@ -123,6 +123,7 @@ def _status(code, body=None, headers=None):
      lambda e: e.per_day and e.retry_after > timedelta(minutes=5)),
     (_status(401), NotConfigured, None),
     (_status(404), NotConfigured, None),
+    (_status(410), NotConfigured, None),  # the model reached its end of life
     (_status(503), Unavailable, None),
     (_status(500), Unavailable, None),
     (httpx.ReadTimeout("stuck"), TimedOut, None),

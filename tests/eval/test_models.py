@@ -60,3 +60,8 @@ def test_compare_models_runs_each_model_on_the_same_sample(settings, tmp_path, m
     bad = next(line for line in md.splitlines() if line.startswith("| nim:refusing |"))
     assert "not completed" in bad
     assert (tmp_path / "MODELS.md").read_text(encoding="utf-8") == md
+
+
+def test_no_per_slice_table_when_no_model_read_a_page():
+    md = render_models([ModelRun("nim:gone", {}, failed_calls=1, note="410 gone")])
+    assert "Per slice" not in md

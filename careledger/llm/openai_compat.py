@@ -109,7 +109,7 @@ class OpenAICompatClient(CachedJsonClient):
             except ValueError:
                 wait = timedelta(seconds=60)
             raise RateLimited(wait, False)
-        if resp.status_code in (401, 403, 404):
+        if resp.status_code in (401, 403, 404, 410):  # 410: the model reached its end of life
             raise NotConfigured(f"{self.base_url} refused the key or model ({resp.status_code}): {resp.text[:300]}")
         if resp.status_code >= 500:
             raise Unavailable(f"{resp.status_code}: {resp.text[:300]}")

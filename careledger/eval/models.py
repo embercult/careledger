@@ -47,12 +47,12 @@ def render_models(runs: list[ModelRun], sample: str = "") -> str:
     lines += ["", "Silent errors: wrong auto-checked values (no person looked). Wrong after review: wrong values a "
               "caregiver verified, which the simulated caregiver never does, so a non-zero means a gate let a wrong "
               "value through as matching the page. Precision, recall and F1 are the model read alone, before any "
-              "gate. Seconds per call counts only calls that answered. Failed calls includes retried ones.", "",
-              "## Per slice (F1 · review rate)", "",
-              "| Model | " + " | ".join(sorted({n for r in runs for n in r.slices})) + " |",
-              "|---|" + "---|" * len({n for r in runs for n in r.slices})]
+              "gate. Seconds per call counts only calls that answered. Failed calls includes retried ones."]
     names = sorted({n for r in runs for n in r.slices})
-    for run in runs:
+    if names:
+        lines += ["", "## Per slice (F1 · review rate)", "",
+                  "| Model | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
+    for run in runs if names else []:
         cells = []
         for n in names:
             docs = run.slices.get(n)
