@@ -96,7 +96,7 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 ## Open items
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
-- Confirm the free-tier limits for gemini-3.8-flash and gemini-3.5-flash-lite at https://aistudio.google.com/rate-limit (the quota table uses third-party figures).
+- ~~Confirm the free-tier limits in AI Studio~~ — done 2026-12-19: 3.8 Flash 5 RPM / 20 RPD, Flash-Lite 15 RPM / 500 RPD, both 250k TPM, as the quota table assumed.
 
 ## Time per step (from git timestamps, wall clock, including waits for quota and reviews)
 | Step | Planned | Roughly |

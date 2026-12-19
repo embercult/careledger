@@ -78,9 +78,8 @@ it has to be checked against the cited word's own text, and a mismatch sends the
 
 ## 3. Quota budget
 
-**Limits.** The spike did not get official numbers; AI Studio shows them per account at <https://aistudio.google.com/rate-limit>.
-Third-party reports for the free tier: **gemini-3.8-flash ≈ 5 RPM, 250k TPM, 20 RPD**; **gemini-3.5-flash-lite ≈ 15 RPM, 250k TPM, 500 RPD**.
-*Unverified: the author should confirm in AI Studio; the conclusion holds unless Lite's daily limit is under ~200.*
+**Limits.** The spike used third-party figures: **gemini-3.8-flash ≈ 5 RPM, 250k TPM, 20 RPD**; **gemini-3.5-flash-lite ≈ 15 RPM, 250k TPM, 500 RPD**.
+*Confirmed on 2026-12-19 from the author's AI Studio rate-limit page (<https://aistudio.google.com/rate-limit>): exactly these numbers for both models. The daily limit resets at midnight Pacific.*
 
 **Measured per page:** input ≈ 3.1k tokens (mean of 5 pages); output ≈ 1.6k (3.8 Flash, 4 pages) / 2.5k (Lite, 5 pages). One read A call per page, plus
 one bounded retry when any row fails grounding. Retry rate seen: 0 of 4 synthetic page-runs, 1 of 3 real pages, so planned at **10%

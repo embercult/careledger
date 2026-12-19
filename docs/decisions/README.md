@@ -321,7 +321,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **What would change my mind.** Slice C review rate dominated by same-row failures on correct values → per-line angles or dewarping becomes a step-2 task.
 
 ## 039 Model read runs on Flash-Lite; 3.8 Flash on a comparison sample
-**Context.** The design rule: if one full eval needs more than ~1 day of free quota, shrink it. A full eval is ~240 calls (140 pages, retries, 503 overhead). gemini-3.8-flash allows ~20 requests/day (third-party figure; verify in AI Studio) → ~12 days per eval.
+**Context.** The design rule: if one full eval needs more than ~1 day of free quota, shrink it. A full eval is ~240 calls (140 pages, retries, 503 overhead). gemini-3.8-flash allows 20 requests/day (confirmed in AI Studio on 2026-12-19; Flash-Lite: 500/day, 15 per minute) → ~12 days per eval.
 **Options.** Shrink the eval to ~20 pages; spread one eval over two weeks; use gemini-3.5-flash-lite (~500/day); pay (ruled out, 005).
 **Decision.** Flash-Lite runs the model read for the pipeline and the eval. 3.8 Flash runs on a fixed 20-page comparison sample (one day's quota), reported next to Lite.
 **Why.** On the 4 pages both models read, Lite matched 3.8 Flash on rows, recall on synthetic truth and cited value word ids (labels and units differed as described in 041). It also read a page Flash couldn't reach (503s). It was 3–22× faster per page (3–13 s vs 20–127 s). One full eval ≈ 0.5 day of Lite quota, so the eval keeps its size.
