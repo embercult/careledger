@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from careledger import schema
 from careledger.eval.cases import Case
-from careledger.eval.metrics import SHOWN, DocOutcome, ValueOutcome, same_unit, same_value
+from careledger.eval.metrics import SHOWN, DocOutcome, ValueOutcome, range_error, same_unit, same_value
 from careledger.eval.review_sim import choose_patient, match_truth, review_report
 from careledger.intake import ingest
 from careledger.pipeline.extract import handle_extract
@@ -69,20 +69,25 @@ def _drain(engine, handlers) -> None:
         time.sleep(min(30.0, max(1.0, (soonest - datetime.now(timezone.utc)).total_seconds())))
 
 
-def _score(engine, document_id, case: Case, routed: dict, wrong_parent: set = frozenset()) -> list[ValueOutcome]:
+def _score(engine, document_id, case: Case, routed: dict, wrong_patient: set = frozenset()) -> list[ValueOutcome]:
     with engine.connect() as c:
-        report_values = c.execute(select(schema.report_values, schema.pages.c.word_source)
+        report_values = c.execute(select(schema.report_values, schema.pages.c.word_source,
+                                         schema.reports.c.collection_date)
                           .join(schema.reports, schema.report_values.c.report_id == schema.reports.c.id)
                           .join(schema.pages, schema.report_values.c.page_id == schema.pages.c.id)
                           .where(schema.reports.c.document_id == document_id)).all()
-    return score_values(report_values, case.truth_rows, routed, doc_id=str(document_id), wrong_parent=wrong_parent)
+    return score_values(report_values, case.truth_rows, routed, doc_id=str(document_id), wrong_patient=wrong_patient,
+                        truth_date=case.collection_date)
 
 
-def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
+def _judge(row, truth_rows: list[dict], truth_date=None) -> tuple[bool, str]:
     """Is this row, as a user would see it, wrong? (critical, why)"""
     t = match_truth(row, truth_rows)
     if t is None:
         return True, "shown but not a row on the page"
+    shown_date = getattr(row, "collection_date", None)
+    if truth_date is not None and shown_date != truth_date:
+        return True, f"collection date {shown_date} vs truth {truth_date}"
     if not same_value(t["value"], row.value_raw):
         return True, f"value {row.value_raw} vs truth {t['value']}"
     if t.get("lab_test_key") and row.lab_test_key and row.lab_test_key != t["lab_test_key"]:
@@ -93,8 +98,8 @@ def _judge(row, truth_rows: list[dict]) -> tuple[bool, str]:
     return False, ""
 
 
-def score_values(report_values, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_parent: set = frozenset()
-                ) -> list[ValueOutcome]:
+def score_values(report_values, truth_rows: list[dict], routed: dict, *, doc_id: str, wrong_patient: set = frozenset(),
+                 truth_date=None) -> list[ValueOutcome]:
     """`routed`: value id -> the row as routing left it, before the simulated caregiver acted. An auto-checked value
     is judged on that snapshot: a later correction (after a revocation) does not undo what a user saw meanwhile."""
     out = []
@@ -107,17 +112,30 @@ def score_values(report_values, truth_rows: list[dict], routed: dict, *, doc_id:
         truth = match_truth(f, truth_rows)
         value_ok = bool(truth) and same_value(truth["value"], f.value_raw)
         if routed_status == "auto_checked":
-            shown, (critical, detail) = True, _judge(snap, truth_rows)
+            seen = snap
+            if getattr(seen, "collection_date", None) is None and getattr(f, "collection_date", None) is not None:
+                seen = _with_date(seen, f.collection_date)  # the routed snapshot is a value row without its report
+            shown, (critical, detail) = True, _judge(seen, truth_rows, truth_date)
         else:
+            seen = final
             shown = final.status in SHOWN
-            critical, detail = _judge(final, truth_rows) if shown else (False, "")
-        if shown and not critical and f.report_id in wrong_parent:
-            critical, detail = True, "shown under the wrong parent"
+            critical, detail = _judge(final, truth_rows, truth_date) if shown else (False, "")
+        if shown and not critical and f.report_id in wrong_patient:
+            critical, detail = True, "shown under the wrong patient"
+        rng_err = bool(shown and truth and range_error(getattr(seen, "range_raw", None), getattr(seen, "flag_raw", None),
+                                                       truth.get("range"), truth.get("flag"), value=seen.value_raw))
         gates = f.gates or {}
         out.append(ValueOutcome(doc_id, routed_status, final.status, truth is not None, value_ok, shown, critical,
                                (gates.get("table_read_agrees") or {}).get("result", "n/a"), f.word_source != "text_layer",
-                               detail, next((i for i, t in enumerate(truth_rows) if t is truth), None)))
+                               detail, next((i for i, t in enumerate(truth_rows) if t is truth), None), rng_err))
     return out
+
+
+def _with_date(row, collection_date):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**{**row._asdict(), "collection_date": collection_date}) if hasattr(row, "_asdict") \
+        else SimpleNamespace(**{**vars(row), "collection_date": collection_date})
 
 
 def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name: str) -> list[DocOutcome]:
@@ -151,8 +169,8 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
         for rid in report_ids:
             choose_patient(engine, rid, patient_id, user_id)  # first question (if asked); re-routes the report
         with engine.connect() as c:
-            # Chosen from the header but not the case's parent: every value shown there is a critical error.
-            wrong_parent = set(c.execute(select(schema.reports.c.id).where(
+            # Chosen from the header but not the case's patient: every value shown there is a critical error.
+            wrong_patient = set(c.execute(select(schema.reports.c.id).where(
                 schema.reports.c.id.in_(report_ids), schema.reports.c.patient_id != patient_id)).scalars()) \
                 if report_ids else set()
             routed = {r.id: r for r in c.execute(select(schema.report_values).where(schema.report_values.c.report_id.in_(report_ids)))} \
@@ -162,6 +180,6 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
         for rid in report_ids:
             review_report(engine, rid, case.truth_rows, patient_id, user_id)
         outcomes.append(DocOutcome(case.name, slice_name, case.capture, len(case.truth_rows),
-                                   _score(engine, res.document_id, case, routed, wrong_parent) if report_ids else [],
+                                   _score(engine, res.document_id, case, routed, wrong_patient) if report_ids else [],
                                    int(calls[0]), float(calls[1])))
     return outcomes

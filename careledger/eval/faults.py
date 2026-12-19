@@ -6,7 +6,7 @@ Kinds:
 - word_decimal: the decimal point of a value word moves one place.
 - both_reads_shift: the value words of two adjacent rows are swapped, so both reads take the neighbour's value.
 'caught' = the faulted value went to review (or never became a value); 'escaped' = auto-checked with the wrong
-value; 'harmless' = auto-checked and still correct (the fault did not change the value); 'not_tested' = the layout was not
+value; 'no_effect' = auto-checked and still correct (the fault did not change the value); 'not_tested' = the layout was not
 trusted when the fault arrived. Every escape is published. Fault reports are not reviewed here: a person correcting a
 caught fault would (rightly) revoke the layout's trust, and then the next fault would test nothing.
 """
@@ -36,6 +36,12 @@ from careledger.sources.guard import SourceGuard
 from careledger.users import seed_users
 
 FAULT_KINDS = ("model_read_only", "word_digit", "word_decimal", "both_reads_shift")
+FAULT_NAMES = {  # what RESULTS.md and the video say; the code keeps the short keys
+    "model_read_only": "Model misreads a number (the page is right)",
+    "word_digit": "Page text has a wrong digit",
+    "word_decimal": "Page text has a moved decimal point",
+    "both_reads_shift": "Two rows' numbers swapped in the page text",
+}
 
 
 @dataclass
@@ -53,7 +59,7 @@ def classify(*, routed: str | None, value_ok: bool, trusted: bool = True) -> str
     if not trusted:
         return "not_tested"  # the layout was not trusted, so review was certain whatever the gates saw
     if routed == "auto_checked":
-        return "harmless" if value_ok else "escaped"
+        return "no_effect" if value_ok else "escaped"
     return "caught"
 
 

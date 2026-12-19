@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 
 from careledger.data import load_lab_tests
@@ -20,7 +21,8 @@ class Case:
     truth_rows: list[dict]  # label, value (printed number text), unit, range, flag, lab_test_key (synthetic only), value_num
     patient_index: int
     capture: str  # digital | photo | text_pdf
-    truth: dict = field(default_factory=dict)  # full generator ground truth (synthetic), for the ground-truth stand-in
+    truth: dict = field(default_factory=dict)  # full generator truth (synthetic), for the ground-truth stand-in
+    collection_date: date | None = None  # the printed collection date, when the labelled truth has one
 
 
 def synthetic_cases(layouts: list[str], n: int, seed: int, secret: bytes, out_dir: Path = Path("var/eval/cases")) -> list[Case]:
@@ -34,7 +36,8 @@ def synthetic_cases(layouts: list[str], n: int, seed: int, secret: bytes, out_di
         rows = [{"label": r["label"], "value": r.get("number_text", r["value_text"]), "unit": r["unit"],
                  "range": r["range_text"], "flag": r["flag"], "lab_test_key": r["lab_test_key"], "value_num": r["value"]}
                 for r in truth["rows"]]
-        cases.append(Case(spec.report_id, pdf, "application/pdf", rows, i % 2, "text_pdf", truth))
+        cases.append(Case(spec.report_id, pdf, "application/pdf", rows, i % 2, "text_pdf", truth,
+                          datetime.strptime(spec.collection_date, "%d/%m/%Y").date()))
     return cases
 
 
@@ -43,5 +46,8 @@ def eka_cases(raw_dir: Path = Path("data/raw/eka"), limit: int | None = None) ->
     cases = []
     for x in labels[:limit]:
         rows = [{**r, "lab_test_key": None, "value_num": None} for r in x["rows"]]
-        cases.append(Case(x["file"], (raw_dir / x["file"]).read_bytes(), "image/png", rows, 0, x["capture"]))
+        printed = x.get("collection_date")  # ISO, or "none printed" (left out of the date check)
+        when = date.fromisoformat(printed) if printed and printed != "none printed" else None
+        cases.append(Case(x["file"], (raw_dir / x["file"]).read_bytes(), "image/png", rows, 0, x["capture"],
+                          collection_date=when))
     return cases

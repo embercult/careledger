@@ -3,7 +3,7 @@ from careledger.eval.faults import FAULT_KINDS, classify, run_faults
 
 def test_fault_outcome_classification():
     assert classify(routed="auto_checked", value_ok=False) == "escaped"
-    assert classify(routed="auto_checked", value_ok=True) == "harmless"
+    assert classify(routed="auto_checked", value_ok=True) == "no_effect"
     assert classify(routed="needs_review", value_ok=False) == "caught"
     assert classify(routed=None, value_ok=False) == "caught"  # the faulted row never became a value
 
@@ -14,7 +14,7 @@ def test_run_faults_small(db, settings):
     by_kind = {k: [r for r in results if r.kind == k] for k in FAULT_KINDS}
     assert all(r.outcome == "caught" for r in by_kind["model_read_only"]), [r.gates for r in by_kind["model_read_only"]]
     for r in results:
-        assert r.outcome in ("caught", "escaped", "harmless") and r.lab_test_key
+        assert r.outcome in ("caught", "escaped", "no_effect") and r.lab_test_key
         # Every fault must be tested on a trusted layout, or it says nothing about the gates.
         assert r.gates.get("layout_trusted") == "pass", (r.kind, r.gates)
 

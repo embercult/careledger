@@ -81,7 +81,7 @@ def test_end_to_end_small_eval(db, settings):
     cases = synthetic_cases(["basic", "dense"], n=3, seed=4, secret=settings.qr_secret)
     outcomes = run_slice(db, settings, cases, client_factory=lambda e, truths: GroundTruthClient(e, truths), slice_name="A")
     md = render({"A": outcomes}, meta={"model": "ground-truth stand-in", "labels": "synthetic ground truth"})
-    assert "| A |" in md and "Critical errors among auto-checked values" in md and "Review rate" in md
+    assert "| A |" in md and "Silent errors" in md and "Review rate" in md
     s = summarise(outcomes)
     assert s["critical_errors"] == 0 and s["recall"] == 1.0
 
@@ -126,18 +126,18 @@ def test_auto_checked_value_is_judged_as_routed_even_if_review_later_fixes_it():
     assert out.routed_status == "auto_checked" and out.shown and out.critical
 
 
-def test_headline_bounds_auto_checks_by_document_and_gives_reviewed_values_no_bound():
+def test_headline_bounds_silent_errors_by_report_and_gives_reviewed_values_no_bound():
     docs = [DocOutcome(doc_id=f"d{i}", slice="A", capture="digital", truth_rows=2,
                        report_values=[_report_value(f"d{i}", routed="auto_checked", final="auto_checked"), _report_value(f"d{i}")])
             for i in range(30)]
     docs.append(DocOutcome(doc_id="x", slice="A", capture="digital", truth_rows=1,
                            report_values=[_report_value("x", final="rejected", shown=False)]))  # a duplicate rejected in review
     md = render({"A": docs}, meta={"model": "m", "labels": "l"})
-    assert "0 of 30 auto-checked values wrong; 0 of 30 documents (≤ 10.0 %, rule of three over documents)" in md
-    assert "| A | 31 | 30 | 0 | 1 |" in md  # reviewed: shown, wrong after review, duplicates rejected — no bound
+    assert "0 silent errors in 30 auto-checked values; across 30 reports, at most 10 % of reports would have one (95 %)" in md
+    assert "| A | 30 | 0 | 0 | 1 |" in md  # reviewed: shown, wrong, range errors, repeated rows rejected — no bound
 
 
-def test_a_value_shown_under_the_wrong_parent_is_critical():
+def test_a_value_shown_under_the_wrong_patient_is_critical():
     from types import SimpleNamespace
 
     from careledger.eval.run import score_values
@@ -146,8 +146,8 @@ def test_a_value_shown_under_the_wrong_parent_is_critical():
     report_value = SimpleNamespace(id=1, report_id="r", replaces=None, status="verified", lab_test_key="ldl", label_text="LDL",
                            label_raw="LDL", value_raw="156", unit_text="mg/dL", unit_raw="mg/dL", gates={},
                            word_source="text_layer")
-    [out] = score_values([report_value], truth, routed={}, doc_id="d", wrong_parent={"r"})
-    assert out.critical and out.detail == "shown under the wrong parent"
+    [out] = score_values([report_value], truth, routed={}, doc_id="d", wrong_patient={"r"})
+    assert out.critical and out.detail == "shown under the wrong patient"
 
 
 def test_an_incomplete_run_does_not_overwrite_the_published_results():

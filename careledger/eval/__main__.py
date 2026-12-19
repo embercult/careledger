@@ -1,4 +1,7 @@
-"""python -m careledger.eval [--slices A,B,C] [--n-a 24] [--n-b 12] [--flash-sample 20] [--faults 5]
+"""python -m careledger.eval [--slices A,B,C,G] [--n-a 24] [--n-b 12] [--faults 5] [--variance] [--flash-sample N]
+
+Slices: A known layouts, B new layouts, C real images, G grouping check. The gemini-3.8-flash comparison runs only
+with --flash-sample (decision 039 already records why Flash-Lite was chosen).
 
 Runs the evaluation against real Gemini (GEMINI_MODEL, default gemini-3.5-flash-lite) in throwaway databases on
 the local Postgres, then writes eval/RESULTS.md and eval/values.csv. Never touches the dev database.
@@ -17,7 +20,7 @@ from sqlalchemy.engine import make_url
 
 from careledger.db import make_engine, migrate
 from careledger.eval.cases import eka_cases, synthetic_cases
-from careledger.eval.faults import run_faults
+from careledger.eval.faults import FAULT_NAMES, run_faults
 from careledger.eval.grouping import render_grouping, run_grouping
 from careledger.eval.report import render
 from careledger.eval.run import IncompleteRun, run_slice
@@ -26,6 +29,7 @@ from careledger.llm.gemini import GeminiClient
 from careledger.settings import load_settings
 
 OUT = Path("eval")
+SLICES = {"A": "Known layouts", "B": "New layouts", "C": "Real images", "G": "Grouping check"}
 
 
 def _fresh_db(base_url: str, name: str) -> str:
@@ -51,14 +55,19 @@ def _gemini(model: str):
     return lambda engine, truths: GeminiClient(engine, model=model, api_key=key)
 
 
-def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser()
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m careledger.eval")
     ap.add_argument("--slices", default="A,B,C,G")
     ap.add_argument("--n-a", type=int, default=24)
     ap.add_argument("--n-b", type=int, default=12)
-    ap.add_argument("--flash-sample", type=int, default=20)
+    ap.add_argument("--flash-sample", type=int, default=0, help="also run N pages on gemini-3.8-flash (off by default)")
     ap.add_argument("--faults", type=int, default=5)
-    args = ap.parse_args(argv)
+    ap.add_argument("--variance", action="store_true", help="rerun 10 known-layout pages twice with the cache off")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
     base = load_settings()
     model = os.environ.get("GEMINI_MODEL_EVAL") or "gemini-3.5-flash-lite"
     OUT.mkdir(exist_ok=True)
@@ -78,23 +87,28 @@ def main(argv: list[str] | None = None) -> None:
 
     secret = base.qr_secret
     wanted = args.slices.split(",")
+    codes = {}  # display name -> slice code, for results_name
     if "A" in wanted:
-        results["A"] = slice_run("A", synthetic_cases(list(DEV_LAYOUTS), args.n_a, 101, secret, Path("var/eval/cases/A")), model)
+        results[SLICES["A"]] = slice_run("A", synthetic_cases(list(DEV_LAYOUTS), args.n_a, 101, secret,
+                                                               Path("var/eval/cases/A")), model)
+        codes[SLICES["A"]] = "A"
     if "B" in wanted:
-        results["B"] = slice_run("B", synthetic_cases(list(HELDOUT_LAYOUTS), args.n_b, 202, secret, Path("var/eval/cases/B")), model)
+        results[SLICES["B"]] = slice_run("B", synthetic_cases(list(HELDOUT_LAYOUTS), args.n_b, 202, secret,
+                                                               Path("var/eval/cases/B")), model)
+        codes[SLICES["B"]] = "B"
     if "C" in wanted:
-        c_cases = eka_cases()
-        results["C"] = slice_run("C", c_cases, model)
-        if results["C"]:
+        results[SLICES["C"]] = slice_run("C", eka_cases(), model)
+        codes[SLICES["C"]] = "C"
+        if results[SLICES["C"]]:
             for capture in ("digital", "photo"):
-                part = [d for d in results["C"] if d.capture == capture]
+                part = [d for d in results[SLICES["C"]] if d.capture == capture]
                 if part:
-                    results[f"C ({capture})"] = part
+                    results[f"{SLICES['C']} ({capture})"] = part
     if args.flash_sample:
         half = args.flash_sample // 2
         sample = synthetic_cases(list(DEV_LAYOUTS), half, 101, secret, Path("var/eval/cases/A"))[:half] + eka_cases()[:half]
         results["Sample on gemini-3.8-flash"] = slice_run("flash sample", sample, "gemini-3.8-flash")
-    stem = results_name(wanted, [k for k, v in results.items() if v])
+    stem = results_name(wanted, [codes[k] for k, v in results.items() if v and k in codes])
     partial = stem != "RESULTS.md"
     grouping_md = ""
     if "G" in wanted:  # step 5 grouping check: ground-truth model read, no quota
@@ -111,16 +125,20 @@ def main(argv: list[str] | None = None) -> None:
         settings = replace(base, database_url=url, data_dir=Path("var/eval/faults"))
         faults = run_faults(engine, settings, n_per_kind=args.faults, seed=7)
         engine.dispose()
-        lines = ["", "## Fault injection (ground-truth model read, no quota)", "", "| Fault | Injected | Caught | Escaped | Harmless | Not tested |",
+        lines = ["", "## Fault injection (ground-truth model read, no quota)", "",
+                 "Errors planted on a trusted layout. Caught: it went to review. Escaped: auto-checked with the wrong "
+                 "value (an escaped fault). No effect: auto-checked, still right. Not tested: the layout was not "
+                 "trusted.", "",
+                 "| Fault | Planted | Caught | Escaped | No effect | Not tested |",
                  "|---|---|---|---|---|---|"]
         for kind in sorted({f.kind for f in faults}):
             ks = [f for f in faults if f.kind == kind]
-            lines.append(f"| {kind} | {len(ks)} | {sum(f.outcome == 'caught' for f in ks)} | "
-                         f"{sum(f.outcome == 'escaped' for f in ks)} | {sum(f.outcome == 'harmless' for f in ks)} | "
+            lines.append(f"| {FAULT_NAMES.get(kind, kind)} | {len(ks)} | {sum(f.outcome == 'caught' for f in ks)} | "
+                         f"{sum(f.outcome == 'escaped' for f in ks)} | {sum(f.outcome == 'no_effect' for f in ks)} | "
                          f"{sum(f.outcome == 'not_tested' for f in ks)} |")
         lines += ["", "Every escaped fault:", ""]
         esc = [f for f in faults if f.outcome == "escaped"]
-        lines += [f"- {f.kind}: {f.lab_test_key} printed {f.printed} → injected {f.injected}; gates "
+        lines += [f"- {FAULT_NAMES.get(f.kind, f.kind)}: {f.lab_test_key} printed {f.printed} → planted {f.injected}; gates "
                   f"{', '.join(k + '=' + str(v) for k, v in f.gates.items())}" for f in esc] or ["None."]
         faults_md = "\n".join(lines) + "\n"
         with (OUT / ("faults.partial.csv" if partial else "faults.csv")).open("w", newline="", encoding="utf-8") as fh:
@@ -130,19 +148,20 @@ def main(argv: list[str] | None = None) -> None:
                 w.writerow({k: v for k, v in asdict(f).items() if k != "gates"})
     reported = {k: v for k, v in results.items() if v}
     meta = {"model": f"{model} (model read); simulated caregiver; {datetime.now(timezone.utc):%Y-%m-%d}",
-            "labels": "slices A/B synthetic ground truth; slice C labelled by an AI (Claude), not a person (decision 058)"}
+            "labels": "known and new layouts from the generator; real images labelled by an AI (Claude), not a person, "
+                      "blind to the system's output (decision 058)"}
     limits = ["", "## Stated limitations", "",
               "- Synthetic PDFs have perfect text layers; real lab PDFs are messier.",
-              "- Slice B has 3 held-out layouts, written by a separate agent after the parser was frozen.",
-              "- Slice C is small (single labeller) and its labels are AI-made: shared blind spots would hide errors.",
+              "- New layouts are 3 layouts, written by a separate agent after the table read was frozen.",
+              "- Real images are few (single labeller) and their labelled truth is AI-made: shared blind spots would hide errors.",
               "- The simulated caregiver always fixes what it is shown; real caregivers make mistakes (not measured).",
-              "- Photos never auto-check by design, so slice C measures extraction and review load, not auto-check.",
-              "- Where nothing auto-checks (B, C), a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is the extraction table.",
+              "- Photos never auto-check by design, so real images measure model read accuracy and review load, not auto-checking.",
+              "- Where nothing auto-checks, a zero means nothing slipped past review (the first run found one way it did: decision 061); the model's own accuracy is its own table.",
               "- Gemini calls count failed attempts too; a run during a 503 outage shows more calls.",
-              "- One run per slice: run-to-run variance of the model is not measured.",
+              "- One run per slice; the variance check (when run) reruns 10 known-layout pages twice with the cache off.",
               "- After the parser freeze, grounding and extraction changed once (decision 061, unit shown on photos) in response to the first run of B and C; the published B and C numbers are from a rerun on the same documents. Table read was not changed.",
-              "- Slice C labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as duplicates in review.",
-              "- Fault injection edits the stored words of text-layer PDFs. A fault both reads share is caught only if it breaks plausibility, a flag or the printed range (decision 062)."]
+              "- Real-image labels record one line per test (conventional units, the current column of cumulative tables); the model's S.I. lines and older columns are real rows, counted as extras in precision and rejected as repeated rows in review.",
+              "- Fault injection edits the stored words of text-layer PDFs; the page image is not changed, so the pixel read (decision 062, amended in step 10) sees the original. Real faults in a page's pixels as well as its text would not be caught this way."]
     md = render(reported, meta, extra=grouping_md + faults_md + "\n".join(limits + ([""] + notes if notes else [])) + "\n")
     (OUT / stem).write_text(md, encoding="utf-8")
     if partial:
