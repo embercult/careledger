@@ -75,3 +75,17 @@ def test_recording_model_ignores_the_environment(monkeypatch):
     monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
     assert recording_model(None) == "gemini-3.5-flash-lite"
     assert recording_model("gemini-3.8-flash") == "gemini-3.8-flash"
+
+
+def test_demo_photo_is_an_approved_source_and_routes_to_review(db, settings, tmp_path):
+    from careledger.sources.guard import SourceGuard
+
+    (photo,) = demo_files(tmp_path / "files", settings.qr_secret, only=["photo"])
+    assert photo.path.suffix == ".png"
+    verdict = SourceGuard(settings.qr_secret, {}).check(photo.path.read_bytes(), "image/png")
+    assert verdict.approved, verdict
+    pack = tmp_path / "pack.jsonl"
+    record(db, settings, [photo], pack, client_factory=lambda e, truths: GroundTruthClient(e, truths))
+    with db.connect() as c:
+        rows = c.execute(text("SELECT v.status, p.word_source FROM report_values v JOIN pages p ON p.id = v.page_id")).all()
+    assert rows and {r.word_source for r in rows} == {"ocr"} and {r.status for r in rows} == {"needs_review"}

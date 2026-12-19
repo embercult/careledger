@@ -130,7 +130,7 @@ uv run python -m careledger.demo resent        # the same report sent twice is l
 
 **The pack is not recorded yet** (the free-tier quota ran out on the day this was built); until it is,
 `demo load` stops with "demo pack not recorded" and nothing calls Gemini. Demo mode (`CARELEDGER_DEMO=1` for the
-worker) replays Gemini's recorded model reads from `demo/pack.jsonl`, keyed by the page's pixels, for the nine committed
+worker) replays Gemini's recorded model reads from `demo/pack.jsonl`, keyed by the page's pixels, for the ten committed
 synthetic PDFs in `demo/files/`, which are approved by their exact bytes (`demo/files.sha256`), so they work
 under any `QR_SECRET`. A page not in the pack is dead-lettered,
 never sent to Gemini ([decision 067](docs/decisions/README.md)). `python -m careledger.demo record` makes the

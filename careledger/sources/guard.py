@@ -50,7 +50,7 @@ DEMO_LIST = Path(__file__).resolve().parents[2] / "demo" / "files.sha256"
 
 @lru_cache(maxsize=1)
 def demo_files() -> dict[str, str]:
-    """sha256 -> file name of the committed demo PDFs (`sha256  name` per line, as sha256sum writes it). They carry
+    """sha256 -> file name of the committed demo files (nine PDFs and one photo-like PNG) (`sha256  name` per line, as sha256sum writes it). They carry
     a QR signed with the author's secret, so on a fresh clone the QR check alone would refuse them."""
     if not DEMO_LIST.exists():
         return {}
@@ -77,7 +77,7 @@ class SourceGuard:
     def check(self, data: bytes, mime: str = "") -> Verdict:
         """`mime` is informational; the type is decided from the file's own bytes."""
         sha = hashlib.sha256(data).hexdigest()
-        if sha in demo_files():  # the nine committed synthetic demo PDFs, approved by exact bytes (decision 067)
+        if sha in demo_files():  # the ten committed synthetic demo files, approved by exact bytes (decision 067)
             return Verdict(True, "synthetic", "ok", {"demo_file": demo_files()[sha], "sha256": sha})
         entry = self._manifest.get(sha)
         if entry is not None:
