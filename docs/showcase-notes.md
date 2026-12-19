@@ -15,10 +15,10 @@ Working notes for the README and the 5–10 minute video. Update as the build go
 4. Competitor scan: Eka Care (closest), DRiefcase, Kept, MedNode, ABHA PHR apps, lab apps. Gap = trustworthy, verified, auditable record for a caregiver.
 5. Tech research: OCR vs vision-LLM grounding, LOINC licensing, dedupe, eval methods, WhatsApp Cloud API, orchestration options, DPDP Act, free AI tiers.
 
-## Video plan (current — design rev 7)
+## Video plan (current — design rev 8; the timed script is docs/video-script.md)
 - **0:00 Hook:** *[your real moment]*. Then, within 30 s: "I'm not using my parents' reports here — the only AI I use is a free tier whose provider may read what I send. The system enforces that." (governance as a choice, not an excuse)
 - **Why it's hard:** many sources and formats; one test, five names; units differ; same report arrives twice or as two photos; two parents with similar names.
-- **Core promise:** every number shown to a doctor traces to a highlighted spot on the original report and a human approval.
+- **Core promise:** "Every value in the doctor brief traces back to a highlighted spot on the original report and a caregiver's verification."
 - **Follow one value** from a WhatsApp photo -> review with crop -> approve -> doctor brief. Then a text-PDF value auto-checked, with every gate shown passing.
 - **Bounded agency:** model proposes + one self-correction retry; code decides trustworthiness; human decides truth.
 - **Failure demos (3):** misaligned value caught (and the retry log); resent report not shown twice; worker killed -> resumes (and a zombie worker's write rejected).
@@ -97,3 +97,18 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
 - Confirm the free-tier limits for gemini-3.8-flash and gemini-3.5-flash-lite at https://aistudio.google.com/rate-limit (the quota table uses third-party figures).
+
+## Time per step (from git timestamps, wall clock, including waits for quota and reviews)
+| Step | Planned | Roughly |
+|---|---|---|
+| Design, reviews, spike | 2026-12-17 | ~10 h |
+| 1 Foundations | 12-17 11:42 | ~1.5 h |
+| 2a Pipeline | 12-17 13:16 | ~2.5 h |
+| 2b UI | 12-17 15:46 | ~1 h |
+| 3 Routing | 12-17 16:45 | ~2.5 h |
+| 4 Evaluation | 12-17 19:07 | ~7.5 h (real Gemini runs, outages) |
+| 5 Grouping | 12-18 02:44 | ~1 h |
+| 6 Demo and Docker | 12-18 03:49 | ~0.5 h |
+| 7 WhatsApp | 12-18 04:17 | several hours with step 8 |
+| 9 Vocabulary | 12-18 | most of a day, grills included |
+| 10 Grilled fixes | 12-19 00:30 | ~5 h before the real runs |
