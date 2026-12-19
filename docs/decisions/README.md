@@ -328,6 +328,8 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **Trade-off accepted.** Four comparable pages is a small comparison; Lite emits 48–120% more output tokens; Lite "corrects" OCR misreads in units from the image (handled by 041).
 **What would change my mind.** The 20-page comparison shows Flash grounding materially more rows than Lite, or AI Studio shows Lite's daily limit below ~200.
 
+**Amended 2026-12-19 (decision 076's comparison).** The 3.8 Flash sample never ran: its 20 requests a day were spent on 503s two days running. Instead the same 24 pages (10 known-layout, 6 new-layout, 8 real) went through every free model that could read an image (`eval/MODELS.md`). Only Flash-Lite finished. Gemma 4 31B on the Gemini key (14,400 a day) answered "high demand" to 13 of its first 16 calls and read 3 pages in 40 minutes; NVIDIA NIM's two vision models refused every image ("content safety screening is temporarily unavailable"); OpenRouter's four free vision models were either rate-limited upstream or the same NIM models; Mistral's free plan refused the key (402). So Flash-Lite stays, now for a plainer reason: it is the only free model that reliably answers. That is a weaker claim than "it read best", and it is stated as such. *What would change my mind* gains one line: any free model finishing the 24 pages with fewer silent errors or a higher F1 on real images.
+
 ## 040 Gemini calls time out; 503 is normal weather
 **Context.** One model-read call never returned and the spike run hung for 8 hours (the SDK sets no request timeout by default). 3.8 Flash had one outage window in which all 4 tries of one page got 503 "high demand", plus an earlier 503 that crashed the first run. The final review then found that the first timeout fix caught `httpx` timeouts while the SDK raises `httpx2` ones; both are caught now. The timeout firing was tested against a silent socket; the retry has not yet happened against the live API.
 **Decision.** Every Gemini call has a 180 s request timeout. Timeouts and 503s are retried after 30 / 90 / 180 s, then the step is rescheduled through `run_after` with the reason recorded. The client never falls back to another model on its own: that would silently change what the eval measures.
@@ -658,3 +660,10 @@ The video, the README and the database would each have told a different story.
 - A per-day limit waits for the provider's own reset (its reset header or Retry-After, also as a date), not Gemini's midnight Pacific.
 - A config error (unknown provider, no LLM_MODEL, no base URL) gives up at once with the reason instead of crashing the step.
 - The error taxonomy moved out of the Gemini module into its own (`careledger/llm/errors.py`).
+
+## 077 Known gap: a value can be verified with no collection date
+**Context.** The step 10 evaluation on real Gemini: 43 values on 6 real EkaCare images were verified by the simulated caregiver with no collection date. Each page prints one; the model read did not find it. The values went to review (photos are never auto-checked), and nothing stopped them being verified without a date, so they would reach the doctor brief undated.
+**Decision.** Published as a critical error in `eval/RESULTS.md` and the README, not hidden behind the simulator ("it only checks the number"). Not fixed in this step.
+**Fix when built.** Verifying a value whose report has no grounded collection date asks the caregiver for the date first (the date is the report's, so it is asked once per report), and the brief refuses an undated value.
+**What it costs.** Until then a caregiver can verify an undated value; the brief shows it without a date.
+

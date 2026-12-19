@@ -73,7 +73,14 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **The eval caught a real product bug:** the first run showed 48 "critical errors" on real images, all units. OCR read "g/dL" as "7p/6" and the app preferred it. Now a disputed unit on a photo needs an explicit choice (decision 061).
 - [x] **Held-out:** the table read never agreed on new layouts, so trust did not transfer. The model kept "*" in 21 values on one layout and review caught all. Only the unit display changed after the freeze, and it is stated.
 - [x] **AI labels, stated** (decision 058). The S.I.-unit lines the labels omitted showed up as "duplicates" until traced to their cause.
-- [ ] 3.8 Flash comparison sample: not reported (first run: timeouts until the daily quota ran out; second: the model was "experiencing high demand"). Rerun later with `--slices none`-style sample only.
+- [x] 3.8 Flash comparison sample: replaced by the multi-model comparison (decision 039 amended); was not reported (first run: timeouts until the daily quota ran out; second: the model was "experiencing high demand"). Rerun later with `--slices none`-style sample only.
+
+### Captured in the real runs on 2026-12-19 ([results](../eval/RESULTS.md), [models](../eval/MODELS.md))
+- [x] **Headline:** 0 wrong among 111 auto-checked values on 18 synthetic reports (39 % auto-checked); new layouts and real images auto-check nothing. Model read F1 100 % / 86 % / 93 %.
+- [x] **Fault injection now clean:** 20 of 20 caught, 0 escaped. The 4 page-word faults that escaped in step 4 are caught by the pixel read (decision 062).
+- [x] **Self-awareness gold, again:** 43 values on 6 real images were verified with no collection date. The simulator would have let me call it a quirk; it is published as a gap (decision 077).
+- [x] **Model choice, honestly:** five free models tried on the same 24 pages; only Flash-Lite finished. Gemma "high demand", NIM image screening down, OpenRouter rate-limited, Mistral key refused (decision 039 amended).
+- [x] **Demo pack recorded:** 20 real Gemini answers for the 10 demo files; `demo load` works with no key.
 
 ### Captured in step 5
 - [x] **The governance story continues:** the parent is chosen from the header only when the name is the whole patient field, unique and printed; otherwise the app asks. Grouping check: 40 right, 0 wrong, 5 asked.

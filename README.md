@@ -76,26 +76,36 @@ Full tables, every critical error and every escaped fault: [`eval/RESULTS.md`](e
 
 Other models can read the pages too: any OpenAI-compatible endpoint (NVIDIA NIM, OpenRouter, Mistral), chosen with
 `LLM_PROVIDER` and `LLM_MODEL` in `.env`. To compare models on the same pages, put each provider's key in `.env` and run
-`uv run python -m careledger.eval --models gemini:gemini-3.5-flash-lite,nim:qwen/qwen3.5-122b-a10b`; the table goes to
+`uv run python -m careledger.eval --models gemini:gemini-3.5-flash-lite,gemini:gemma-4-31b-it`; the table goes to
 `eval/MODELS.md` ([decision 076](docs/decisions/README.md)).
 
 The safety number that matters is values nobody looked at (auto-checked):
 
 | Slice | What | Auto-checked | Wrong among them |
 |---|---|---|---|
-| A | 24 synthetic reports, the two layouts built against | 124 values (44 %) on 20 reports | 0 (≤ 15 % of reports, rule of three) |
+| A | 24 synthetic reports, the two layouts built against | 111 values (39 %) on 18 reports | 0 (≤ 17 % of reports, 95 %) |
 | B | 12 reports in 3 layouts written after the table read was frozen | none: the table read never agreed, so all went to review | — |
-| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | none: photos are never auto-checked | — |
+| C | 31 real Indian lab images (EkaCare), labelled by an AI, not a person | none: photos and new layouts are never auto-checked | — |
 
-The model read on its own: F1 100 % / 86 % / 92 % on A / B / C. After simulated review nothing wrong was shown.
-The simulated caregiver knows the truth, so that zero shows nothing slipped past review, not how well a person
-reviews. (These numbers are from the step 4 run; `eval/RESULTS.md` is regenerated, in the glossary's words, by the
-next run.)
+The model read on its own: F1 100 % / 86 % / 93 % on A / B / C. Two runs of the same 10 pages with the cache off
+changed 0 of 115 values.
 
-**Fault injection (what the gates cannot catch).** Every fault in the model read alone was caught (5 of 5). Of 15
-faults planted in the page's stored words, which both reads then see, 4 escaped, e.g. uric acid 5.6 → 5.7. The
-gates catch such a fault only if it breaks plausibility, a flag or the printed reference range. A third read from
-the page's pixels is the planned answer ([decision 062](docs/decisions/README.md)).
+**What review let through.** The simulated caregiver knows the truth, so a wrong value after review means the
+product let it be verified, not that a person misjudged. On A and B, 0. On C, **43 values on 6 real images were
+verified with no collection date**: the page prints one, the model read did not find it, and nothing stopped the
+values being verified without it. That is a real gap ([decision 077](docs/decisions/README.md)), not a simulator quirk.
+
+**Fault injection.** 20 faults planted on a trusted layout (swapped rows, a model misreading a number, a moved
+decimal point, a wrong digit in the page's own words): **20 caught, 0 escaped**. In step 4, 4 of the 15 faults in
+the page's words escaped, because both reads saw them; the read from the page's pixels
+([decision 062](docs/decisions/README.md)) now catches them.
+
+**Choosing the model.** Only Gemini 3.5 Flash-Lite completed the comparison sample on the day it ran
+([`eval/MODELS.md`](eval/MODELS.md)). Gemma 4 31B on the same Gemini key answered "high demand" to 13 of 16 calls;
+NVIDIA NIM's vision models refused every image ("content safety screening is temporarily unavailable"); OpenRouter's
+free vision models were rate-limited upstream; Mistral's free plan refused the key. So the choice of Flash-Lite
+rests on it being the only free model that finished, not on beating the others
+([decision 039](docs/decisions/README.md)).
 
 **Grouping (step 5, measured with a ground-truth model read, no quota).** 25 of 25 cases handled: two reports in
 one PDF split, resent reports linked and not shown twice, amendments linked, reports sent as two files asked about,
@@ -117,7 +127,7 @@ uv run python -m careledger.whatsapp.simulator send report.pdf --from 9198000000
 
 The webhook is built to Meta's documentation: it accepts only bodies signed with the app secret
 (`X-Hub-Signature-256`) and at most 1 MB, answers the verification challenge, drops messages from phones that are not family phones
-(keeping only their number and message id, no content), and is idempotent on Meta's message id. The worker then
+(keeping only a hash of their number and the message id, no content), and is idempotent on Meta's message id. The worker then
 runs each file through the same intake as a web upload, with the same size limit, and replies in one line.
 **Media download and the replies are simulated**: the simulator stores media and signs webhooks as Meta documents
 it. The webhook has never been called by Meta itself. Downloading media from the Graph API and sending replies
@@ -133,10 +143,9 @@ uv run python -m careledger.demo misaligned    # the model cites the next row's 
 uv run python -m careledger.demo resent        # the same report sent twice is linked and not shown twice
 ```
 
-**The pack is not recorded yet** (the free-tier quota ran out on the day this was built); until it is,
-`demo load` stops with "demo pack not recorded" and nothing calls Gemini. Demo mode (`CARELEDGER_DEMO=1` for the
+Demo mode (`CARELEDGER_DEMO=1` for the
 worker) replays Gemini's recorded model reads from `demo/pack.jsonl`, keyed by the page's pixels, for the ten committed
-synthetic PDFs in `demo/files/`, which are approved by their exact bytes (`demo/files.sha256`), so they work
+synthetic files in `demo/files/` (nine PDFs and one photo), which are approved by their exact bytes (`demo/files.sha256`), so they work
 under any `QR_SECRET`. A page not in the pack is dead-lettered,
 never sent to Gemini ([decision 067](docs/decisions/README.md)). `python -m careledger.demo record` makes the
 pack once, with a key. The resilience demos take the model read from the generator's ground truth; the runner, gates and
@@ -151,7 +160,7 @@ docker compose up --build        # postgres:16, migrate, api (http://127.0.0.1:8
 **Run on 2026-12-18:** the image builds, the four services start, the UI is served, the API refuses requests
 without a login, and a synthetic report goes through pages, words, the model read (one live Gemini call) and routing
 to values in the review queue, on a database migrated to the latest schema ([decision 068](docs/decisions/README.md)).
-With `CARELEDGER_DEMO=1` the worker replays the demo pack instead of calling Gemini, once the pack is recorded.
+With `CARELEDGER_DEMO=1` the worker replays the demo pack instead of calling Gemini.
 
 ## Tests
 
