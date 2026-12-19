@@ -12,7 +12,8 @@ def requeue(engine: Engine, step: str, status: str = "dead", *, document_id=None
     scope = "AND document_id = :doc" if document_id is not None else ""
     with engine.begin() as c:
         docs = c.execute(text(f"""
-            UPDATE steps SET status = 'queued', attempts = 0, deferrals = 0, run_after = now(), last_error = NULL,
+            UPDATE steps SET status = 'queued', attempts = 0, deferrals = 0, quota_since = NULL, run_after = now(),
+                             last_error = NULL,
                              lease_token = NULL, lease_until = NULL
             WHERE step = :step AND status = CAST(:status AS step_status) {scope}
             RETURNING document_id"""), {"step": step, "status": status, "doc": document_id}).scalars().all()

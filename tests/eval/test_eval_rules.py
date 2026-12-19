@@ -99,3 +99,11 @@ def test_flash_sample_off_by_default():
     from careledger.eval.__main__ import parser
 
     assert parser().parse_args([]).flash_sample == 0 and isinstance(parser(), argparse.ArgumentParser)
+
+
+def test_indian_number_grouping_does_not_split_a_range():
+    from careledger.eval.metrics import _range_key
+
+    assert not range_error("1,50,000 - 4,10,000", "*", "1,50,000 - 4,10,000", "H", value="5,00,000")  # both high
+
+    assert _range_key("1,50,000 - 4,10,000") == ("", (150000.0, 410000.0))

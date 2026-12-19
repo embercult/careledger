@@ -157,3 +157,22 @@ def test_an_incomplete_run_does_not_overwrite_the_published_results():
     assert results_name(wanted=["A", "B", "C", "G"], reported=[]) == "RESULTS.partial.md"
     assert results_name(wanted=["A", "C"], reported=["A"]) == "RESULTS.partial.md"
     assert results_name(wanted=["G"], reported=[]) == "RESULTS.md"  # nothing needing Gemini was asked for
+
+
+def test_simulated_caregiver_answers_same_report_before_deciding_values(db, settings):
+    from careledger.devseed import seed
+    from careledger.eval.review_sim import review_report
+    from careledger.users import seed_users
+
+    seed_users(db, "pw")
+    a, b = seed(db, settings, n=2, seed=37)
+    with db.begin() as c:
+        ra = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": a["document_id"]}).scalar()
+        rb = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": b["document_id"]}).scalar()
+        c.execute(text("INSERT INTO review_queue (kind, report_id, other_report_id, reason) "
+                       "VALUES ('grouping', :b, :a, 'same_report: test')"), {"a": ra, "b": rb})
+        patient = c.execute(text("SELECT patient_id FROM reports WHERE id = :b"), {"b": rb}).scalar() or 1
+    review_report(db, rb, [], patient, 1)  # each eval case is its own report: the answer is "different"
+    with db.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM review_queue WHERE report_id = :b AND resolved_at IS NULL"),
+                         {"b": rb}).scalar() == 0

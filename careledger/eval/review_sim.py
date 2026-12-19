@@ -76,12 +76,18 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
         with engine.connect() as c:
             item = c.execute(select(schema.review_queue).where(schema.review_queue.c.report_id == report_id,
                                                                schema.review_queue.c.resolved_at.is_(None))
-                             .order_by(schema.review_queue.c.id).limit(1)).first()
+                             # questions first, as the review queue serves them: values wait for the answers
+                             .order_by((schema.review_queue.c.kind == "grouping").desc(),
+                                       (schema.review_queue.c.kind == "patient").desc(), schema.review_queue.c.id)
+                             .limit(1)).first()
             report_value = c.execute(select(schema.report_values).where(schema.report_values.c.id == item.value_id)).first() if item and item.value_id else None
         if item is None:
             return
         if item.kind == "patient":
             review.assign_patient(engine, report_id, patient_id, user_id)
+            continue
+        if item.kind == "grouping":  # every eval case is a report of its own: never the same report as another
+            review.answer_grouping(engine, item.id, same=False, user_id=user_id)
             continue
         if item.kind == "unreadable_page":
             review.dismiss(engine, item.id, user_id, reason="page_reviewed_manually")

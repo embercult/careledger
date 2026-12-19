@@ -116,3 +116,37 @@ def test_brief_marks_newer_unchecked_values(db, settings):
     assert "range" in entry["values"][0] and "flag" in entry["values"][0]
     others = [t for t in brief["lab_tests"] if t["lab_test_key"] != key]
     assert all(t["unchecked_newer"] is False for t in others)
+
+
+def test_a_reopened_value_is_never_auto_checked_again_by_routing(db, settings):
+    from careledger.route import route_report
+
+    (d,) = _setup(db, settings)
+    first = _values(db, d["document_id"])[0]
+    review.verify(db, first.id, 1, version=first.version)
+    with db.begin() as c:  # every gate would pass: a trusted layout and all checks green
+        c.execute(text("UPDATE layouts SET trusted = true, clean_verified_reports = 3"))
+    now = _values(db, d["document_id"])[0]
+    review.reopen(db, now.id, 1, version=now.version)
+    with db.begin() as c:
+        route_report(c, first.report_id)
+    assert _values(db, d["document_id"])[0].status == "needs_review"
+
+
+def test_not_ours_refuses_a_report_whose_patient_is_known(db, settings):
+    (d,) = _setup(db, settings)  # the patient was chosen from the header
+    with pytest.raises(review.Conflict, match="patient"):
+        review.reject_report(db, _report(db, d["document_id"]), 1)
+
+
+def test_not_ours_shows_again_what_its_copies_hid(db, settings, tmp_path):
+    from careledger.pipeline.group import _link_copies  # noqa: F401 - copies are linked by the pipeline
+
+    a, b = _setup(db, settings, n=2)
+    ra, rb = _report(db, a["document_id"]), _report(db, b["document_id"])
+    with db.begin() as c:  # b is a copy of a, its values hidden; a's patient was never known
+        c.execute(text("UPDATE reports SET resent_of = :a WHERE id = :b"), {"a": ra, "b": rb})
+        c.execute(text("UPDATE report_values SET status = 'already_shown' WHERE report_id = :b"), {"b": rb})
+        c.execute(text("UPDATE reports SET patient_id = NULL WHERE id = :a"), {"a": ra})
+    review.reject_report(db, ra, 1)
+    assert "already_shown" not in {v.status for v in _values(db, b["document_id"])}

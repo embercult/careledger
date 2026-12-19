@@ -73,6 +73,7 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 def _range_key(s: str | None) -> tuple | None:
     """'12.0 - 15.5' = '12.0-15.5' = '12.0 to 15.5' = '12 – 15.50'; '<200' = '< 200'. None when nothing is printed."""
     t = (s or "").strip().casefold().replace(" to ", "-").replace("–", "-").replace("—", "-")
+    t = re.sub(r"(?<=\d),(?=\d)", "", t)  # 1,50,000 is one number
     if not t:
         return None
     op = next((o for o in ("<=", ">=", "<", ">") if t.startswith(o)), "")
@@ -88,7 +89,7 @@ def _flag_class(flag: str | None, value: str | None, rng: str | None) -> str:
     if f == "*":  # a bare star: high or low by where the value sits against the printed range
         key = _range_key(rng)
         try:
-            v = float(normalise_token(value or ""))
+            v = float(normalise_token((value or "").replace(",", "")))
         except ValueError:
             return "flagged"
         nums = key[1] if key else ()

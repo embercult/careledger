@@ -9,7 +9,10 @@ status `erased`, no key, no file and no fingerprint, so the same file sent again
 keeps its entries (it can only be added to) but they held only fingerprints made with the document's key, which
 is now gone, so they no longer match anything. One `document.erased` event records the erasure, with counts only.
 
-Values a resent report or an amendment hid because this document showed them come back to review.
+Values a resent report or an amendment hid because this document showed them come back to review, and so do values
+this document's amendment replaced. A repeated file of this document keeps the stored file (it is the same file) and
+stays unread; erase it too to remove the file. Refused: a document being read right now, and documents merged with
+another by "same report?" (not supported yet).
 """
 from __future__ import annotations
 
@@ -36,13 +39,31 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
         if doc.status == "erased":
             return {"document_id": str(document_id), "values": 0, "already": True}
         p = {"d": document_id}
+        if c.execute(text("SELECT 1 FROM steps WHERE document_id = :d AND status = 'running'"), p).first():
+            raise ValueError("this document is being read right now: erase it once its step has finished")
         reports = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), p).scalars().all()
         rp = {"r": list(reports)}
-        foreign = c.execute(text("SELECT count(*) FROM report_pages x JOIN pages pg ON pg.id = x.page_id "
-                                 "WHERE x.report_id = ANY(:r) AND pg.document_id <> :d"), {**rp, **p}).scalar()
-        if foreign:
-            raise ValueError("a report of this document also holds pages of another document (they were merged): "
-                             "erase that document too")
+        merged = c.execute(text(
+            "SELECT DISTINCT pg.document_id AS a, r2.document_id AS b FROM report_pages x "
+            "JOIN pages pg ON pg.id = x.page_id JOIN reports r2 ON r2.id = x.report_id "
+            "WHERE (x.report_id = ANY(:r) AND pg.document_id <> :d) OR (pg.document_id = :d AND r2.document_id <> :d)"),
+            {**rp, **p}).first()
+        if merged:
+            other = merged.b if str(merged.a) == str(document_id) else merged.a
+            raise ValueError(f"this document was merged with document {other} by \"same report?\": erasing merged "
+                             "documents is not supported yet")
+        # An amendment's verified values replaced the amended report's: those come back to a person.
+        mine = [str(v) for v in c.execute(text("SELECT id FROM report_values WHERE report_id = ANY(:r)"),
+                                          rp).scalars()]
+        for ev in c.execute(text("SELECT entity_ref, reason FROM audit_events "
+                                 "WHERE action = 'value.replaced_by_amendment'")).all():
+            if any(f"value:{v}" in (ev.reason or "") for v in mine):
+                old = ev.entity_ref.split(":", 1)[1]
+                back = c.execute(text("UPDATE report_values SET status = 'needs_review', version = version + 1 "
+                                      "WHERE id = :o AND status = 'replaced' RETURNING report_id"), {"o": old}).first()
+                if back is not None:
+                    c.execute(text("INSERT INTO review_queue (kind, value_id, report_id, reason) "
+                                   "VALUES ('value', :o, :r, 'unlinked')"), {"o": old, "r": back.report_id})
         # Copies of this document's reports: what they hid because this one showed it comes back to a person.
         for other in c.execute(text("SELECT id FROM reports WHERE (resent_of = ANY(:r) OR amends = ANY(:r)) "
                                     "AND document_id <> :d"), {**rp, **p}).scalars():
@@ -89,7 +110,8 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
     for f in files:  # after the commit: a failed transaction never leaves rows pointing at deleted files
         f.unlink(missing_ok=True)
     write_anchor(engine, data_dir / "audit_anchor")
-    return {"document_id": str(document_id), "values": len(values), "reports": len(reports), "pages": len(images)}
+    return {"document_id": str(document_id), "values": len(values), "reports": len(reports), "pages": len(images),
+            "file_kept_for_repeats": bool(shared)}
 
 
 def main(argv: list[str] | None = None) -> None:

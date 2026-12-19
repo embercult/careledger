@@ -129,7 +129,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
 
     regrouped = set(conn.execute(select(schema.review_queue.c.value_id).where(
         schema.review_queue.c.report_id == report_id, schema.review_queue.c.resolved_at.is_(None),
-        schema.review_queue.c.reason.in_(("regrouped", "unlinked")))).scalars())
+        schema.review_queue.c.reason.in_(("regrouped", "unlinked", "reopened")))).scalars())
     grouping_open = conn.execute(select(schema.review_queue.c.id).where(
         schema.review_queue.c.report_id == report_id, schema.review_queue.c.kind == "grouping",
         schema.review_queue.c.resolved_at.is_(None))).first() is not None
@@ -193,7 +193,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
             "pixels_agree": gates.get("pixels_agree") or _g("fail", "pixels not read"),
         })
         always = {"image_page": not text_page,
-                  # moved to another report or patient, or un-hidden: a person looks again before it shows
+                  # moved, un-hidden or reopened by a caregiver: a person looks again before it shows
                   "regrouped": report_value.id in regrouped,
                   # abnormal if EITHER read says so: one model misread must not hide a lab's flag
                   "abnormal": abnormal(n.value_num, report_value.range_raw, report_value.flag_raw)

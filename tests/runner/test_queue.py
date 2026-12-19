@@ -191,3 +191,15 @@ def test_requeue_resets_deferrals_and_scopes_to_document(db):
     sa, sb = _step(db, a), _step(db, b)
     assert (sa.status, sa.attempts, sa.deferrals) == ("queued", 0, 0) and sb.status == "dead"
     assert _doc_status(db, a)[0] == "processing" and _doc_status(db, b)[0] == "dead"
+
+
+def test_requeue_restarts_the_quota_clock(db):
+    from sqlalchemy import text
+
+    from careledger.runner.requeue import requeue
+
+    sid = _enqueue(db, step="extract")
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET status = 'dead', quota_since = now() - interval '5 days'"))
+    requeue(db, "extract")
+    assert _step(db, sid).quota_since is None

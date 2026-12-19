@@ -56,6 +56,7 @@ steps = Table(
     Column("lease_until", DateTime(timezone=True)),
     Column("lease_token", UUID(as_uuid=True)),
     Column("last_error", Text),
+    Column("quota_since", DateTime(timezone=True)),  # first quota wait since the last requeue (72 h cap)
     Column("output_ref", Text),
     Column("deferrals", Integer, nullable=False, server_default="0"),
     UniqueConstraint("document_id", "step", name="uq_steps_document_step"),

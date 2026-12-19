@@ -52,7 +52,7 @@ def _drain(engine, handlers) -> None:
         if revive_transient(engine, budget):
             continue
         with engine.connect() as c:
-            # A deferral (quota) leaves last_error empty; its reason is on the step's latest attempt.
+            # A quota wait's reason is on the step (and on its latest attempt).
             waiting = c.execute(text("""SELECT s.step, s.run_after, COALESCE(s.last_error,
                     (SELECT a.error FROM step_attempts a WHERE a.step_id = s.id ORDER BY a.attempt DESC, a.ended_at DESC NULLS LAST LIMIT 1)) AS last_error
                 FROM steps s WHERE s.status IN ('queued','running')""")).all()

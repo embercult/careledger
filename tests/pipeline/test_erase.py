@@ -76,3 +76,52 @@ def test_erase_unknown_document_is_not_found(db, settings):
 
     with pytest.raises(NotFound):
         erase(db, uuid.uuid4(), 1, data_dir=settings.data_dir)
+
+
+def test_erase_refuses_clearly_while_a_step_runs(db, settings):
+    seed_users(db, "pw")
+    (d,) = seed(db, settings, n=1, seed=34)
+    with db.begin() as c:
+        c.execute(text("UPDATE steps SET status = 'running' WHERE document_id = :d AND step = 'route'"),
+                  {"d": d["document_id"]})
+    with pytest.raises(ValueError, match="being read"):
+        erase(db, d["document_id"], 1, data_dir=settings.data_dir)
+
+
+def test_erase_refuses_clearly_for_a_document_merged_into_another(db, settings):
+    seed_users(db, "pw")
+    x, y = seed(db, settings, n=2, seed=35)
+    with db.begin() as c:  # "same report?" answered yes: x's pages and values joined y's report
+        rx = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": x["document_id"]}).scalar()
+        ry = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": y["document_id"]}).scalar()
+        c.execute(text("UPDATE report_pages SET report_id = :y WHERE report_id = :x"), {"x": rx, "y": ry})
+        c.execute(text("UPDATE report_values SET report_id = :y WHERE report_id = :x"), {"x": rx, "y": ry})
+        c.execute(text("DELETE FROM review_queue WHERE report_id = :x"), {"x": rx})
+        c.execute(text("DELETE FROM reports WHERE id = :x"), {"x": rx})
+    for doc in (x, y):
+        with pytest.raises(ValueError, match="merged"):
+            erase(db, doc["document_id"], 1, data_dir=settings.data_dir)
+
+
+def test_erasing_an_amendment_brings_back_the_value_it_replaced(db, settings):
+    from careledger import review
+
+    seed_users(db, "pw")
+    old, new = seed(db, settings, n=2, seed=36)
+    with db.begin() as c:
+        ro = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": old["document_id"]}).scalar()
+        rn = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": new["document_id"]}).scalar()
+        c.execute(text("UPDATE reports SET amends = :o WHERE id = :n"), {"o": ro, "n": rn})
+        target = c.execute(text("SELECT id, label_text FROM report_values WHERE report_id = :o ORDER BY row_index "
+                                "LIMIT 1"), {"o": ro}).one()
+        c.execute(text("UPDATE report_values SET label_text = :l, label_raw = :l WHERE id = (SELECT id FROM "
+                       "report_values WHERE report_id = :n ORDER BY row_index LIMIT 1)"), {"l": target.label_text, "n": rn})
+    with db.connect() as c:
+        mine = c.execute(text("SELECT id, version FROM report_values WHERE report_id = :n ORDER BY row_index LIMIT 1"),
+                         {"n": rn}).one()
+    review.verify(db, mine.id, 1, version=mine.version)
+    with db.connect() as c:
+        assert c.execute(text("SELECT status FROM report_values WHERE id = :t"), {"t": target.id}).scalar() == "replaced"
+    erase(db, new["document_id"], 1, data_dir=settings.data_dir)
+    with db.connect() as c:
+        assert c.execute(text("SELECT status FROM report_values WHERE id = :t"), {"t": target.id}).scalar() == "needs_review"

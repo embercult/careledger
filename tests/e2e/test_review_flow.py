@@ -178,6 +178,12 @@ def test_auto_check_flow(server, db, tmp_path):
         value = page.get_by_role("textbox", name="Value")
         value.fill(value.input_value() + "0")
         value.press("Enter")
+        confirm = page.get_by_role("button", name="Yes, the page says")
+        try:  # ten times the value may be outside the plausible range: then the caregiver confirms it
+            confirm.wait_for(timeout=3000)
+            confirm.click()
+        except Exception:  # noqa: BLE001 - plausible correction: saved at once
+            pass
         expect(page.get_by_role("status")).to_contain_text("Corrected")
         browser.close()
 

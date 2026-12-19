@@ -243,6 +243,8 @@ def _waited_since(db, hours):
         c.execute(text("INSERT INTO step_attempts (step_id, attempt, started_at, ended_at, worker, outcome, error) "
                        "VALUES (:s, 0, now() - make_interval(hours => :h), now() - make_interval(hours => :h), "
                        "'w', 'deferred', 'quota wait')"), {"s": sid, "h": hours})
+        c.execute(text("UPDATE steps SET quota_since = now() - make_interval(hours => :h) WHERE id = :s"),
+                  {"s": sid, "h": hours})
 
 
 def test_quota_waits_give_up_after_72h(db, settings, report18):

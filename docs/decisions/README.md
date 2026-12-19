@@ -611,6 +611,10 @@ The video, the README and the database would each have told a different story.
 - A changed SEED_PASSWORD replaces the stored one.
 **Why.** Keep only what is needed, and make the claims in the design true.
 **Trade-off accepted.** Still not built: encryption at rest, a no-retention model provider, consent records, a separate database role for the app, server-side session revocation. Real family reports stay out of this build.
+**Amended after the independent review.**
+- Erasure refuses a document being read right now, and documents merged by "same report?" (not supported yet, said plainly instead of failing).
+- It brings back the earlier values an erased amendment had replaced.
+- "Not one of ours" applies only while a report has no patient. It locks values before the report, as routing does, and shows again what copies of the report hid.
 
 ## 075 Runtime failures are visible
 **Context.** The grill of the pipeline found several failures that nobody would see:
@@ -621,11 +625,16 @@ The video, the README and the database would each have told a different story.
 - `demo record` threw away its partial answers and printed nothing while waiting;
 - the dev database failed when crash recovery outlasted pgserver's 10 s.
 **Decision.**
-- A give-up marks the document "Could not be read", with the reason in the audit log.
+- A give-up before the document's values are written marks it "Could not be read", with the reason in the audit log. A later routing give-up leaves its values waiting in review.
 - A quota wait is its own attempt outcome (migration 0009), and the Inbox shows when work resumes.
-- Quota waits give up 72 h after the first, and requeue resets them.
+- Quota waits give up 72 h after the first. The clock is kept on the step (migration 0011), so requeue restarts it (a review finding: it first measured from the step's oldest wait, which requeue could not reset).
 - A refused key or model gives up at once.
 - `demo record` resumes, prints progress and records on Flash-Lite unless told otherwise, and replay takes its model from the pack.
 - The dev database waits up to 120 s for recovery and never deletes its data.
 **Why.** An operator must be able to tell weather from failure.
 **Trade-off accepted.** No per-step timeout yet for OCR and PDF rendering (046).
+
+**Also fixed after the independent review of step 10.**
+- A value a caregiver reopened could be auto-checked again by a later re-route; it now waits for a person, like a regrouped value.
+- The simulated caregiver answers "same report?" before deciding values, as the queue serves it. Otherwise the 409 would have stopped the evaluation.
+- Range comparison reads Indian digit grouping (1,50,000) as one number.

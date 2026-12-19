@@ -181,9 +181,7 @@ def handle_extract(engine: Engine, claim: Claim, *, data_dir: Path, client_facto
     except RateLimited as exc:
         now = datetime.now(timezone.utc)
         with engine.connect() as c:
-            first = c.execute(select(func.min(schema.step_attempts.c.started_at)).where(
-                schema.step_attempts.c.step_id == claim.step_id,
-                schema.step_attempts.c.outcome == "deferred")).scalar()
+            first = c.execute(select(schema.steps.c.quota_since).where(schema.steps.c.id == claim.step_id)).scalar()
         if first is not None and now - first >= QUOTA_WAIT_LIMIT:
             dead_letter(engine, claim, f"quota: still rate limited 72 h after the first quota wait ({exc})")
             raise StepHandled("quota exhausted") from exc

@@ -390,12 +390,24 @@ def reopen(engine: Engine, value_id, user_id: int, *, version: int, anchor: Path
 
 
 def reject_report(engine: Engine, report_id, user_id: int, *, anchor: Path | None = None) -> dict:
-    """"Not one of ours": a report of someone outside the family. Every value is rejected, its questions close."""
+    """"Not one of ours": a report of someone outside the family. Every value is rejected, its questions close, and
+    what copies of it hid comes back to review. Only for a report whose patient is not known: once a patient is
+    chosen, change the patient instead."""
     with engine.begin() as c:
+        # Lock order as in routing and assign_patient: the report's values first, then the report row.
+        c.execute(select(f.c.id).where(f.c.report_id == report_id).order_by(f.c.id).with_for_update())
         rep = c.execute(select(r).where(r.c.id == report_id).with_for_update()).first()
         if rep is None:
             raise NotFound(str(report_id))
+        if rep.patient_id is not None:
+            raise Conflict("this report already has a patient: choose another patient instead")
         name = _user_name(c, user_id)
+        from careledger.pipeline.group import unlink_copies
+        from careledger.route import route_report
+
+        for rid in unlink_copies(c, report_id, f"user:{name}", "the report it copied is not one of ours"):
+            if rid != report_id:
+                route_report(c, rid)
         ids = c.execute(update(f).where(f.c.report_id == report_id,
                                         f.c.status.in_(OPEN + ("verified", "already_shown")))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())

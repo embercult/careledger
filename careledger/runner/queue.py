@@ -164,9 +164,10 @@ def defer(engine: Engine, claim_: Claim, until: datetime, reason: str, *, now: d
     with engine.begin() as c:
         row = c.execute(text("""
             UPDATE steps SET status = 'queued', run_after = :until, attempts = attempts - 1,
-                             deferrals = deferrals + 1, lease_token = NULL, lease_until = NULL, last_error = :why
+                             deferrals = deferrals + 1, lease_token = NULL, lease_until = NULL, last_error = :why,
+                             quota_since = COALESCE(quota_since, :now)
             WHERE id = :id AND lease_token = :token AND status = 'running'
-            RETURNING id"""), {"until": until, "why": why, "id": claim_.step_id,
+            RETURNING id"""), {"until": until, "why": why, "now": now, "id": claim_.step_id,
                                  "token": claim_.lease_token}).first()
         if row is None:
             return False
