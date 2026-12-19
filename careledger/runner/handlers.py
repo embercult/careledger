@@ -46,15 +46,14 @@ def words(engine: Engine, claim: Claim) -> str | None:
 
 
 def _gemini_client(engine: Engine):
-    from careledger.llm.gemini import GeminiClient
-
     _data_dir()  # loads .env
     if os.environ.get("CARELEDGER_DEMO") == "1":  # demo mode: replay recorded answers, never call Gemini (067)
         from careledger.demo.replay import ReplayClient
 
         return ReplayClient(engine, Path(os.environ.get("CARELEDGER_DEMO_PACK") or "demo/pack.jsonl"))
-    return GeminiClient(engine, model=os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite",
-                        api_key=os.environ.get("GEMINI_API_KEY", ""))
+    from careledger.llm.providers import client_from_env
+
+    return client_from_env(engine)  # LLM_PROVIDER / LLM_MODEL; Gemini Flash-Lite by default (039, 076)
 
 
 def extract(engine: Engine, claim: Claim) -> str | None:

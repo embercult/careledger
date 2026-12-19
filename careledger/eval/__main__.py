@@ -1,10 +1,14 @@
 """python -m careledger.eval [--slices A,B,C,G] [--n-a 24] [--n-b 12] [--faults 5] [--variance] [--flash-sample N]
+python -m careledger.eval --models gemini:gemini-3.5-flash-lite,nim:qwen/qwen3.5-122b-a10b [--compare-n 10,6,8]
 
 Slices: A known layouts, B new layouts, C real images, G grouping check. The gemini-3.8-flash comparison runs only
 with --flash-sample (decision 039 already records why Flash-Lite was chosen).
 
 Runs the evaluation against real Gemini (GEMINI_MODEL, default gemini-3.5-flash-lite) in throwaway databases on
 the local Postgres, then writes eval/RESULTS.md and eval/values.csv. Never touches the dev database.
+
+--models runs only the model comparison (decision 076): the same sample (known layouts, new layouts, real images)
+read by each `provider:model`, written to eval/MODELS.md. Each provider reads its own key from .env.
 """
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ from careledger.eval.grouping import render_grouping, run_grouping
 from careledger.eval.report import render
 from careledger.eval.run import IncompleteRun, run_slice
 from careledger.generator.layouts import DEV_LAYOUTS, HELDOUT_LAYOUTS
-from careledger.llm.gemini import GeminiClient
+from careledger.llm.providers import make_client, parse_spec
 from careledger.settings import load_settings
 
 OUT = Path("eval")
@@ -51,8 +55,9 @@ def results_name(wanted: list[str], reported: list[str]) -> str:
 
 
 def _gemini(model: str):
-    key = os.environ["GEMINI_API_KEY"]
-    return lambda engine, truths: GeminiClient(engine, model=model, api_key=key)
+    """A client factory for a model spec (`provider:model`; a bare id is Gemini)."""
+    provider, name = parse_spec(model)
+    return lambda engine, truths: make_client(engine, provider, name)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -63,12 +68,57 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--flash-sample", type=int, default=0, help="also run N pages on gemini-3.8-flash (off by default)")
     ap.add_argument("--faults", type=int, default=5)
     ap.add_argument("--variance", action="store_true", help="rerun 10 known-layout pages twice with the cache off")
+    ap.add_argument("--models", default="", help="comma-separated provider:model specs: run only the model comparison")
+    ap.add_argument("--compare-n", default="10,6,8", help="pages per model: known layouts, new layouts, real images")
     return ap
+
+
+def compare_models(base, specs: list[str], n_known: int, n_new: int, n_real: int) -> str:
+    """Decision 076: the same sample through each model. Writes eval/MODELS.md and returns its text."""
+    from sqlalchemy import text as sql
+
+    from careledger.eval.models import ModelRun, render_models
+
+    secret = base.qr_secret
+    sample = {SLICES["A"]: synthetic_cases(list(DEV_LAYOUTS), n_known, 101, secret, Path("var/eval/cases/A")),
+              SLICES["B"]: synthetic_cases(list(HELDOUT_LAYOUTS), n_new, 202, secret, Path("var/eval/cases/B")),
+              SLICES["C"]: eka_cases()[:n_real]}
+    runs = []
+    for i, spec in enumerate(specs):
+        parse_spec(spec)  # fail fast on an unknown provider
+        run = ModelRun(spec)
+        for code, (name, cases) in zip("ABC", sample.items()):
+            if not cases:
+                continue
+            url = _fresh_db(base.database_url, f"careledger_eval_model_{i}_{code.lower()}")
+            engine = make_engine(url)
+            settings = replace(base, database_url=url, data_dir=Path("var/eval/models") / f"{i}_{code}")
+            try:
+                run.slices[name] = run_slice(engine, settings, cases, client_factory=_gemini(spec), slice_name=name)
+            except IncompleteRun as exc:
+                run.note = f"{name}: {exc}"
+            finally:
+                with engine.connect() as c:
+                    run.failed_calls += c.execute(sql("SELECT count(*) FROM llm_calls WHERE outcome <> 'ok'")).scalar()
+                engine.dispose()
+            if run.note:
+                break
+        runs.append(run)
+        print(f"{spec}: {'not completed: ' + run.note if run.note else 'done'}")
+    md = render_models(runs, sample=f"{n_known} known-layout, {n_new} new-layout and {n_real} real pages, "
+                                    f"{datetime.now(timezone.utc):%Y-%m-%d}")
+    OUT.mkdir(exist_ok=True)
+    (OUT / "MODELS.md").write_text(md, encoding="utf-8")
+    return md
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
     base = load_settings()
+    if args.models:
+        n_known, n_new, n_real = (int(x) for x in args.compare_n.split(","))
+        print(compare_models(base, [m.strip() for m in args.models.split(",") if m.strip()], n_known, n_new, n_real))
+        return
     model = os.environ.get("GEMINI_MODEL_EVAL") or "gemini-3.5-flash-lite"
     OUT.mkdir(exist_ok=True)
     results, notes = {}, []

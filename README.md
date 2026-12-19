@@ -74,6 +74,11 @@ For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API o
 Full tables, every critical error and every escaped fault: [`eval/RESULTS.md`](eval/RESULTS.md) (regenerate with
 `uv run python -m careledger.eval`; needs a Gemini key). Model: gemini-3.5-flash-lite, free tier.
 
+Other models can read the pages too: any OpenAI-compatible endpoint (NVIDIA NIM, OpenRouter, Mistral), chosen with
+`LLM_PROVIDER` and `LLM_MODEL` in `.env`. To compare models on the same pages, put each provider's key in `.env` and run
+`uv run python -m careledger.eval --models gemini:gemini-3.5-flash-lite,nim:qwen/qwen3.5-122b-a10b`; the table goes to
+`eval/MODELS.md` ([decision 076](docs/decisions/README.md)).
+
 The safety number that matters is values nobody looked at (auto-checked):
 
 | Slice | What | Auto-checked | Wrong among them |

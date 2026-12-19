@@ -1,4 +1,4 @@
-"""The one place the app talks to Gemini (design §5.1).
+"""The Gemini model-read client (design §5.1); the shared call order lives in careledger.llm.client.
 
 Order for every call: approved-source re-check → cache → call (temperature 0, JSON schema, 180 s timeout)
 → map failures to a small taxonomy the pipeline can act on → cache only complete answers → log the call.
@@ -6,20 +6,16 @@ There is no silent fallback to another model: that would change what the eval me
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import time
-import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import httpx2
 from google.genai import errors
-from sqlalchemy import insert, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 
-from careledger import schema as tables
+from careledger.llm.client import CachedJsonClient
 from careledger.llm.model_read import SCHEMA_VERSION
 
 TIMEOUTS = (httpx.TimeoutException, httpx2.TimeoutException)  # google-genai 3.x uses httpx2 by default
@@ -112,92 +108,57 @@ def _rate_limited(exc: errors.ClientError, now: datetime) -> RateLimited:
     return RateLimited(delay or timedelta(seconds=60), False)
 
 
-class GeminiClient:
+class GeminiClient(CachedJsonClient):
     def __init__(self, engine: Engine, *, model: str, api_key: str, sdk_client=None, timeout_ms: int = 180_000,
                  schema_version: str = SCHEMA_VERSION):
-        self.engine, self.model, self.timeout_ms, self.schema_version = engine, model, timeout_ms, schema_version
+        super().__init__(engine, model=model, schema_version=schema_version)
+        self.timeout_ms = timeout_ms
         if sdk_client is None and api_key:
             from google import genai
 
             sdk_client = genai.Client(api_key=api_key)
         self.sdk = sdk_client
 
-    def _cache_key(self, document_id, page_no, image_png: bytes, prompt: str) -> str:
-        parts = [str(document_id), str(page_no), hashlib.sha256(image_png).hexdigest(), self.model,
-                 hashlib.sha256(prompt.encode()).hexdigest(), self.schema_version,
-                 json.dumps(GENERATION_CONFIG, sort_keys=True)]
-        return hashlib.sha256("|".join(parts).encode()).hexdigest()
+    def cache_config(self) -> dict:
+        return GENERATION_CONFIG  # unchanged since step 2: keeps earlier cached answers and the demo pack valid
 
-    def _log(self, *, document_id, page_no, step_attempt_id, cache_hit, outcome, latency=None, in_tok=None,
-             out_tok=None, finish=None, error=None) -> None:
-        with self.engine.begin() as c:
-            c.execute(insert(tables.llm_calls).values(
-                step_attempt_id=step_attempt_id, document_id=document_id, page_no=page_no, model=self.model,
-                cache_hit=cache_hit, latency_s=latency, input_tokens=in_tok, output_tokens=out_tok,
-                finish_reason=finish, outcome=outcome, error=error))
-
-    def generate_json(self, *, document_id: uuid.UUID, page_no: int, image_png: bytes, prompt: str, schema: dict,
-                      step_attempt_id: int | None) -> dict:
+    def _request(self, image_png: bytes, prompt: str, schema: dict, log: dict) -> dict:
         from google.genai import types
 
-        with self.engine.connect() as c:
-            doc = c.execute(select(tables.documents.c.source_ok, tables.documents.c.source)
-                            .where(tables.documents.c.id == document_id)).first()
-        if doc is None or not doc.source_ok or doc.source not in ("synthetic", "public_dataset"):
-            raise SourceNotApproved(f"document {document_id} is not from an approved source")
-
-        key = self._cache_key(document_id, page_no, image_png, prompt)
-        with self.engine.connect() as c:
-            cached = c.execute(select(tables.llm_cache.c.response).where(tables.llm_cache.c.key == key)).scalar()
-        log = dict(document_id=document_id, page_no=page_no, step_attempt_id=step_attempt_id)
-        if cached is not None:
-            self._log(**log, cache_hit=True, outcome="ok")
-            return cached
-
+        if self.sdk is None:
+            raise NotConfigured("Gemini refused the key or model: no GEMINI_API_KEY is set")
         config = types.GenerateContentConfig(
             **GENERATION_CONFIG, response_json_schema=schema, http_options=types.HttpOptions(timeout=self.timeout_ms))
         contents = [types.Part.from_bytes(data=image_png, mime_type="image/png"), prompt]
-        if self.sdk is None:
-            raise NotConfigured("Gemini refused the key or model: no GEMINI_API_KEY is set")
         start = time.perf_counter()
         try:
-            try:
-                resp = self.sdk.models.generate_content(model=self.model, contents=contents, config=config)
-            except errors.ClientError as exc:
-                if exc.code == 429:
-                    raise _rate_limited(exc, datetime.now(timezone.utc)) from exc
-                if "SAFETY" in str(exc).upper() or "BLOCK" in str(exc).upper():
-                    raise Blocked(str(exc)) from exc
-                if exc.code in (400, 401, 403, 404):
-                    raise NotConfigured(f"Gemini refused the key or model ({exc.code}): {exc}") from exc
-                raise LlmError(f"client error {exc.code}: {exc}") from exc
-            except errors.ServerError as exc:
-                raise Unavailable(f"{exc.code}: {exc}") from exc
-            except TIMEOUTS as exc:
-                raise TimedOut(f"no answer within {self.timeout_ms / 1000:.0f} s") from exc
-            latency = round(time.perf_counter() - start, 2)
-            candidate = (resp.candidates or [None])[0]
-            usage = getattr(resp, "usage_metadata", None)
-            in_tok = getattr(usage, "prompt_token_count", None)
-            out_tok = getattr(usage, "candidates_token_count", None)
-            finish = getattr(getattr(candidate, "finish_reason", None), "name", None) if candidate else "NO_CANDIDATE"
-            log.update(latency=latency, in_tok=in_tok, out_tok=out_tok, finish=finish)
-            if candidate is None or finish in BLOCK_REASONS:
-                raise Blocked(f"finish_reason={finish}")
-            if finish != "STOP":
-                raise Truncated(finish or "UNKNOWN")
-            try:
-                data = json.loads(resp.text)
-            except (TypeError, json.JSONDecodeError) as exc:
-                raise BadJson(str(exc)) from exc
-            if not isinstance(data, dict):
-                raise BadJson("top-level JSON is not an object")
-        except LlmError as exc:
-            self._log(**log, cache_hit=False, outcome=exc.outcome, error=str(exc)[:500])
-            raise
-        with self.engine.begin() as c:
-            c.execute(pg_insert(tables.llm_cache).values(key=key, document_id=document_id, response=data, model=self.model)
-                      .on_conflict_do_nothing(index_elements=["key"]))
-        self._log(**log, cache_hit=False, outcome="ok")
+            resp = self.sdk.models.generate_content(model=self.model, contents=contents, config=config)
+        except errors.ClientError as exc:
+            if exc.code == 429:
+                raise _rate_limited(exc, datetime.now(timezone.utc)) from exc
+            if "SAFETY" in str(exc).upper() or "BLOCK" in str(exc).upper():
+                raise Blocked(str(exc)) from exc
+            if exc.code in (400, 401, 403, 404):
+                raise NotConfigured(f"Gemini refused the key or model ({exc.code}): {exc}") from exc
+            raise LlmError(f"client error {exc.code}: {exc}") from exc
+        except errors.ServerError as exc:
+            raise Unavailable(f"{exc.code}: {exc}") from exc
+        except TIMEOUTS as exc:
+            raise TimedOut(f"no answer within {self.timeout_ms / 1000:.0f} s") from exc
+        latency = round(time.perf_counter() - start, 2)
+        candidate = (resp.candidates or [None])[0]
+        usage = getattr(resp, "usage_metadata", None)
+        finish = getattr(getattr(candidate, "finish_reason", None), "name", None) if candidate else "NO_CANDIDATE"
+        log.update(latency=latency, in_tok=getattr(usage, "prompt_token_count", None),
+                   out_tok=getattr(usage, "candidates_token_count", None), finish=finish)
+        if candidate is None or finish in BLOCK_REASONS:
+            raise Blocked(f"finish_reason={finish}")
+        if finish != "STOP":
+            raise Truncated(finish or "UNKNOWN")
+        try:
+            data = json.loads(resp.text)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise BadJson(str(exc)) from exc
+        if not isinstance(data, dict):
+            raise BadJson("top-level JSON is not an object")
         return data
-

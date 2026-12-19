@@ -638,3 +638,15 @@ The video, the README and the database would each have told a different story.
 - A value a caregiver reopened could be auto-checked again by a later re-route; it now waits for a person, like a regrouped value.
 - The simulated caregiver answers "same report?" before deciding values, as the queue serves it. Otherwise the 409 would have stopped the evaluation.
 - Range comparison reads Indian digit grouping (1,50,000) as one number.
+
+## 076 Any OpenAI-compatible model can read pages, and the eval compares them
+**Context.** Decision 039 chose Flash-Lite from four pages compared with 3.8 Flash, and every real run since has waited on Gemini's daily quota (500 requests for Flash-Lite, confirmed in AI Studio). "Why this model?" deserves a measured answer across models, not two Gemini sizes.
+**Decision.**
+- A second client speaks the OpenAI chat-completions shape, which NVIDIA NIM, OpenRouter and Mistral all accept. It sits behind the same base class as the Gemini client, so the order is unchanged: approved-source check, cache, call, error taxonomy, cache only complete answers, log the call.
+- The worker picks a provider by config (`LLM_PROVIDER`, `LLM_MODEL`); Gemini Flash-Lite stays the default. Each provider reads only its own key.
+- The endpoint and the model are in every cache key. There is still no fallback between models (040).
+- `python -m careledger.eval --models a,b,c` runs the same sample (10 known-layout, 6 new-layout and 8 real pages by default) through each model and writes `eval/MODELS.md`: silent errors, wrong after review, model read accuracy, review rate, auto-check share, seconds per call and failed calls. A model that cannot finish keeps its row, marked "not completed" with the reason.
+- Hosted NIM: the schema goes in the prompt (its hosted API schemas do not list `response_format`), and a page over 180 KB is sent as a JPEG shrunk to fit. Grounding checks cited word ids, never the image, so this changes only what the model sees.
+**Why.** The model is the one part of the pipeline the gates are meant to distrust; the comparison shows how much each model leaves for the gates and the caregiver.
+**Trade-off accepted.** Free hosted APIs differ in data terms: NIM's trial terms are unclear on reuse, OpenRouter depends on the model's host, and Mistral's free plan trains on your data. That is acceptable only because nothing but approved sources (synthetic reports and the privacy-checked public images) ever leaves the machine.
+**What would change my mind.** Decision 039 is rewritten from the first `eval/MODELS.md`: another model with fewer silent errors and a better F1 at a usable speed replaces Flash-Lite as the default.
