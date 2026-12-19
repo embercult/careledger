@@ -150,6 +150,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **Decision.** Brief uses `verified` values only; a one-screen "confirm these" step before printing. Trends may show auto-checked values, visibly marked.
 **Why.** Keeps "every number shown to a doctor was verified by a person" literally true.
 **Trade-off accepted.** One more click before printing.
+**Built in step 10 (decision 073).** The confirm step is built as a warning rather than a click: each test in the brief says when a newer value is not yet checked by a person, with a link to the review queue, and every value shows the lab's printed range and flag.
 
 ## 011 Medications change only through confirmed diffs
 **Decision.** New prescriptions propose adds/changes; an omitted drug triggers "stopped?" rather than an assumption; discharge summaries propose line-by-line replacements. No third-party drug database.
@@ -333,6 +334,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **Why.** Dense pages took up to ~130 s on 3.8 Flash, so 180 s leaves headroom; anything longer is almost certainly stuck.
 **Trade-off accepted.** A genuinely slow page is recorded as a failure and retried later.
 **What would change my mind.** Legitimate calls regularly exceeding 180 s.
+**Corrected in step 10 (decision 075).** The client never had the in-client 30 / 90 / 180 s retries described above. A timeout or 503 fails the attempt, and the runner retries it with its own backoff (10 s, 30 s, 2 min, 10 min; 5 attempts). A refused key or model (400, 401, 403, 404, or no key) now gives up at once.
 
 ## 041 Unit text from cited words; slice C split by capture type
 **Context.** Where OCR misread a unit ("gm/md" for "gm/dl"), 3.8 Flash copied the OCR word and Flash-Lite wrote what the image shows. The model's unit string can't be trusted just because a word id was cited. Separately, EkaCare mixes digital renders and phone photos, which ground differently.
@@ -371,6 +373,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **Decision.** While a handler runs, the worker extends its lease every third of the lease period (fenced on its token). If the worker dies, heartbeats stop and the lease expires.
 **Why.** Leases stay short (fast recovery after a crash) without cutting off long steps. Tested both ways: a 3 s step under a 1 s lease is not taken over; a killed worker's step is resumed by another worker as attempt 2.
 **What would change my mind.** A hung handler (alive but stuck) holding a step forever: that needs a per-step timeout, planned with the Gemini client in step 2.
+**Still open after step 10.** The model call has its 180 s timeout. OCR and PDF rendering have none, so a handler stuck there would hold its step until a person stops the worker. This is an accepted risk.
 
 ## 047 One report per document until step 5
 **Decision.** In step 2 each document becomes exactly one report (unique index on `reports.document_id`), and a person chooses its patient from the two seeded patients.
@@ -428,6 +431,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 **Decision.** Routing runs after extract and again when a patient is chosen or a layout becomes trusted; it never touches verified, rejected or replaced values and is idempotent. Any correction *or rejection* on a layout revokes its trust and sends every value it auto-checked back to review. A `dates_valid` gate joins the design's list (validators include dates).
 **Why.** Trust must be lost as easily as it is earned; a rejected row is an extraction error on that layout too.
 **Trade-off accepted.** Trust is lost more often (the safe direction).
+**Amended in step 10 (decision 073).** A rejection as a duplicate row (the same result printed again, e.g. in S.I. units) does not revoke trust: the row is real and was read right. The report still does not count as clean. Rejections take reason codes only.
 
 ## 058 The real slice is labelled by an AI (stated)
 **Context.** Design §9 asks for 30–50 real EkaCare reports "hand-labelled blind (single labeller)". The author decided (2026-12-17): "You label it."
@@ -445,6 +449,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 ## 060 What counts as a critical error
 **Decision.** A critical error is a value a user would see (auto-checked or human-verified) whose value, unit or test differs from the page, or that is not a row on the page at all. Rates are per shown value; intervals resample whole documents (values on one report fail together). Zero errors are reported as "≤ 3/N" (rule of three), never as 0 %. Recall counts each truth row once, however many times it was extracted (a duplicate is an extra, not a hit; the first run showed 103 % recall).
 **Why.** The promise is "every number shown to a doctor is right and traceable"; an error that review catches before anyone sees it costs caregiver time, not safety, and is reported as review load instead.
+**Amended in step 10 (decision 071).** A wrong patient or collection date is also a critical error. Range and flag errors are counted apart as range errors. The headline is the silent-error number (critical errors among auto-checked values), with its bound counted over reports.
 
 ## 061 On photos, the model's unit is shown and the OCR's is evidence
 **Context.** On real lab images, RapidOCR read units badly ("g/dL" → "7p/6", "mg/dL" → "m9/dlL") while Gemini read them right (40 of 40 disagreements on slice C). The app preferred the page's text for the shown unit. On text PDFs that is right, but on images it meant a verified value could reach a doctor as "14.2 7p/6".
@@ -460,6 +465,7 @@ New decisions get appended; superseded ones are marked, never deleted (the same 
 - 4 of 15 faults in the stored words escape, e.g. uric acid 5.6 → 5.7, haemoglobin 12.0 → 12.2. Both reads see the same corrupted text, and the corrupted value stays plausible and inside the printed range.
 - This is the designed limit: the table read checks the model read, not the page's pixels.
 **What would change it.** A third read from the pixels for text-layer values that are about to be auto-checked (render the page and OCR the value's box). A text layer that disagrees with its own rendering then goes to review. Noted for a later step. Until then RESULTS.md publishes every escape.
+**Built in step 10 (decision 073).** The third read now exists as the gate `pixels_agree`. Extract OCRs every text page once and compares the pixels under each value's cited words with the value. The fault class above (text layer corrupted, pixels right) goes to review. The fault harness edits only the stored words, so it now measures this gate. A fault in a page's pixels and its text alike would still pass, and so would any fault on a photo, which never auto-checks.
 
 ## 063 The patient from the header, only when unique and printed
 **Context.** Step 2 asked a person "whose report is this?" for every report (decision 047). Most Indian lab reports print the patient's name.
@@ -485,6 +491,7 @@ Otherwise the question stays, with the reason shown. The assignment is audited a
 A test printed more than once on a report (glucose fasting and PP both "Glucose", % and absolute counts) is never matched by name. It is not linked and not retired, and routing holds it for review. The link is undone, and the hidden values return to review, when the patient of either report changes or when the original value is rejected. Resent reports and amendments do not count towards layout trust.
 **Why.** Linking on less than an exact match could hide a real change.
 **Amended after the independent review.** The first version linked reports whose patient was unknown, collapsed repeated tests into one, and never revisited a link. All of these are fixed, with tests. The design accepts that a re-photo with one OCR difference looks like an amendment, which is safe because it goes to review.
+**Clarified in step 10 (decision 072).** "Routing holds it for review" applies to a test printed more than once on an amendment. On any other report the table read reads only the result column, so an older cumulative column already fails `table_read_agrees`. The review card now says when a test is printed more than once on the page.
 
 ## 066 "Same report?" is a question, never a guess
 **Decision.** A new report is asked about when an earlier report from another file has the same lab, collection date and patient, arrived within 72 h, and shares no test with it (one report sent as two photos). The answer is a person's. "Yes" moves the pages and values into the earlier report and sends decided values back to review. "No" keeps both. While the question is open, its values fail `grouping_certain`.
@@ -542,3 +549,83 @@ The video, the README and the database would each have told a different story.
 - A value hidden because the same value is already shown is **already shown** (status `already_shown`): every value of a resent report, and the unchanged values of an amendment. The first pass called both `resent`, which is false for an amendment.
 - A resent report links to the first through `reports.resent_of`. The identical file received again is a **repeated file** (`documents.repeat_of`): a different idea, caught at intake by the file's bytes.
 - Where a document came from is its **channel**: `upload`, `whatsapp`, `demo`, `eval`, `seed`. The demo, eval and seed tools had been writing markers such as "demo" into the old sender column, which the rename had made `family_phone`. That column now holds only real WhatsApp numbers, and workers leave the `demo` channel alone.
+
+## 071 The evaluation, in the glossary's words
+**Context.** The evaluation's claims will be said on camera and judged under self-awareness, but its words ("shown facts", "read A/B", "harmless", slice letters) were never put through the glossary. Grilled with the owner on 2026-12-19, Q1–Q17, all as recommended.
+**Decision.**
+- **Critical error:** a shown value whose number, unit, test, patient or collection date is wrong, or which is not on the page.
+- **Range error:** counted apart. Ranges are compared as numbers, flags as high / low / none. A missing flag where the page prints one is an error; out of range with no printed flag is not.
+- **Silent error:** a critical error in an auto-checked value. It is the headline, its bound said in plain words over reports.
+- **Names:** slices are Known layouts, New layouts, Real images and Grouping check; faults have plain names, and "harmless" is "no effect"; "Repeated rows rejected" replaces "Duplicates rejected".
+- **Variance check:** 10 known-layout pages read twice with no cache.
+- **Flash sample:** the gemini-3.8-flash comparison runs only on request.
+- **Real images:** they gain printed collection dates from a second blind AI labeller.
+**Why.** One meaning per word, and the numbers say exactly what they measure. "No effect" does not claim safety, and the bound counts reports because values on one report fail together.
+**Trade-off accepted.** Older RESULTS.md runs are not comparable column for column.
+
+## 072 Report identity: ask, never guess
+**Context.** The grill of report identity found several gaps:
+- one date printed two ways split a report in two;
+- a report's second photo sent as its own file was never linked, and its values could be verified with no date;
+- a value could be verified before anyone said whose report it was;
+- a stranger's report waited in the queue forever.
+**Decision.** Page headers compare parsed dates. Choosing a patient for the first time also looks for copies, and values shown again on a report with no patient reopen "whose report is this?". A file with no header asks "same report?" against the newest report from another file in the last 72 h. Verify and reject wait (409) until a report's questions are answered, and the queue serves questions first. An amendment's changed value says what it replaces and offers "keep both". "Not one of ours" rejects a stranger's report.
+**Why.** A wrong patient or a hidden value is a critical error. A question costs a click.
+**Trade-off accepted.** More questions for the caregiver, and a headerless file always asks.
+
+## 073 Trust and routing: four holes closed
+**Context.** The grill of trust and routing found four holes:
+- 200 against "<200" counted as normal;
+- the collection date was never checked against the page;
+- a scanned PDF with another app's text layer counted as a clean PDF;
+- decision 062's known escape: faults in the page's own text that both reads share.
+**Decision.**
+- A strict bound excludes itself.
+- The model read cites the collection date's words (schema model_read/2), and `dates_valid` needs them to say the same date.
+- Text over an image covering more than half the page is a photo.
+- The 14th gate, `pixels_agree`, OCRs the pixels under each value on a text page at extract time. It runs there because routing is re-run from review and trust changes, where no page image is at hand.
+- A clean report needs at least 5 verified values.
+- A report finished by its last question or page dismissal counts towards trust.
+- A correction outside the plausible range needs confirming.
+- A verified value can be reopened.
+- The brief warns about newer unchecked values.
+**Why.** Each change moves values towards review, never away from it: the safe direction.
+**Trade-off accepted.** Review load rises a little, and every text page costs one OCR pass (the fast test suite takes about twice as long).
+
+## 074 Privacy: erase for real, keep less
+**Context.** Erasure was promised (025) but not built. Several other things were kept or said that should not be:
+- strangers' phone numbers were stored;
+- the audit log named the tests an amendment changed;
+- Compose passed the whole .env to the containers;
+- data/LICENSE did not carry the MIT notice the labels need;
+- a privacy note quoted the order number it flagged;
+- "rejected" meant both a refused document and a caregiver's ruling on a value.
+**Decision.**
+- `python -m careledger.erase` removes a document and everything read from it, keeps the file only while a repeated file shares it, and destroys the key. The audit log keeps its entries, which no longer match anything, and records the erasure with counts.
+- Strangers are kept as a keyed hash.
+- Amendment and rejection reasons are counts or codes.
+- Compose lists each secret by name.
+- data/LICENSE carries the MIT notice, and long numbers are kept out of privacy notes.
+- A refused document is `refused` (migration 0010).
+- `verify` says when there is no anchor.
+- A changed SEED_PASSWORD replaces the stored one.
+**Why.** Keep only what is needed, and make the claims in the design true.
+**Trade-off accepted.** Still not built: encryption at rest, a no-retention model provider, consent records, a separate database role for the app, server-side session revocation. Real family reports stay out of this build.
+
+## 075 Runtime failures are visible
+**Context.** The grill of the pipeline found several failures that nobody would see:
+- a document whose step gave up showed "Being read" forever;
+- a quota wait looked like being stuck;
+- quota waits were capped by count (48), which means 48 days or 48 minutes depending on the limit;
+- a wrong key retried for 13 minutes;
+- `demo record` threw away its partial answers and printed nothing while waiting;
+- the dev database failed when crash recovery outlasted pgserver's 10 s.
+**Decision.**
+- A give-up marks the document "Could not be read", with the reason in the audit log.
+- A quota wait is its own attempt outcome (migration 0009), and the Inbox shows when work resumes.
+- Quota waits give up 72 h after the first, and requeue resets them.
+- A refused key or model gives up at once.
+- `demo record` resumes, prints progress and records on Flash-Lite unless told otherwise, and replay takes its model from the pack.
+- The dev database waits up to 120 s for recovery and never deletes its data.
+**Why.** An operator must be able to tell weather from failure.
+**Trade-off accepted.** No per-step timeout yet for OCR and PDF rendering (046).
