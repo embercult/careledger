@@ -7,6 +7,34 @@ on the original report and to a caregiver's verification.**
 The words used here (Value, Report, Caregiver, Auto-checked, Verified, …) are defined in [`CONTEXT.md`](CONTEXT.md).
 Design, decisions and reviews are in [`docs/`](docs/): start with the
 [design](docs/specs/2026-12-17-careledger-design.md) and the [decision log](docs/decisions/README.md).
+AI tools, configs, workflow and session exports are documented in [`AI_USAGE.md`](AI_USAGE.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    IN["Web Upload / Signed WhatsApp Webhook"] --> SG["Source Guard (Signed QR / Privacy-Checked Dataset / Demo SHA-256)"]
+    SG -->|Refused| REF["Refused Log (Fingerprint + Reason Only)"]
+    SG -->|Approved| STORE["Content-Addressed Store + Document HMAC Key"]
+    STORE --> Q["Postgres 16 Step Queue (SKIP LOCKED + Fenced Leases)"]
+    Q --> P1["1. pages (PNG + Pixel Hash)"]
+    P1 --> P2["2. words (PDF Text Layer or RapidOCR)"]
+    P2 --> P3["3. extract (Model Read + Row Grounding + 1 Re-Ask + Pixel Read)"]
+    P3 --> P4["4. route (Group, Patient Match, Amendments + 14 Gates)"]
+    P4 -->|All 14 Gates Pass & Trusted Layout| TL["Timeline (Auto-checked, Labelled)"]
+    P4 -->|Any Gate Fails or Photo/Abnormal| RQ["Keyboard-First Review Queue (Highlighted Crop)"]
+    RQ -->|Verified + Highlighted + Dated| DB["Printable Doctor Brief (Verified Only)"]
+    P4 -.-> AUD["Hash-Chained Audit Log (HMAC Fingerprints + Anchor)"]
+    RQ -.-> AUD
+```
+
+## AI-Assisted Development & Governance Docs
+
+- **Process & verification:** [`AI_USAGE.md`](AI_USAGE.md) — tools/models used, human-vs-AI split, concrete AI defects caught and corrected, and programmatic guardrails.
+- **Agent instruction files:** [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), [`CONTEXT.md`](CONTEXT.md), and [`.claudeignore`](.claudeignore).
+- **Assistant configs, memory & MCP:** [`.claude/`](.claude/) (settings, active project memory, skills/plugins, MCP notes) and [`.agents/`](.agents/) (global rules, sanitized MCP manifest).
+- **Key-build session exports:** [`docs/ai-sessions/`](docs/ai-sessions/README.md) — verbatim prompts and debugging/review sessions for architecture reviews, tricky bugs, vocabulary refactor, and final safety + fresh-clone fixes.
+- **CI guardrails:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — backend vocabulary/OpenAPI/unit/demo-pack checks and frontend Vitest/typecheck/build on every push.
 
 **What is built:**
 - **Intake:** web upload and WhatsApp (a signed webhook, tested with a local simulator of Meta).
