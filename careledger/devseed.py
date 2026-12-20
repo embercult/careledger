@@ -106,9 +106,9 @@ def seed(engine: Engine, settings: Settings, *, n: int = 3, seed: int = 1, unkno
         "pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
         "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
         "extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=lambda _e: client),
-        "route": lambda e, c: handle_route(e, c),
+        "route": lambda e, c: handle_route(e, c, data_dir=settings.data_dir),
     }
-    while run_once(engine, "devseed", handlers=handlers):
+    while run_once(engine, "devseed", handlers=handlers, anchor=settings.data_dir / "audit_anchor"):
         pass
     with engine.connect() as c:
         return [{"document_id": str(d), "report_id": t["report_id"],

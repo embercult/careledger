@@ -59,6 +59,7 @@ export function reasonText(code: string | null | undefined): string {
 export const GATE_TEXT: Record<string, string> = {
   approved_source: "the file is not from an approved source",
   grounded: "the value could not be confirmed on the page",
+  unit_matches_evidence: "the model and the page text disagree on the unit",
   table_read_agrees: "the second, rule-based read of the table did not find the same value",
   exact_alias_loinc: "the test name is not one CareLedger knows exactly",
   unit_valid: "the unit is not in the unit table",
@@ -69,10 +70,12 @@ export const GATE_TEXT: Record<string, string> = {
   patient_resolved: "the parent has not been chosen",
   grouping_certain: "it is not certain which report this page belongs to",
   text_layer_page: "the page is a photo or scan",
+  pixels_agree: "a pixel read of the page did not match the page text",
 };
 
 export const ALWAYS_TEXT: Record<string, string> = {
   image_page: "values from photos are always checked by a person",
+  regrouped: "this value was reopened, unlinked, or moved to another report or patient — check it again",
   abnormal: "the value is outside the printed range or flagged",
   censored_or_qualitative: "the result is a 'less than' or a word result",
   low_ocr_confidence: "the text reader was unsure of some characters",

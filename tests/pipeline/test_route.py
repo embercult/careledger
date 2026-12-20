@@ -247,3 +247,24 @@ def test_decide_every_gate(result):
         else:
             gates[g] = {"result": result}
         assert decide(gates, {}) == "needs_review", g
+
+
+def test_dates_valid_uses_fallback_pages_without_report_pages(db, settings):
+    """Older reports with no report_pages rows fall back to pages by document_id for dates_valid too."""
+    report = _trusted_assigned(db, settings)
+    with db.begin() as c:
+        c.execute(text("DELETE FROM report_pages WHERE report_id = :r"), {"r": report})
+    _reroute(db, report)
+    assert _auto(db), "fallback pages still ground the collection date"
+    assert all(f.gates["dates_valid"]["result"] == "pass" for f in _report_values(db))
+
+
+def test_revoked_layout_detail_distinguishes_rejection_from_correction(db, settings):
+    from careledger import layouts
+
+    report = _trusted_assigned(db, settings)
+    auto_ids = {f.id for f in _auto(db)}
+    with db.begin() as c:
+        layouts.revoke(c, report, "user:test", "rejection of value 123")
+    after = [f for f in _report_values(db) if f.id in auto_ids]
+    assert all("after a rejection" in f.gates["layout_trusted"]["detail"] for f in after)

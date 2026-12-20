@@ -55,13 +55,13 @@ def record_review_outcome(conn: Connection, report_id, actor: str) -> None:
               reason=f"{layout.clean_verified_reports} reports verified with no corrections")
 
 
-def reroute_layout(conn: Connection, fingerprint: str) -> None:
+def reroute_layout(conn: Connection, fingerprint: str, *, revoke_reason: str | None = None) -> None:
     from careledger.route import route_report
 
     reports = conn.execute(select(r.c.id).where(r.c.layout_fingerprint == fingerprint)).scalars().all()
     for rid in reports:
         if conn.execute(select(f.c.id).where(f.c.report_id == rid, f.c.status.in_(OPEN))).first():
-            route_report(conn, rid)
+            route_report(conn, rid, revoke_reason=revoke_reason)
 
 
 def revoke(conn: Connection, report_id, actor: str, reason: str) -> None:
@@ -77,5 +77,5 @@ def revoke(conn: Connection, report_id, actor: str, reason: str) -> None:
                  .values(trusted=False, clean_verified_reports=0, revoked_at=_now()))
     # Re-route every report on the layout: values it auto-checked go back to review with their gates
     # recomputed ('layout trust revoked'), a value.routed audit event and a review item.
-    reroute_layout(conn, fp)
+    reroute_layout(conn, fp, revoke_reason=reason)
     audit(conn, actor=actor, action="layout.revoked", entity_ref=f"layout:{fp}", reason=reason)

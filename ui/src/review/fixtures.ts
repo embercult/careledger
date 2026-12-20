@@ -9,7 +9,8 @@ export function reportValue(over: Partial<ValueView> = {}): ValueView {
     row_words: [{ id: "w3", text: "Haemoglobin", box: [200, 900, 420, 960] }, { id: "w4", text: "12.4", box: [900, 905, 980, 955] },
                 { id: "w5", text: "g/dL", box: [1100, 905, 1200, 955] }],
     gates: { grounded: { result: "pass", reasons: [] }, unit_matches_evidence: { result: "pass" } },
-    status: "needs_review", version: 1, printed_times: 1, ...over,
+    status: "needs_review", version: 1, printed_times: 1, has_highlight: true,
+    collection_date: "2026-02-15", needs_collection_date: false, ...over,
   };
 }
 

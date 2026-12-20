@@ -31,3 +31,4 @@ rect.crop { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray
 .grouping-page { margin: 0; }
 .grouping-page figcaption { margin-bottom: 4px; }
 .value-panel .hint { background: #fff4e0; color: #6b3d00; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.9rem; }
+.date-prompt label { display: grid; gap: 0.3rem; font-weight: 600; }

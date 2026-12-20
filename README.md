@@ -91,9 +91,12 @@ The model read on its own: F1 100 % / 86 % / 93 % on A / B / C. Two runs of the 
 changed 0 of 115 values.
 
 **What review let through.** The simulated caregiver knows the truth, so a wrong value after review means the
-product let it be verified, not that a person misjudged. On A and B, 0. On C, **43 values on 6 real images were
-verified with no collection date**: the page prints one, the model read did not find it, and nothing stopped the
-values being verified without it. That is a real gap ([decision 077](docs/decisions/README.md)), not a simulator quirk.
+product let it be verified, not that a person misjudged. On A and B, 0. On C (in the 2026-12-19 run), **43 values on 6
+real images were verified with no collection date**: the page prints one, the model read did not find it, and nothing
+stopped the values being verified without it. That gap is now fixed in code ([decision 077](docs/decisions/README.md)):
+verifying an undated or ungrounded-date report asks the caregiver for the date once per report, and the doctor brief
+refuses undated values (as well as values with no highlighted spot, [decision 078](docs/decisions/README.md)).
+`eval/RESULTS.md` keeps the verbatim 2026-12-19 live run rather than hand-editing results.
 
 **Fault injection.** 20 faults planted on a trusted layout (swapped rows, a model misreading a number, a moved
 decimal point, a wrong digit in the page's own words): **20 caught, 0 escaped**. In step 4, 4 of the 15 faults in
@@ -157,10 +160,12 @@ database are the real ones.
 docker compose up --build        # postgres:16, migrate, api (http://127.0.0.1:8000), worker
 ```
 
-**Run on 2026-12-18:** the image builds, the four services start, the UI is served, the API refuses requests
-without a login, and a synthetic report goes through pages, words, the model read (one live Gemini call) and routing
-to values in the review queue, on a database migrated to the latest schema ([decision 068](docs/decisions/README.md)).
-With `CARELEDGER_DEMO=1` the worker replays the demo pack instead of calling Gemini.
+**Fresh-clone check (2026-12-20):** cloned into an empty folder with `CARELEDGER_DEMO=1` and no `GEMINI_API_KEY`.
+`docker compose up --build` built the image, started all four services, served the UI, refused unauthenticated API
+calls, replayed `demo/files/basic_1.pdf` and `demo/files/photo.png` from `demo/pack.jsonl` to highlighted review cards,
+and passed `python -m careledger.audit verify` (`anchor_ok=True`). Native `python -m careledger.demo load` on the same
+fresh clone loaded all 10 demo files with no key (`anchor_ok=True`). (Earlier live-Gemini run on 2026-12-18:
+[decision 068](docs/decisions/README.md); fresh-clone fix: [decision 078](docs/decisions/README.md).)
 
 ## Tests
 

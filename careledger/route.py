@@ -10,6 +10,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import insert, select, update
@@ -17,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 
 from careledger import schema
-from careledger.audit import append as audit
+from careledger.audit import append as audit, write_anchor
 from careledger.data import LabTest, load_lab_tests
 from careledger.grounding import normalise_token
 from careledger.normalise import load_units, normalise
@@ -66,7 +67,7 @@ def _g(result: str, detail: str = "") -> dict:
     return {"result": result, "detail": detail}
 
 
-def route_report(conn: Connection, report_id) -> RouteSummary:
+def route_report(conn: Connection, report_id, *, revoke_reason: str | None = None) -> RouteSummary:
     by_key, lab_tests, units = _tables()
     rep = conn.execute(select(r).where(r.c.id == report_id)).one()
     # One locking rule: lock this report's open values first (in id order), before anything takes the audit lock,
@@ -102,18 +103,27 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     elif not rep.lab_name:
         layout_detail = "lab not identified on the report"
     elif layout is not None and layout.revoked_at is not None:
-        layout_detail = f"layout trust revoked {layout.revoked_at:%Y-%m-%d %H:%M} after a correction"
+        why = revoke_reason
+        if why is None:
+            why = conn.execute(select(schema.audit_events.c.reason)
+                               .where(schema.audit_events.c.action == "layout.revoked",
+                                      schema.audit_events.c.entity_ref == f"layout:{fingerprint}")
+                               .order_by(schema.audit_events.c.id.desc()).limit(1)).scalar() or ""
+        cause = "after a rejection" if "rejection" in why else (
+            "after an erasure" if "erasure" in why else "after a correction")
+        layout_detail = f"layout trust revoked {layout.revoked_at:%Y-%m-%d %H:%M} {cause}"
     else:
         layout_detail = "layout not yet trusted (k=3)"
     dates = date_ok(rep.collection_date, rep.report_date)
     if dates.result == "pass":
         from careledger.pipeline.extract import parse_report_date
 
-        heads = conn.execute(select(schema.pages.c.header).join(
-            schema.report_pages, schema.report_pages.c.page_id == schema.pages.c.id).where(
-            schema.report_pages.c.report_id == report_id)).scalars().all()
-        if not any(h and h.get("collection_date_grounded") and parse_report_date(h.get("collection_date"))
-                   == rep.collection_date for h in heads):
+        heads = [pg.header for pg in pages.values()]
+        confirmed = conn.execute(select(schema.audit_events.c.id).where(
+            schema.audit_events.c.action == "report.collection_date_set",
+            schema.audit_events.c.entity_ref == f"report:{report_id}").limit(1)).first() is not None
+        if not confirmed and not any(h and h.get("collection_date_grounded") and parse_report_date(h.get("collection_date"))
+                                     == rep.collection_date for h in heads):
             dates = Check("fail", "collection date not printed on the page: its words were not cited, "
                                   "or they say another date")
     summary = RouteSummary()
@@ -194,7 +204,9 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
         })
         always = {"image_page": not text_page,
                   # moved, un-hidden or reopened by a caregiver: a person looks again before it shows
-                  "regrouped": report_value.id in regrouped,
+                  # sticky in gates["always_review"] so a second re-route never clears it
+                  "regrouped": report_value.id in regrouped
+                  or bool(((report_value.gates or {}).get("always_review") or {}).get("regrouped")),
                   # abnormal if EITHER read says so: one model misread must not hide a lab's flag
                   "abnormal": abnormal(n.value_num, report_value.range_raw, report_value.flag_raw)
                   or (rb_row is not None and abnormal(n.value_num, rb_row.range, rb_row.flag)),
@@ -228,7 +240,7 @@ def route_report(conn: Connection, report_id) -> RouteSummary:
     return summary
 
 
-def handle_route(engine, claim) -> str:
+def handle_route(engine, claim, *, data_dir: Path | None = None) -> str:
     from careledger.pipeline.group import group_document
     from careledger.runner.fencing import fenced
 
@@ -241,6 +253,8 @@ def handle_route(engine, claim) -> str:
             s = route_report(c, rid)
             total.auto_checked += s.auto_checked
             total.needs_review += s.needs_review
+    if data_dir is not None:
+        write_anchor(engine, Path(data_dir) / "audit_anchor")
     return f"{len(report_ids)} report(s): {total.auto_checked} auto-checked, {total.needs_review} to review"
 
 

@@ -105,7 +105,7 @@ def test_brief_marks_newer_unchecked_values(db, settings):
         c.execute(text("UPDATE reports SET collection_date = '2026-03-10' WHERE document_id = :d"),
                   {"d": new["document_id"]})
     v_old = _values(db, old["document_id"])[0]
-    review.verify(db, v_old.id, 1, version=v_old.version)
+    review.verify(db, v_old.id, 1, version=v_old.version, collection_date="2026-01-10")
     key = v_old.lab_test_key
     with db.begin() as c:  # the newer report has the same test, not yet checked by a person
         c.execute(text("UPDATE report_values SET lab_test_key = :k, status = 'auto_checked' WHERE id = :v"),
@@ -128,9 +128,11 @@ def test_a_reopened_value_is_never_auto_checked_again_by_routing(db, settings):
         c.execute(text("UPDATE layouts SET trusted = true, clean_verified_reports = 3"))
     now = _values(db, d["document_id"])[0]
     review.reopen(db, now.id, 1, version=now.version)
-    with db.begin() as c:
-        route_report(c, first.report_id)
-    assert _values(db, d["document_id"])[0].status == "needs_review"
+    # Must stay needs_review across multiple re-routes (even after the first route updates review_queue.reason).
+    for _ in range(3):
+        with db.begin() as c:
+            route_report(c, first.report_id)
+        assert _values(db, d["document_id"])[0].status == "needs_review"
 
 
 def test_not_ours_refuses_a_report_whose_patient_is_known(db, settings):
@@ -150,3 +152,77 @@ def test_not_ours_shows_again_what_its_copies_hid(db, settings, tmp_path):
         c.execute(text("UPDATE reports SET patient_id = NULL WHERE id = :a"), {"a": ra})
     review.reject_report(db, ra, 1)
     assert "already_shown" not in {v.status for v in _values(db, b["document_id"])}
+
+
+def test_cannot_verify_value_without_highlighted_spot(db, settings):
+    """Core promise: a value with no highlighted spot on the page cannot be verified or appear in the doctor brief."""
+    (d,) = _setup(db, settings)
+    first, second = _values(db, d["document_id"])[:2]
+    with db.begin() as c:
+        c.execute(text("UPDATE report_values SET provenance = :p WHERE id = :id"),
+                  {"p": '{"page_no": 1, "bbox": null, "word_ids": {"value": ["w99999"]}}', "id": first.id})
+        c.execute(text("UPDATE report_values SET provenance = :p WHERE id = :id"),
+                  {"p": '{"page_no": 1, "bbox": [10, 10, 50, 30], "word_ids": {"value": ["w99999"]}}', "id": second.id})
+    with pytest.raises(ValueError, match="no highlighted spot"):
+        review.verify(db, first.id, 1, version=first.version)
+    with pytest.raises(ValueError, match="no highlighted spot"):
+        review.verify(db, second.id, 1, version=second.version)
+    with db.connect() as c:
+        assert review.value_view(c, first.id)["has_highlight"] is False
+        assert review.value_view(c, second.id)["has_highlight"] is False
+    # Even if forced verified in the database, the doctor brief refuses it.
+    with db.begin() as c:
+        c.execute(text("UPDATE report_values SET status = 'verified', reviewed_by = 1 WHERE id = :id"), {"id": first.id})
+        patient = c.execute(text("SELECT patient_id FROM reports WHERE id = :r"), {"r": first.report_id}).scalar()
+    brief_ids = {v["value_id"] for t in review.doctor_brief(db, patient)["lab_tests"] for v in t["values"]}
+    assert str(first.id) not in brief_ids
+
+
+def test_undated_report_requires_collection_date_once_and_brief_refuses_undated(db, settings):
+    """Decision 077: an undated report asks the caregiver for its collection date once; the brief refuses undated values."""
+    from datetime import date
+
+    (d,) = _setup(db, settings)
+    first, second = _values(db, d["document_id"])[:2]
+    with db.begin() as c:
+        c.execute(text("UPDATE reports SET collection_date = NULL WHERE id = :r"), {"r": first.report_id})
+    with db.connect() as c:
+        assert review.value_view(c, first.id)["needs_collection_date"] is True
+    with pytest.raises(ValueError, match="collection date"):
+        review.verify(db, first.id, 1, version=first.version)
+    with pytest.raises(ValueError, match="not plausible"):
+        review.verify(db, first.id, 1, version=first.version, collection_date=date(2099, 1, 1))
+    # Defense in depth: even if forced verified while undated, the doctor brief excludes it.
+    with db.begin() as c:
+        c.execute(text("UPDATE report_values SET status = 'verified', reviewed_by = 1 WHERE id = :id"), {"id": second.id})
+        patient = c.execute(text("SELECT patient_id FROM reports WHERE id = :r"), {"r": first.report_id}).scalar()
+    brief_ids = {v["value_id"] for t in review.doctor_brief(db, patient)["lab_tests"] for v in t["values"]}
+    assert str(second.id) not in brief_ids
+    with db.begin() as c:
+        c.execute(text("UPDATE report_values SET status = 'needs_review', reviewed_by = NULL WHERE id = :id"), {"id": second.id})
+    # Providing the date once on the first value records it on the report so the second value needs no prompt.
+    out = review.verify(db, first.id, 1, version=first.version, collection_date="2025-11-14")
+    assert out["status"] == "verified"
+    with db.connect() as c:
+        assert review.value_view(c, second.id)["needs_collection_date"] is False
+        assert c.execute(text("SELECT count(*) FROM audit_events WHERE action = 'report.collection_date_set'")).scalar() == 1
+    out2 = review.verify(db, second.id, 1, version=second.version)
+    assert out2["status"] == "verified"
+    brief_ids = {v["value_id"] for t in review.doctor_brief(db, patient)["lab_tests"] for v in t["values"]}
+    assert {str(first.id), str(second.id)} <= brief_ids
+
+
+def test_ungrounded_header_date_requires_confirmation_once(db, settings):
+    """Decision 077: a collection date read by the model without grounded page words must be confirmed once per report."""
+    (d,) = _setup(db, settings)
+    first, second = _values(db, d["document_id"])[:2]
+    with db.begin() as c:
+        c.execute(text("UPDATE pages SET header = jsonb_set(header, '{collection_date_grounded}', 'false') "
+                       "WHERE document_id = :d"), {"d": d["document_id"]})
+    with db.connect() as c:
+        view = review.value_view(c, first.id)
+    assert view["needs_collection_date"] is True and view["collection_date"] is not None
+    with pytest.raises(ValueError, match="collection date"):
+        review.verify(db, first.id, 1, version=first.version)
+    assert review.verify(db, first.id, 1, version=first.version, collection_date=view["collection_date"])["status"] == "verified"
+    assert review.verify(db, second.id, 1, version=second.version)["status"] == "verified"

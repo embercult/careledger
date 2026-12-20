@@ -47,8 +47,14 @@ class RecordingClient:
     def __init__(self, inner, pack_path: Path):
         self.inner, self.pack_path = inner, Path(pack_path)
         self.model, self.schema_version = inner.model, inner.schema_version
-        # answers already recorded by an earlier, unfinished recording on the same model: never asked for again
-        self.recorded = {k: r for k, r in _read_pack(self.pack_path).items() if r.get("model") == self.model}
+        # answers already recorded by an earlier, unfinished recording on the same model/schema: never asked for again
+        existing = _read_pack(self.pack_path)
+        self.recorded = {k: r for k, r in existing.items()
+                         if r.get("model") == self.model and r.get("schema_version") == self.schema_version}
+        if self.pack_path.exists() and len(self.recorded) != len(existing):
+            # Drop stale rows from another model/schema so the finished pack never mixes models.
+            self.pack_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in self.recorded.values()),
+                                      encoding="utf-8")
 
     def generate_json(self, *, document_id, page_no: int, image_png: bytes, prompt: str, schema: dict,
                       step_attempt_id) -> dict:

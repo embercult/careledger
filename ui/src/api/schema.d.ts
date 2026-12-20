@@ -714,18 +714,30 @@ export interface components {
             bbox: number[] | null;
             /** Cited Word Ids */
             cited_word_ids: string[];
+            /** Collection Date */
+            collection_date?: string | null;
             /** Flag Raw */
             flag_raw: string | null;
             /** Gates */
             gates: {
                 [key: string]: unknown;
             };
+            /**
+             * Has Highlight
+             * @default true
+             */
+            has_highlight: boolean;
             /** Id */
             id: string;
             /** Label Raw */
             label_raw: string;
             /** Label Text */
             label_text: string | null;
+            /**
+             * Needs Collection Date
+             * @default false
+             */
+            needs_collection_date: boolean;
             /** Page Height Px */
             page_height_px: number;
             /** Page Id */
@@ -760,6 +772,8 @@ export interface components {
         };
         /** VerifyBody */
         VerifyBody: {
+            /** Collection Date */
+            collection_date?: string | null;
             /**
              * Confirm
              * @default false

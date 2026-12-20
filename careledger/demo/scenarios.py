@@ -52,11 +52,11 @@ def _handlers(settings, client):
     return {"pages": lambda e, c: handle_pages(e, c, data_dir=settings.data_dir),
             "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
             "extract": lambda e, c: handle_extract(e, c, data_dir=settings.data_dir, client_factory=lambda _e: client),
-            "route": lambda e, c: handle_route(e, c)}
+            "route": lambda e, c: handle_route(e, c, data_dir=settings.data_dir)}
 
 
-def _drain(engine, handlers, doc, *, now=None) -> None:
-    while run_once(engine, "demo", handlers=handlers, now=now, document_id=doc):  # only this demo's own steps
+def _drain(engine, handlers, doc, *, now=None, anchor=None) -> None:
+    while run_once(engine, "demo", handlers=handlers, now=now, document_id=doc, anchor=anchor):  # only this demo's own steps
         pass
 
 

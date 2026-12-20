@@ -89,3 +89,28 @@ def test_demo_photo_is_an_approved_source_and_routes_to_review(db, settings, tmp
     with db.connect() as c:
         rows = c.execute(text("SELECT v.status, p.word_source FROM report_values v JOIN pages p ON p.id = v.page_id")).all()
     assert rows and {r.word_source for r in rows} == {"ocr"} and {r.status for r in rows} == {"needs_review"}
+
+
+def test_committed_demo_pack_has_one_model_and_schema():
+    """The committed demo/pack.jsonl must never mix models, or ReplayClient fails on a fresh clone."""
+    import json
+    from pathlib import Path
+
+    rows = [json.loads(line) for line in Path("demo/pack.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert rows, "demo/pack.jsonl is empty"
+    assert len({r.get("model") for r in rows}) == 1
+    assert len({r.get("schema_version") for r in rows}) == 1
+
+
+def test_record_drops_stale_rows_from_another_model(db, settings, tmp_path):
+    import json
+
+    files = demo_files(tmp_path / "files", settings.qr_secret, only=["basic_1"])
+    pack = tmp_path / "pack.jsonl"
+    pack.with_suffix(".recording").write_text(
+        json.dumps({"key": "stale", "model": "old-model", "schema_version": "model_read/1", "answer": {}}) + "\n",
+        encoding="utf-8",
+    )
+    record(db, settings, files, pack, client_factory=lambda e, truths: GroundTruthClient(e, truths))
+    client = ReplayClient(db, pack)
+    assert client.model == "ground-truth"

@@ -132,3 +132,14 @@ def test_handler_that_rescheduled_its_own_step_is_left_alone(db):
     run_once(db, "w", handlers={"quota": h})
     row = _step(db, sid)
     assert row.status == "queued" and row.attempts == 0 and row.deferrals == 1
+
+
+def test_worker_updates_audit_anchor_after_worker_events(db, tmp_path):
+    """Worker audit events (give-ups, routing, grouping) update the audit anchor immediately after commit."""
+    from careledger.audit import verify_chain
+
+    anchor = tmp_path / "audit_anchor"
+    _enqueue(db, "mystery")
+    assert run_once(db, "w", anchor=anchor) is True
+    report = verify_chain(db, anchor)
+    assert report.ok and report.anchor_ok is True and report.rows >= 1

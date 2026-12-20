@@ -17,6 +17,7 @@ another by "same report?" (not supported yet).
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import uuid
 from pathlib import Path
 
@@ -52,6 +53,8 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
             other = merged.b if str(merged.a) == str(document_id) else merged.a
             raise ValueError(f"this document was merged with document {other} by \"same report?\": erasing merged "
                              "documents is not supported yet")
+        actor = f"user:{_user_name(c, user_id)}"
+        restored_reports: list = []
         # An amendment's verified values replaced the amended report's: those come back to a person.
         mine = [str(v) for v in c.execute(text("SELECT id FROM report_values WHERE report_id = ANY(:r)"),
                                           rp).scalars()]
@@ -64,16 +67,29 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
                 if back is not None:
                     c.execute(text("INSERT INTO review_queue (kind, value_id, report_id, reason) "
                                    "VALUES ('value', :o, :r, 'unlinked')"), {"o": old, "r": back.report_id})
+                    other_doc = c.execute(text("SELECT document_id FROM reports WHERE id = :r"),
+                                          {"r": back.report_id}).scalar()
+                    audit(c, actor=actor, action="value.shown_again", entity_ref=f"value:{old}",
+                          document_id=other_doc, reason=f"erasure of amending document:{document_id}")
+                    restored_reports.append(back.report_id)
         # Copies of this document's reports: what they hid because this one showed it comes back to a person.
-        for other in c.execute(text("SELECT id FROM reports WHERE (resent_of = ANY(:r) OR amends = ANY(:r)) "
-                                    "AND document_id <> :d"), {**rp, **p}).scalars():
+        for other_id, other_doc in c.execute(text(
+                "SELECT id, document_id FROM reports WHERE (resent_of = ANY(:r) OR amends = ANY(:r)) "
+                "AND document_id <> :d"), {**rp, **p}).all():
             back = c.execute(text("UPDATE report_values SET status = 'needs_review', version = version + 1 "
                                   "WHERE report_id = :o AND status = 'already_shown' RETURNING id"),
-                             {"o": other}).scalars().all()
+                             {"o": other_id}).scalars().all()
             for vid in back:
                 c.execute(text("INSERT INTO review_queue (kind, value_id, report_id, reason) "
-                               "VALUES ('value', :v, :o, 'unlinked')"), {"v": vid, "o": other})
-            c.execute(text("UPDATE reports SET resent_of = NULL, amends = NULL WHERE id = :o"), {"o": other})
+                               "VALUES ('value', :v, :o, 'unlinked')"), {"v": vid, "o": other_id})
+                audit(c, actor=actor, action="value.shown_again", entity_ref=f"value:{vid}",
+                      document_id=other_doc, reason=f"erasure of copied document:{document_id}")
+            if back:
+                restored_reports.append(other_id)
+            c.execute(text("UPDATE reports SET resent_of = NULL, amends = NULL WHERE id = :o"), {"o": other_id})
+        counted_fps = c.execute(text(
+            "SELECT layout_fingerprint FROM reports WHERE id = ANY(:r) "
+            "AND trust_counted IS TRUE AND layout_fingerprint IS NOT NULL"), rp).scalars().all()
         values = c.execute(text("SELECT id FROM report_values WHERE report_id = ANY(:r)"), rp).scalars().all()
         vp = {"v": list(values)}
         c.execute(text("DELETE FROM review_queue WHERE report_id = ANY(:r) OR other_report_id = ANY(:r) "
@@ -83,6 +99,26 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
         c.execute(text("DELETE FROM report_pages WHERE report_id = ANY(:r)"), rp)
         c.execute(text("UPDATE reports SET resent_of = NULL, amends = NULL WHERE id = ANY(:r)"), rp)
         c.execute(text("DELETE FROM reports WHERE id = ANY(:r)"), rp)
+        if counted_fps:
+            from careledger import layouts
+
+            for fp, n in Counter(counted_fps).items():
+                lay = c.execute(text(
+                    "UPDATE layouts SET clean_verified_reports = GREATEST(clean_verified_reports - :n, 0) "
+                    "WHERE fingerprint = :fp RETURNING trusted, clean_verified_reports"), {"n": n, "fp": fp}).first()
+                if lay and lay.trusted and lay.clean_verified_reports < layouts.K:
+                    why_revoked = f"erasure of document:{document_id} left {lay.clean_verified_reports} clean reports"
+                    c.execute(text("UPDATE layouts SET trusted = FALSE, revoked_at = now() WHERE fingerprint = :fp"),
+                              {"fp": fp})
+                    layouts.reroute_layout(c, fp, revoke_reason=why_revoked)
+                    audit(c, actor=actor, action="layout.revoked", entity_ref=f"layout:{fp}", reason=why_revoked)
+        if restored_reports:
+            from careledger.pipeline.group import _ask_whose_report
+            from careledger.route import route_report
+
+            for rid in dict.fromkeys(restored_reports):
+                _ask_whose_report(c, rid)
+                route_report(c, rid)
         images = c.execute(text("SELECT image_ref FROM pages WHERE document_id = :d"), p).scalars().all()
         files += [data_dir / i for i in images if i]
         c.execute(text("DELETE FROM words WHERE page_id IN (SELECT id FROM pages WHERE document_id = :d)"), p)
@@ -105,7 +141,7 @@ def erase(engine: Engine, document_id, user_id: int, *, data_dir: Path) -> dict:
         c.execute(text("UPDATE documents SET status = 'erased', hmac_key = NULL, blob_ref = NULL, family_phone = NULL, "
                        "channel_message_id = NULL, sha256 = :tomb, page_count = NULL WHERE id = :d"),
                   {"tomb": f"erased:{uuid.uuid4().hex}", **p})
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="document.erased", entity_ref=f"document:{document_id}",
+        audit(c, actor=actor, action="document.erased", entity_ref=f"document:{document_id}",
               document_id=document_id, reason=f"{len(values)} values, {len(reports)} reports, {len(images)} pages")
     for f in files:  # after the commit: a failed transaction never leaves rows pointing at deleted files
         f.unlink(missing_ok=True)

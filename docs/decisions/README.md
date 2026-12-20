@@ -667,3 +667,18 @@ The video, the README and the database would each have told a different story.
 **Fix when built.** Verifying a value whose report has no grounded collection date asks the caregiver for the date first (the date is the report's, so it is asked once per report), and the brief refuses an undated value.
 **What it costs.** Until then a caregiver can verify an undated value; the brief shows it without a date.
 
+**Built 2026-12-20.** `review.verify()` now accepts an optional `collection_date`, refuses to verify when the report has no collection date or only an ungrounded header date that has not yet been confirmed, validates plausibility (`date_ok`), and audits `report.collection_date_set` so the caregiver is asked once per report. The review UI prompts once per report and blocks verification until a date is entered; `review.doctor_brief()` refuses undated values as defense in depth; the simulated caregiver supplies the page's printed date when present and skips genuinely undated pages. The published `eval/RESULTS.md` remains the 2026-12-19 live Gemini run taken before this fix (never hand-edited).
+
+## 078 Whole-project review safety fixes and fresh-clone demo check
+**Context.** The whole-project two-axis review after step 10 found five safety/correctness issues plus three UI/routing bugs, and the fresh-clone Docker check uncovered a mixed-model `demo/pack.jsonl` left over from an earlier interrupted `gemini-3.8-flash` recording.
+**Decision.** Fixed all with regression tests:
+- **Sticky regrouped/reopened flag (`route.py`):** `always_review["regrouped"]` now stays `True` across repeated re-routes even after `review_queue.reason` is rewritten.
+- **Highlighted-spot invariant (`review.py`, `ValuePanel.tsx`):** `review.verify()` refuses values with no valid `bbox` or cited words on the page; the UI hides verify/edit and allows only reject/skip; `review.doctor_brief()` filters them out as defense in depth.
+- **Repeated-row trust check (`review.py`):** rejecting as `duplicate_row` keeps layout trust only when the test is actually printed more than once on that page (`_printed_times > 1`); rejecting a unique row revokes trust.
+- **Erasure completeness (`erase.py`):** each value restored on another report gets a `value.shown_again` audit event; erasing a `trust_counted` report decrements `clean_verified_reports`, revokes trust if below `K`, and re-routes open reports.
+- **Worker audit anchoring (`worker.py`, `route.py`, `demo/`):** worker steps sync `audit_anchor` after commit when new audit events were appended, so worker-written events (routing, grouping, give-ups) are anchored immediately.
+- **UI & routing polish (`copy.ts`, `route.py`, `layouts.py`):** added plain-language review text for `pixels_agree`, `unit_matches_evidence`, and `regrouped`; `dates_valid` now uses the fallback `pages` lookup; revoked-layout detail distinguishes rejection, erasure, and correction.
+- **Single-model demo pack (`demo/replay.py`, `demo/pack.jsonl`):** `RecordingClient` strips stale entries from other models/schemas when resuming `.recording`, and the 8 stale `gemini-3.8-flash` lines were removed from `demo/pack.jsonl` (12 clean `gemini-3.5-flash-lite` answers remain). Verified on a fresh clone with `docker compose up --build` (`CARELEDGER_DEMO=1`, no `GEMINI_API_KEY`) and native `python -m careledger.demo load`.
+**Why.** Every change tightens the core promise and ensures a reviewer on a fresh machine can run the demo and Docker stack with zero keys.
+**Trade-off accepted.** `eval/RESULTS.md` was not re-run against live Gemini quota after these fixes; the published numbers remain the verbatim 2026-12-19 run.
+

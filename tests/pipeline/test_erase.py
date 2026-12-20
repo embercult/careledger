@@ -125,3 +125,37 @@ def test_erasing_an_amendment_brings_back_the_value_it_replaced(db, settings):
     erase(db, new["document_id"], 1, data_dir=settings.data_dir)
     with db.connect() as c:
         assert c.execute(text("SELECT status FROM report_values WHERE id = :t"), {"t": target.id}).scalar() == "needs_review"
+        shown = c.execute(text("SELECT count(*) FROM audit_events WHERE action = 'value.shown_again' "
+                               "AND entity_ref = :e"), {"e": f"value:{target.id}"}).scalar()
+        assert shown == 1
+    assert verify_chain(db, settings.data_dir / "audit_anchor").ok
+
+
+def test_erasing_clean_report_decrements_and_revokes_layout_trust(db, settings):
+    from careledger import review
+
+    seed_users(db, "pw")
+    docs = seed(db, settings, n=4, seed=41, unknown_parent=True)
+    for d in docs[:3]:
+        with db.connect() as c:
+            rid = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": d["document_id"]}).scalar()
+            vals = c.execute(text("SELECT id, version FROM report_values WHERE report_id = :r"), {"r": rid}).all()
+        review.assign_patient(db, rid, 1, 1)
+        for v in vals:
+            review.verify(db, v.id, 1, version=v.version)
+    with db.connect() as c:
+        r4 = c.execute(text("SELECT id FROM reports WHERE document_id = :d"), {"d": docs[3]["document_id"]}).scalar()
+    review.assign_patient(db, r4, 1, 1)
+    with db.connect() as c:
+        lay = c.execute(text("SELECT trusted, clean_verified_reports FROM layouts")).one()
+        auto_before = _count(c, "SELECT count(*) FROM report_values WHERE report_id = :r AND status = 'auto_checked'", r=r4)
+    assert lay.trusted and lay.clean_verified_reports == 3 and auto_before > 0
+
+    erase(db, docs[0]["document_id"], 1, data_dir=settings.data_dir)
+    with db.connect() as c:
+        lay_after = c.execute(text("SELECT trusted, clean_verified_reports FROM layouts")).one()
+        auto_after = _count(c, "SELECT count(*) FROM report_values WHERE report_id = :r AND status = 'auto_checked'", r=r4)
+        revoked_ev = _count(c, "SELECT count(*) FROM audit_events WHERE action = 'layout.revoked'")
+    assert not lay_after.trusted and lay_after.clean_verified_reports == 2
+    assert auto_after == 0 and revoked_ev == 1
+    assert verify_chain(db, settings.data_dir / "audit_anchor").anchor_ok is True

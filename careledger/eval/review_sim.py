@@ -67,20 +67,28 @@ def choose_patient(engine, report_id, patient_id: int, user_id: int) -> None:
         review.assign_patient(engine, report_id, patient_id, user_id)
 
 
-def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int) -> None:
+def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, user_id: int, *,
+                  collection_date=None) -> None:
     with engine.connect() as c:  # rows already stood for by auto-checked values count as claimed
         claimed = {id(t) for f in c.execute(select(schema.report_values).where(schema.report_values.c.report_id == report_id,
                                                                        schema.report_values.c.status == "auto_checked"))
                    if (t := match_truth(f, truth_rows)) is not None}
+    skipped_items: set[int] = set()
     for _ in range(500):
         with engine.connect() as c:
-            item = c.execute(select(schema.review_queue).where(schema.review_queue.c.report_id == report_id,
-                                                               schema.review_queue.c.resolved_at.is_(None))
-                             # questions first, as the review queue serves them: values wait for the answers
-                             .order_by((schema.review_queue.c.kind == "grouping").desc(),
-                                       (schema.review_queue.c.kind == "patient").desc(), schema.review_queue.c.id)
-                             .limit(1)).first()
+            q = select(schema.review_queue).where(schema.review_queue.c.report_id == report_id,
+                                                  schema.review_queue.c.resolved_at.is_(None))
+            if skipped_items:
+                q = q.where(schema.review_queue.c.id.notin_(skipped_items))
+            item = c.execute(
+                # questions first, as the review queue serves them: values wait for the answers
+                q.order_by((schema.review_queue.c.kind == "grouping").desc(),
+                           (schema.review_queue.c.kind == "patient").desc(), schema.review_queue.c.id)
+                .limit(1)).first()
             report_value = c.execute(select(schema.report_values).where(schema.report_values.c.id == item.value_id)).first() if item and item.value_id else None
+            rep = c.execute(select(schema.reports).where(schema.reports.c.id == report_id)).first() if report_value is not None else None
+            has_hl = review._has_highlight(c, report_value) if report_value is not None else True
+            needs_date = review._needs_collection_date(c, rep) if rep is not None else False
         if item is None:
             return
         if item.kind == "patient":
@@ -103,9 +111,15 @@ def review_report(engine, report_id, truth_rows: list[dict], patient_id: int, us
             review.reject(engine, report_value.id, user_id, version=report_value.version, reason="not_a_test_result")
         elif action == "duplicate":
             review.reject(engine, report_value.id, user_id, version=report_value.version, reason="duplicate_row")
+        elif not has_hl:
+            # Core promise: a value with no highlighted spot on the page cannot be verified; reject it.
+            review.reject(engine, report_value.id, user_id, version=report_value.version, reason="unreadable")
+        elif needs_date and collection_date is None:
+            # No date printed on the page: cannot be verified into the doctor brief; leave unverified.
+            skipped_items.add(item.id)
         else:
             claimed.add(id(truth))
             # it corrects to the labelled truth, so an implausible-looking true value is confirmed, as a person would
             review.verify(engine, report_value.id, user_id, version=report_value.version, value=value, unit=unit,
-                          confirm=True)
+                          confirm=True, collection_date=collection_date if needs_date else None)
     raise RuntimeError(f"review of report {report_id} did not converge")

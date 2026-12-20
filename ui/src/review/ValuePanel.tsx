@@ -8,7 +8,7 @@ export const REJECT_REASONS: [code: RejectReason, label: string][] = [
   ["not_a_test_result", "Not a test result"], ["duplicate_row", "Duplicate row"], ["unreadable", "Unreadable"],
   ["other", "Other"],
 ];
-export type Change = { value?: string; unit?: string; confirm?: boolean; keep_previous?: boolean };
+export type Change = { value?: string; unit?: string; confirm?: boolean; keep_previous?: boolean; collection_date?: string };
 
 interface Props {
   reportValue: ValueView;
@@ -26,6 +26,7 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState<RejectReason | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [collectionDate, setCollectionDate] = useState<string>(reportValue.collection_date ?? "");
   const shownAt = useRef(Date.now());
   const firstReason = useRef<HTMLInputElement>(null);
   const grounded = (reportValue.gates["grounded"] ?? {}) as Gate;
@@ -37,6 +38,15 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
   const unit = reportValue.unit_text ?? reportValue.unit_raw ?? "";
   // On a photo where OCR and the model read the unit differently, neither is the default: the person picks one.
   const disputedUnit = unitGate.result === "fail" && unitGate.page_text ? unitGate.page_text : null;
+  const hasHighlight = reportValue.has_highlight !== false && reportValue.bbox !== null;
+  const needsDate = Boolean(reportValue.needs_collection_date);
+  const dateMissing = needsDate && !collectionDate.trim();
+  const canVerify = hasHighlight && !dateMissing;
+
+  function withDate(change?: Change): Change | undefined {
+    if (!needsDate) return change;
+    return { ...(change ?? {}), collection_date: collectionDate.trim() };
+  }
 
   useEffect(() => {
     if (mode === "reject") firstReason.current?.focus();
@@ -45,16 +55,20 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
   }, [mode]);
 
   const keys = useMemo(() => ({
-    Enter: () => { if (!disputedUnit && Date.now() - shownAt.current >= SETTLE_MS) onVerify(); },
-    e: () => setMode("edit"),
+    Enter: () => { if (canVerify && !disputedUnit && Date.now() - shownAt.current >= SETTLE_MS) onVerify(withDate()); },
+    e: () => { if (hasHighlight) setMode("edit"); },
     r: () => setMode("reject"),
     s: () => onSkip(),
-  }), [onVerify, onSkip, disputedUnit]);
+  }), [onVerify, onSkip, disputedUnit, canVerify, hasHighlight, needsDate, collectionDate]);
   useShortcuts(keys, mode === "view" && !busy);
   useShortcuts(useMemo(() => ({ Escape: () => setMode("view") }), []), mode !== "view", ESC);
 
   function saveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (dateMissing) {
+      setEditError("Enter the report's collection date first.");
+      return;
+    }
     const form = new FormData(e.currentTarget);
     const value = String(form.get("value") ?? "").trim();
     const newUnit = String(form.get("unit") ?? "").trim();
@@ -65,7 +79,7 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
     const change: Change = {};
     if (value !== reportValue.value_raw) change.value = value;
     if (newUnit !== unit) change.unit = newUnit;
-    onVerify(Object.keys(change).length ? change : undefined);
+    onVerify(withDate(Object.keys(change).length ? change : undefined));
   }
 
   return (
@@ -101,20 +115,34 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
         </div>
       )}
 
+      {!hasHighlight && (
+        <div className="badge warn">
+          <strong>No highlighted spot on the page.</strong> This value cannot be verified into the doctor brief; reject it instead.
+        </div>
+      )}
+      {hasHighlight && needsDate && (
+        <div className="badge note date-prompt">
+          <label>
+            Collection date (once for this report)
+            <input type="date" value={collectionDate} onChange={(e) => setCollectionDate(e.target.value)} />
+          </label>
+        </div>
+      )}
+
       {mode === "view" && (
         <div className="actions">
-          {disputedUnit ? (
+          {hasHighlight && (disputedUnit ? (
             <>
-              <button disabled={busy} onClick={() => onVerify({ unit: reportValue.unit_raw ?? "" })}>Unit is “{reportValue.unit_raw}” (model)</button>
-              <button disabled={busy} onClick={() => onVerify({ unit: disputedUnit })}>Unit is “{disputedUnit}” (page text)</button>
+              <button disabled={busy || dateMissing} onClick={() => onVerify(withDate({ unit: reportValue.unit_raw ?? "" }))}>Unit is “{reportValue.unit_raw}” (model)</button>
+              <button disabled={busy || dateMissing} onClick={() => onVerify(withDate({ unit: disputedUnit }))}>Unit is “{disputedUnit}” (page text)</button>
             </>
           ) : (
-            <button className="primary" disabled={busy} onClick={() => onVerify()}>Matches the page <kbd>Enter</kbd></button>
+            <button className="primary" disabled={busy || dateMissing} onClick={() => onVerify(withDate())}>Matches the page <kbd>Enter</kbd></button>
+          ))}
+          {hasHighlight && replaces && (
+            <button disabled={busy || dateMissing} onClick={() => onVerify(withDate({ keep_previous: true }))}>Matches, keep both (a separate test)</button>
           )}
-          {replaces && (
-            <button disabled={busy} onClick={() => onVerify({ keep_previous: true })}>Matches, keep both (a separate test)</button>
-          )}
-          <button disabled={busy} onClick={() => setMode("edit")}>Edit <kbd>E</kbd></button>
+          {hasHighlight && <button disabled={busy} onClick={() => setMode("edit")}>Edit <kbd>E</kbd></button>}
           <button disabled={busy} onClick={() => setMode("reject")}>Reject <kbd>R</kbd></button>
           <button disabled={busy} onClick={onSkip}>Skip <kbd>S</kbd></button>
         </div>

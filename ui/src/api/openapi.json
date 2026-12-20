@@ -1242,6 +1242,17 @@
       "title": "Cited Word Ids",
       "type": "array"
      },
+     "collection_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection Date"
+     },
      "flag_raw": {
       "anyOf": [
        {
@@ -1257,6 +1268,11 @@
       "additionalProperties": true,
       "title": "Gates",
       "type": "object"
+     },
+     "has_highlight": {
+      "default": true,
+      "title": "Has Highlight",
+      "type": "boolean"
      },
      "id": {
       "title": "Id",
@@ -1276,6 +1292,11 @@
        }
       ],
       "title": "Label Text"
+     },
+     "needs_collection_date": {
+      "default": false,
+      "title": "Needs Collection Date",
+      "type": "boolean"
      },
      "page_height_px": {
       "title": "Page Height Px",
@@ -1386,6 +1407,18 @@
    },
    "VerifyBody": {
     "properties": {
+     "collection_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection Date"
+     },
      "confirm": {
       "default": false,
       "title": "Confirm",

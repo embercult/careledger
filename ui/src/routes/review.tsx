@@ -35,7 +35,9 @@ export function ReviewPage() {
       }
       setMsg({ kind: "alert", text: err instanceof ApiError && err.status === 409
         ? "Someone else changed this value — reloaded the latest."
-        : "That did not save. Try again." });
+        : (err instanceof ApiError && err.status === 422 && typeof (err.body as { detail?: unknown } | null)?.detail === "string"
+          ? String((err.body as { detail: string }).detail)
+          : "That did not save. Try again.") });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["review", "next"] }),
   });
@@ -47,10 +49,11 @@ export function ReviewPage() {
     if (!reportValue) return;
     // confirm and keep_previous default to false on the server; send them only when set
     const body = { version: reportValue.version, ...(change ?? {}) } as Schemas["VerifyBody"];
+    const corrected = Boolean(change?.value !== undefined || change?.unit !== undefined);
     setConfirming(null);
     act.mutate(() => api.POST("/api/values/{value_id}/verify", { params: { path: { value_id: reportValue.id } }, body }),
       { onError: (err) => { if (change && needsConfirm(err)) setConfirming(change); },
-        onSuccess: () => setMsg({ kind: "status", text: `${change ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
+        onSuccess: () => setMsg({ kind: "status", text: `${corrected ? "Corrected" : "Verified"} · ${reportValue.label_text ?? reportValue.label_raw} ${change?.value ?? reportValue.value_raw} ${change?.unit ?? reportValue.unit_text ?? ""}` }) });
   }, [reportValue, act]);
 
   const reject = useCallback((reason: RejectReason) => {

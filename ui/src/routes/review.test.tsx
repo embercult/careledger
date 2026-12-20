@@ -322,3 +322,41 @@ test("a test printed twice on the page says so", async () => {
   renderApp("/review");
   expect(await screen.findByText(/printed 2 times on this page/i)).toBeInTheDocument();
 });
+
+test("review panel explains pixel, unit and regrouped review reasons", async () => {
+  setup(valueItem({ gates: { grounded: { result: "pass" }, pixels_agree: { result: "fail" },
+                            unit_matches_evidence: { result: "fail" }, always_review: { regrouped: true } } }));
+  renderApp("/review");
+  const why = await screen.findByRole("list", { name: /why this needs your review/i });
+  expect(why).toHaveTextContent(/pixel read of the page did not match/i);
+  expect(why).toHaveTextContent(/disagree on the unit/i);
+  expect(why).toHaveTextContent(/reopened, unlinked, or moved/i);
+});
+
+test("value with no highlighted spot cannot be verified", async () => {
+  const server = setup(valueItem({ bbox: null, has_highlight: false }));
+  renderApp("/review");
+  expect(await screen.findByText(/no highlighted spot on the page/i)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /matches the page/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^edit/i })).not.toBeInTheDocument();
+  await settle();
+  await userEvent.keyboard("{Enter}");
+  expect(posted(server, "/verify")).toHaveLength(0);
+});
+
+test("undated report asks for collection date before verifying", async () => {
+  const server = setup(valueItem({ collection_date: null, needs_collection_date: true }));
+  server.on("POST /api/values/f1/verify", { value_id: "f1", status: "verified", corrected: false });
+  renderApp("/review");
+  const btn = await screen.findByRole("button", { name: /matches the page/i });
+  expect(btn).toBeDisabled();
+  await settle();
+  await userEvent.keyboard("{Enter}");
+  expect(posted(server, "/verify")).toHaveLength(0);
+  const dateInput = screen.getByLabelText(/collection date/i);
+  await userEvent.type(dateInput, "2023-09-11");
+  expect(btn).toBeEnabled();
+  await userEvent.click(btn);
+  await waitFor(() => expect(posted(server, "/verify")[0]!.body).toEqual({ version: 1, collection_date: "2023-09-11" }));
+  expect(screen.getByRole("status")).toHaveTextContent(/verified/i);
+});

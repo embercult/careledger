@@ -72,6 +72,9 @@ class ValueView(BaseModel):
     status: str
     version: int
     printed_times: int = 1  # the same test name printed this many times on the page
+    has_highlight: bool = True  # core promise: values with no highlighted words on the page cannot be verified
+    collection_date: str | None = None
+    needs_collection_date: bool = False  # decision 077: ask once per report when missing or ungrounded
 
 
 class PageRef(BaseModel):

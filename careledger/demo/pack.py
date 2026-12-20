@@ -120,8 +120,9 @@ def _run(engine, settings, files: list[DemoFile], client_for, progress=lambda li
                     "words": lambda e, c: handle_words(e, c, data_dir=settings.data_dir),
                     "extract": lambda e, c, cl=client: handle_extract(e, c, data_dir=settings.data_dir,
                                                                       client_factory=lambda _e: cl),
-                    "route": lambda e, c: handle_route(e, c)}
-        while run_once(engine, "demo", handlers=handlers, document_id=doc) or _wait_for_retry(
+                    "route": lambda e, c: handle_route(e, c, data_dir=settings.data_dir)}
+        while run_once(engine, "demo", handlers=handlers, document_id=doc,
+                       anchor=settings.data_dir / "audit_anchor") or _wait_for_retry(
                 engine, doc, lambda line, n=f.name: progress(f"{n}: {line}")):
             pass
         progress(f"{f.name}: {'not finished' if _unfinished(engine, [doc]) else 'done'}")

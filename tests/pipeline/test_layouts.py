@@ -129,15 +129,39 @@ def test_report_finished_by_dismiss_counts(db, settings):
 
 
 def test_duplicate_row_rejection_keeps_trust_but_not_clean(db, settings):
+    import uuid
+
     docs = _setup(db, settings, 4, start=11, unknown_parent=True)
     for d in docs[:3]:
         _verify_all(db, d["document_id"])
     assert _layout(db).trusted
     review.assign_patient(db, _report_of(db, docs[3]["document_id"]), 1, 1)
     first, *rest = _report_values(db, docs[3]["document_id"])
-    review.reject(db, first.id, 1, version=first.version, reason="duplicate_row")
+    # Print a second copy of the same test on the same page (e.g. an S.I. unit line or cumulative column).
+    dup_id = uuid.uuid4()
+    with db.begin() as c:
+        c.execute(text("""
+            INSERT INTO report_values (id, report_id, page_id, row_index, label_raw, label_text, value_raw,
+                                       unit_raw, unit_text, lab_test_key, provenance, model_read, gates, status)
+            SELECT :dup, report_id, page_id, row_index + 100, label_raw, label_text, value_raw,
+                   unit_raw, unit_text, lab_test_key, provenance, model_read, gates, 'needs_review'
+            FROM report_values WHERE id = :orig"""), {"dup": dup_id, "orig": first.id})
+    review.reject(db, dup_id, 1, version=1, reason="duplicate_row")
     layout = _layout(db)
     assert layout.trusted and layout.revoked_at is None and layout.clean_verified_reports == 3
+
+
+def test_duplicate_row_rejection_on_unique_row_revokes_trust(db, settings):
+    """Rejecting a test printed only once on the page as duplicate_row still revokes layout trust."""
+    docs = _setup(db, settings, 4, start=11, unknown_parent=True)
+    for d in docs[:3]:
+        _verify_all(db, d["document_id"])
+    assert _layout(db).trusted
+    review.assign_patient(db, _report_of(db, docs[3]["document_id"]), 1, 1)
+    first = _report_values(db, docs[3]["document_id"])[0]
+    review.reject(db, first.id, 1, version=first.version, reason="duplicate_row")
+    layout = _layout(db)
+    assert not layout.trusted and layout.revoked_at is not None and layout.clean_verified_reports == 0
 
 
 def test_reject_reason_must_be_a_code(db, settings):

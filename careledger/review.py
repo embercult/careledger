@@ -7,7 +7,7 @@ The doctor brief contains only `verified` values (decision 010).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import and_, func, insert, select, update
@@ -60,11 +60,49 @@ def _anchor(engine: Engine, anchor: Path | None) -> None:
         write_anchor(engine, anchor)
 
 
+def _has_highlight(c: Connection, row) -> bool:
+    """Core promise: a value can only be verified into the doctor brief if it has a highlighted spot on the page."""
+    prov = row.provenance or {}
+    bbox = prov.get("bbox")
+    if not (isinstance(bbox, list) and len(bbox) == 4):
+        return False
+    cited = [wid for ids in (prov.get("word_ids") or {}).values() for wid in (ids or [])]
+    if not cited:
+        return False
+    return c.execute(select(schema.words.c.word_id).where(
+        schema.words.c.page_id == row.page_id, schema.words.c.word_id.in_(cited)).limit(1)).first() is not None
+
+
+def _needs_collection_date(c: Connection, rep) -> bool:
+    """Decision 077: a report needs a caregiver-confirmed collection date when it has none, or when its page
+    headers carry an ungrounded date and no caregiver has confirmed it yet."""
+    if rep.collection_date is None:
+        return True
+    confirmed = c.execute(select(schema.audit_events.c.id).where(
+        schema.audit_events.c.action == "report.collection_date_set",
+        schema.audit_events.c.entity_ref == f"report:{rep.id}").limit(1)).first() is not None
+    if confirmed:
+        return False
+    heads = c.execute(select(p.c.header).select_from(
+        schema.report_pages.join(p, schema.report_pages.c.page_id == p.c.id)
+    ).where(schema.report_pages.c.report_id == rep.id)).scalars().all()
+    if not heads:
+        heads = c.execute(select(p.c.header).where(p.c.document_id == rep.document_id)).scalars().all()
+    present = [h for h in heads if h]
+    if not present:
+        return False
+    from careledger.pipeline.extract import parse_report_date
+
+    return not any(h.get("collection_date_grounded") and parse_report_date(h.get("collection_date")) == rep.collection_date
+                   for h in present)
+
+
 def value_view(c: Connection, value_id) -> dict:
     row = c.execute(select(f, p.c.page_no, p.c.width_px, p.c.height_px).select_from(f.join(p, f.c.page_id == p.c.id))
                     .where(f.c.id == value_id)).first()
     if row is None:
         raise NotFound(str(value_id))
+    rep = c.execute(select(r).where(r.c.id == row.report_id)).one()
     bbox = (row.provenance or {}).get("bbox")
     words = []
     if bbox:
@@ -81,16 +119,21 @@ def value_view(c: Connection, value_id) -> dict:
             "label_text": row.label_text, "value_raw": row.value_raw, "unit_raw": row.unit_raw,
             "unit_text": row.unit_text, "range_raw": row.range_raw, "flag_raw": row.flag_raw, "bbox": bbox,
             "row_words": words, "gates": row.gates, "status": row.status, "version": row.version,
-            "printed_times": _printed_times(c, row)}
+            "printed_times": _printed_times(c, row), "has_highlight": _has_highlight(c, row),
+            "collection_date": rep.collection_date.isoformat() if rep.collection_date else None,
+            "needs_collection_date": _needs_collection_date(c, rep)}
 
 
 def _printed_times(c: Connection, row) -> int:
-    """How many live values on this page carry the same test name (a hint: an older column, or S.I. units)."""
+    """How many live values on this page carry the same test name or normalised test (an older column, or S.I. units)."""
     label = " ".join((row.label_text or row.label_raw or "").casefold().split())
-    others = c.execute(select(f.c.label_text, f.c.label_raw).where(
+    others = c.execute(select(f.c.label_text, f.c.label_raw, f.c.lab_test_key).where(
         f.c.report_id == row.report_id, f.c.page_id == row.page_id,
         f.c.status.notin_(("rejected", "replaced", "already_shown")))).all()
-    return max(1, sum(" ".join((x.label_text or x.label_raw or "").casefold().split()) == label for x in others))
+    return max(1, sum(
+        (" ".join((x.label_text or x.label_raw or "").casefold().split()) == label)
+        or (row.lab_test_key is not None and x.lab_test_key == row.lab_test_key)
+        for x in others))
 
 
 def next_item(engine: Engine) -> dict | None:
@@ -143,20 +186,35 @@ def _resolve_items(c: Connection, user_id: int, *, value_id=None, report_id=None
 
 
 def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str | None = None, unit: str | None = None,
-           confirm: bool = False, keep_previous: bool = False, anchor: Path | None = None) -> dict:
+           confirm: bool = False, keep_previous: bool = False, collection_date: date | str | None = None,
+           anchor: Path | None = None) -> dict:
     """`confirm`: accept a correction outside the plausible range. `keep_previous`: on an amendment, keep the
-    earlier report's value too (a same-day re-test), instead of replacing it."""
+    earlier report's value too (a same-day re-test), instead of replacing it. `collection_date`: confirm or enter
+    the report's collection date once when it was missing or ungrounded (decision 077)."""
     if value is not None:
         value = value.strip()
         if not value:
             raise ValueError("a corrected value cannot be empty")
     if unit is not None:
         unit = unit.strip()
+    parsed_date: date | None = None
+    if collection_date is not None:
+        parsed_date = date.fromisoformat(collection_date) if isinstance(collection_date, str) else collection_date
+        from careledger.validate import date_ok
+
+        chk = date_ok(parsed_date, None)
+        if chk.result == "fail":
+            raise ValueError(chk.detail)
     with engine.begin() as c:
         current = c.execute(select(f).where(f.c.id == value_id)).first()
         if current is None:
             raise NotFound(str(value_id))
         _questions_first(c, current.report_id)
+        if not _has_highlight(c, current):
+            raise ValueError("this value has no highlighted spot on the page and cannot be verified; reject it instead")
+        rep = c.execute(select(r).where(r.c.id == current.report_id)).one()
+        if parsed_date is None and _needs_collection_date(c, rep):
+            raise ValueError("enter the report's collection date before verifying")
         retire = [] if keep_previous else _amended_values(c, current)  # locked now, before the audit lock (routing's lock order)
         # A human correction is a real change of what the page says; '' and NULL units are the same "no unit".
         shown_unit = current.unit_text if current.unit_text is not None else current.unit_raw
@@ -169,6 +227,12 @@ def verify(engine: Engine, value_id, user_id: int, *, version: int, value: str |
         if won is None:
             raise Conflict(f"value {value_id} changed or is no longer open")
         name, doc = _user_name(c, user_id), _doc_of(c, value_id)
+        if parsed_date is not None:
+            c.execute(update(r).where(r.c.id == current.report_id).values(collection_date=parsed_date))
+            audit(c, actor=f"user:{name}", action="report.collection_date_set",
+                  entity_ref=f"report:{current.report_id}", document_id=doc,
+                  before={"collection_date": rep.collection_date.isoformat() if rep.collection_date else None},
+                  after={"collection_date": parsed_date.isoformat()})
         result_id = value_id
         if corrected:
             result_id = uuid.uuid4()
@@ -245,29 +309,30 @@ def reject(engine: Engine, value_id, user_id: int, *, version: int, reason: str,
     if reason not in REJECT_REASONS:
         raise ValueError(f"reason must be one of {list(REJECT_REASONS)}")
     with engine.begin() as c:
-        report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
-        if report_id is None:
+        current = c.execute(select(f).where(f.c.id == value_id)).first()
+        if current is None:
             raise NotFound(str(value_id))
+        report_id = current.report_id
         _questions_first(c, report_id)
+        is_repeated = _printed_times(c, current) > 1
         won = c.execute(update(f).where(f.c.id == value_id, f.c.version == version, f.c.status.in_(OPEN))
                         .values(status="rejected", version=f.c.version + 1, reviewed_by=user_id, reviewed_at=_now())
                         .returning(f.c.value_raw)).first()
         if won is None:
             raise Conflict(f"value {value_id} changed or is no longer open")
-        audit(c, actor=f"user:{_user_name(c, user_id)}", action="value.rejected", entity_ref=f"value:{value_id}",
+        name = _user_name(c, user_id)
+        audit(c, actor=f"user:{name}", action="value.rejected", entity_ref=f"value:{value_id}",
               document_id=_doc_of(c, value_id), before={"value": won.value_raw}, reason=reason)
         _resolve_items(c, user_id, value_id=value_id)
         from careledger import layouts
 
-        report_id = c.execute(select(f.c.report_id).where(f.c.id == value_id)).scalar()
-        if reason != "duplicate_row":  # noqa: SIM102
-            layouts.revoke(c, report_id, f"user:{_user_name(c, user_id)}", f"rejection of value {value_id}")
+        if reason != "duplicate_row" or not is_repeated:
+            layouts.revoke(c, report_id, f"user:{name}", f"rejection of value {value_id}")
         from careledger.pipeline.group import show_label_again
         from careledger.route import route_report
 
-        rejected = c.execute(select(f.c.label_text, f.c.label_raw).where(f.c.id == value_id)).one()
-        label = " ".join((rejected.label_text or rejected.label_raw or "").casefold().split())
-        for rid in set(show_label_again(c, report_id, label, f"user:{_user_name(c, user_id)}",
+        label = " ".join((current.label_text or current.label_raw or "").casefold().split())
+        for rid in set(show_label_again(c, report_id, label, f"user:{name}",
                                         f"the value it copied (value:{value_id}) was rejected")):
             route_report(c, rid)
     _anchor(engine, anchor)
@@ -346,7 +411,9 @@ def doctor_brief(engine: Engine, patient_id: int) -> dict:
         rows = c.execute(select(f, r.c.collection_date, r.c.document_id, p.c.page_no, u.c.name.label("caregiver"))
                          .select_from(f.join(r, f.c.report_id == r.c.id).join(p, f.c.page_id == p.c.id)
                                       .outerjoin(u, f.c.reviewed_by == u.c.id))
-                         .where(r.c.patient_id == patient_id, f.c.status == "verified")).all()
+                         .where(r.c.patient_id == patient_id, f.c.status == "verified",
+                                r.c.collection_date.is_not(None))).all()
+        rows = [x for x in rows if _has_highlight(c, x)]
         # values a person has not checked yet: the brief never shows them, but says when one is newer
         unchecked = c.execute(select(f.c.lab_test_key, f.c.label_text, f.c.label_raw, r.c.collection_date)
                               .select_from(f.join(r, f.c.report_id == r.c.id))

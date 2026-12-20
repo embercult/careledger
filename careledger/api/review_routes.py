@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,6 +22,7 @@ class VerifyBody(BaseModel):
     unit: str | None = None
     confirm: bool = False  # a correction outside the plausible range, confirmed by the caregiver
     keep_previous: bool = False  # an amendment's value that is a separate test: keep the earlier one too
+    collection_date: date | None = None  # decision 077: confirm or enter the report's collection date once
 
 
 class VersionBody(BaseModel):
@@ -70,7 +72,8 @@ def make_router(engine, settings, current_user) -> APIRouter:
     @router.post("/values/{value_id}/verify", response_model=m.VerifyResult)
     def verify(value_id: uuid.UUID, body: VerifyBody, user: dict = Depends(current_user)):
         return _call(review.verify, engine, value_id, user["id"], version=body.version, value=body.value,
-                     unit=body.unit, confirm=body.confirm, keep_previous=body.keep_previous, anchor=anchor)
+                     unit=body.unit, confirm=body.confirm, keep_previous=body.keep_previous,
+                     collection_date=body.collection_date, anchor=anchor)
 
     @router.post("/values/{value_id}/reopen", response_model=m.ReopenResult)
     def reopen(value_id: uuid.UUID, body: VersionBody, user: dict = Depends(current_user)):

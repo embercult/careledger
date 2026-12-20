@@ -178,7 +178,7 @@ def run_slice(engine, settings, cases: list[Case], *, client_factory, slice_name
             calls = c.execute(text("SELECT count(*), coalesce(sum(latency_s), 0) FROM llm_calls WHERE document_id = :d "
                                    "AND NOT cache_hit"), {"d": res.document_id}).one()
         for rid in report_ids:
-            review_report(engine, rid, case.truth_rows, patient_id, user_id)
+            review_report(engine, rid, case.truth_rows, patient_id, user_id, collection_date=case.collection_date)
         outcomes.append(DocOutcome(case.name, slice_name, case.capture, len(case.truth_rows),
                                    _score(engine, res.document_id, case, routed, wrong_patient) if report_ids else [],
                                    int(calls[0]), float(calls[1])))
