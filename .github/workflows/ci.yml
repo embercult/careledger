@@ -26,6 +26,9 @@ jobs:
       - name: Install Python dependencies
         run: uv sync --frozen
 
+      - name: Install Chromium for synthetic PDF generation tests
+        run: uv run --frozen playwright install --with-deps chromium
+
       - name: Run vocabulary, OpenAPI contract, unit & demo-pack integrity tests
         run: |
           uv run --frozen pytest -q \
