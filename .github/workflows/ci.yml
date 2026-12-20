@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-checks:
+    name: Backend unit, vocabulary & OpenAPI checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install native imaging libs for OCR/PDF imports
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Run vocabulary, OpenAPI contract, unit & demo-pack integrity tests
+        run: |
+          uv run --frozen pytest -q \
+            tests/test_vocabulary.py \
+            tests/api/test_openapi_contract.py::test_committed_schema_matches_app \
+            tests/test_grounding.py \
+            tests/test_normalise.py \
+            tests/test_validate.py \
+            tests/test_table_read.py \
+            tests/test_patient_match.py \
+            tests/test_settings.py \
+            tests/test_blobs.py \
+            tests/data/test_lab_tests.py \
+            tests/data/test_privacy_notes.py \
+            tests/eval/test_review_sim.py \
+            tests/eval/test_eval_rules.py \
+            tests/llm/test_providers.py \
+            tests/demo/test_pack.py::test_committed_demo_pack_has_one_model_and_schema \
+            tests/demo/test_pack.py::test_recording_model_ignores_the_environment
+
+  frontend-checks:
+    name: Frontend tests, typecheck & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install UI dependencies
+        run: npm ci
+
+      - name: Verify generated TypeScript API types match OpenAPI schema
+        run: |
+          npx openapi-typescript src/api/openapi.json -o /tmp/schema.d.ts
+          diff -u src/api/schema.d.ts /tmp/schema.d.ts
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Typecheck & production build
+        run: npm run build

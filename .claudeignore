@@ -1,0 +1,14 @@
+# Keep secrets, private/raw datasets, local state, and build artifacts out of AI agent context
+.env
+.env.*
+!.env.example
+data/raw/
+var/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+ui/node_modules/
+ui/dist/
+spike/out/
+docs/chat-history/

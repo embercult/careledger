@@ -1,0 +1,24 @@
+{
+  "tool": "Antigravity (Google DeepMind)",
+  "configuredMcpServers": [
+    {
+      "name": "context7",
+      "purpose": "Up-to-date library, framework, and CI documentation lookup (mandatory per .agents/rules.md)",
+      "tools": ["resolve-library-id", "query-docs"],
+      "usedInCareLedger": [
+        "Verified Pydantic v2 datetime.date ISO string parsing and OpenAPI schema generation for VerifyBody.collection_date (decision 077)",
+        "Verified astral-sh/setup-uv GitHub Actions v10 inputs (python-version, enable-cache) for .github/workflows/ci.yml"
+      ]
+    },
+    {
+      "name": "chrome_devtools",
+      "purpose": "Browser automation, accessibility, cookie, LCP, and DOM debugging via Chrome DevTools Protocol",
+      "usedInCareLedger": ["Configured in environment; automated browser verification ran via Playwright e2e tests (tests/e2e/test_review_flow.py)"]
+    },
+    {
+      "name": "gitnexus",
+      "purpose": "Repository code-graph indexing and structural analysis",
+      "usedInCareLedger": ["Configured in environment"]
+    }
+  ]
+}

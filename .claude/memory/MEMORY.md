@@ -1,0 +1,3 @@
+- [CareLedger decision tracking](careledger-track-decisions.md) — log every decision + showcase notes for the Damco video
+- [CareLedger constraints](careledger-project-constraints.md) — Gemini free tier only, Indian synthetic or public datasets, no deadline
+- [CareLedger autonomous execution](careledger-autonomous-execution.md) — merge reviewed steps to main and continue without asking
