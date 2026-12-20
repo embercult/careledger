@@ -28,18 +28,23 @@ uv run python -m careledger.demo load
 # 3. Register Mum's simulated WhatsApp number
 uv run python -m careledger.whatsapp phones add +919800000001 Mum
 
-# 4. In two separate terminals, start API + worker (in demo mode)
+# 4. In two separate terminals, start API + worker (demo mode + matching WhatsApp secret)
+$env:CARELEDGER_DEMO = "1"; $env:WHATSAPP_APP_SECRET = "demo-whatsapp-secret"; $env:WHATSAPP_VERIFY_TOKEN = "demo-verify-token"
 uv run python -m careledger.api
-$env:CARELEDGER_DEMO = "1"; uv run python -m careledger.runner.worker
+# Second terminal:
+$env:CARELEDGER_DEMO = "1"; $env:GEMINI_API_KEY = ""; $env:WHATSAPP_APP_SECRET = "demo-whatsapp-secret"
+uv run python -m careledger.runner.worker
 ```
 
-**Browser tabs to have open (logged in as `Viplav`):**
-1. **Tab 1:** CareLedger Inbox (`http://127.0.0.1:8000`) — keep one unapproved real JPG/PNG on Desktop to drop into upload for the 0:50 refusal beat.
-2. **Tab 2:** Two lab reports side by side (`demo/files/basic_1.pdf`, `demo/files/resent.pdf`, and `demo/files/photo.png`).
-3. **Tab 3:** `README.md` showing the Mermaid architecture diagram.
-4. **Tab 4:** A trusted-layout trace page (`/documents/<basic_4_id>/trace`) showing all 14 gates passing.
-5. **Tab 5:** `docs/decisions/README.md`, `eval/RESULTS.md`, `eval/MODELS.md`, and `AI_USAGE.md`.
-6. **Tab 6:** GitHub repo (`https://github.com/embercult/careledger`).
+*(For an uncluttered recording, the live local DB is pre-seeded with just the 4 baseline reports `basic_1`–`basic_4`: `basic_1`–`basic_3` verified so the layout is trusted (`clean=3`), `basic_4` holding 5 `auto_checked` values + 3 verified abnormal values, and an empty Review queue so `photo.png` appears #1 immediately when sent via WhatsApp.)*
+
+**Browser tabs to have open (logged in as `Viplav`, hard-refresh `Ctrl+Shift+R` for the updated clinical UI):**
+1. **Tab 1:** CareLedger Inbox (`http://127.0.0.1:8000`) — keep `var/unapproved_photo.png` ready to drop into the upload zone for the 0:50 refusal beat.
+2. **Tab 2:** Three demo lab reports side by side (`demo/files/basic_1.pdf`, `demo/files/resent.pdf`, and tilted `demo/files/photo.png`).
+3. **Tab 3:** `README.md` showing the Mermaid architecture diagram and green CI badge.
+4. **Tab 4:** `basic_4`'s Trace page (`http://127.0.0.1:8000/documents/<basic_4_id>/trace`) showing all 14 gates passing in green.
+5. **Tab 5:** `docs/decisions/README.md`, `eval/RESULTS.md`, `eval/MODELS.md`, `AI_USAGE.md`, and `.claude/`.
+6. **Tab 6:** GitHub repo (`https://github.com/embercult/careledger`) + green GitHub Actions CI run.
 
 > **Note on the opening story:** Written around taking your mom (55, South Delhi) to a doctor for heavy breathing without her old records. Adjust any small detail (lab area or specific test) before recording so it matches your exact memory in the 20-minute Q&A.
 
@@ -80,7 +85,7 @@ $env:CARELEDGER_DEMO = "1"; uv run python -m careledger.runner.worker
 
 ### 0:50 – 1:25 | Governance at the Door (The Privacy Rule)
 
-**[ON SCREEN]** CareLedger **Inbox** (`http://127.0.0.1:8000`). Upload an unapproved photo and point to: *"This file has no readable CareLedger test code, so it was not accepted..."*
+**[ON SCREEN]** CareLedger **Inbox** (`http://127.0.0.1:8000`). Drop `var/unapproved_photo.png` into the upload dropzone and point to the red refusal banner and `Not accepted` pill: *"This file has no readable CareLedger test code, so it was not accepted..."*
 
 **SAY:**
 > One deliberate rule up front: I'm **not** uploading my mom's real reports here.
@@ -139,28 +144,30 @@ $env:CARELEDGER_DEMO = "1"; uv run python -m careledger.runner.worker
 **[ON SCREEN]**
 1. Terminal — run:
    ```powershell
+   $env:UV_PROJECT_ENVIRONMENT = "$HOME\.venvs\careledger"
+   $env:WHATSAPP_APP_SECRET = "demo-whatsapp-secret"
    uv run python -m careledger.whatsapp.simulator send demo/files/photo.png --from 919800000001
    ```
-2. **Inbox** → `WhatsApp · Mum`, status `Ready to review`.
-3. **Review** → tilted `photo.png` with highlighted crop and *"values from photos are always checked by a person"*. Press `Enter` (`Matches the page`).
-4. **Doctor brief** → verified value citing document, page number, and caregiver (`Viplav`).
+2. **Inbox** → new top row from `WhatsApp · Mum`, green `Ready to review` pill; click `Review extracted values →`.
+3. **Review** → tilted `photo.png` appears #1 with teal-highlighted crop on the left and the sticky value card on the right (*"values from photos are always checked by a person"*). Press `Enter` (`Matches the page`).
+4. **Doctor brief** → click Sushila Devi → `Doctor brief →`: printable clinical summary listing verified values only, red abnormal flag pills, provenance citations (`report <id>, page <n>, checked by Viplav`), and amber *"Newer values not yet checked by a person"* links where `basic_4` has auto-checked values.
 
 **SAY:**
-> Let's follow one value end to end. I'll send `demo/files/photo.png` — tilted three degrees and slightly blurred like a phone snap — through the WhatsApp simulator. The webhook verifies Meta's `X-Hub-Signature-256` over the raw body, enforces a 1-megabyte cap, drops strangers keeping only a hashed phone number, and deduplicates retries by message ID. In Inbox it shows up as **WhatsApp · Mum**.
+> Let's follow one value end to end. I'll send `demo/files/photo.png` — tilted three degrees and slightly blurred like a phone snap — through the WhatsApp simulator. The webhook verifies Meta's `X-Hub-Signature-256` over the raw body, enforces a 1-megabyte cap, drops strangers keeping only a hashed phone number, and deduplicates retries by message ID. In Inbox it shows up as **WhatsApp · Mum** with a green **Ready to review** status.
 >
-> In **Review**, the extracted value sits right beside the highlighted crop on the original page. Photos **never** auto-check — a person always looks.
+> Clicking straight into **Review**, `photo.png` is right at the front of the queue: the extracted value sits beside the teal-highlighted crop on the original page, styled for calm clinical readability with WCAG AA contrast, 44-pixel targets, and full keyboard navigation. Photos **never** auto-check — a person always looks.
 >
-> Review itself has four built-in safety guards: keyboard-first controls (`Enter` verifies, `E` edits, `R` rejects with a code, `S` skips) with a **300-millisecond settle guard** against rapid-tapping; optimistic `version` locking returning `409` if two caregivers collide; complete refusal to verify any value with **no highlighted spot**; and a once-per-report **collection date prompt** whenever a report's date is missing or ungrounded (decision 077).
+> Review has four built-in safety guards: keyboard-first controls (`Enter` verifies, `E` edits, `R` rejects with a code, `S` skips) with a **300-millisecond settle guard** against rapid-tapping; optimistic `version` locking returning `409` if two caregivers collide; complete refusal to verify any value with **no highlighted spot**; and a once-per-report **collection date prompt** whenever a report's date is missing or ungrounded (decision 077).
 >
-> I'll press `Enter` to verify. Over in the **Doctor brief**, we get a clean printable view of **verified values only** — never auto-checked, never undated, never unhighlighted — each citing document, page number, and caregiver.
+> I'll press `Enter` to verify. Over in the **Doctor brief**, we get a clean printable clinical handover of **verified values only** — never auto-checked, never undated, never unhighlighted — each citing document, page number, and caregiver, while clearly flagging whenever newer auto-checked values still await a person.
 
 ---
 
 ### 6:00 – 7:50 | Bounded Agency, the 14 Gates & Grouping
 
 **[ON SCREEN]**
-1. **Timeline** → `basic_4.pdf` auto-checked values (labelled `Auto-checked`, excluded from Doctor brief).
-2. **Document Trace** (`/documents/<basic_4_id>/trace`) → step attempts, model calls, and **14-gate table** (`grounded`, `table_read_agrees`, `pixels_agree`, `dates_valid`, `layout_trusted`, `text_layer_page`).
+1. **Timeline** (`Sushila Devi`) → point to the legend pill: solid teal dots (`checked by a family member`) vs hollow amber dots and shaded rows (`auto-checked, not yet reviewed`) from `basic_4.pdf`.
+2. **Document Trace** (`/documents/<basic_4_id>/trace`) → pipeline steps, model calls, and the **14-gate matrix** showing green `pass` cells (`grounded`, `table_read_agrees`, `pixels_agree`, `dates_valid`, `layout_trusted`, `text_layer_page`) for the 5 auto-checked values and `abnormal` review reasons for the 3 flagged values.
 
 **SAY:**
 > Where does automation actually save time? **Bounded agency**: the model proposes with at most **one re-ask**; deterministic code decides trustworthiness; a human decides truth.
@@ -206,7 +213,7 @@ $env:CARELEDGER_DEMO = "1"; uv run python -m careledger.runner.worker
 > - **Model read alone:** F1 **100%** known, **86%** new, **93%** real images (90% precision, 97% recall — extras were mostly real S.I. or cumulative rows rejected in review).
 > - **Variance, grouping & faults:** Uncached variance across 10 pages was **0 of 115 values**. Grouping handled **25 of 25** edge cases and **40 of 40** header patients (**0 wrong**). Fault injection planted 20 faults on a trusted layout: **20 caught, 0 escaped**.
 >
-> Quick note on my AI workflow (documented in `AI_USAGE.md`, `AGENTS.md`, `.claude/`, `.agents/`, and `docs/ai-sessions/`): I used adversarial multi-agent separation (spec → TDD → fresh-context independent reviewers) and encoded recurring agent mistakes into deterministic CI guardrails — `test_vocabulary.py` pins our 69-term glossary and CSS classes, and `test_openapi_contract.py` pins Python-to-TypeScript types.
+> Quick note on my AI workflow (documented in `AI_USAGE.md`, `AGENTS.md`, `.claude/`, `.agents/`, and `docs/ai-sessions/`): I used adversarial multi-agent separation (spec → TDD → fresh-context independent reviewers), reusable workflow and UI skills (`superpowers`, `mattpocock-skills`, and `ui-ux-pro-max` under `.claude/skills/`), Context7 MCP for live library/CI doc lookups, and deterministic CI guardrails — `test_vocabulary.py` pins our 69-term glossary and verifies every CSS class used in React is styled, `test_openapi_contract.py` pins Python-to-TypeScript types, and 54 Vitest tests plus Playwright browser E2E tests back every UI change.
 
 ---
 
