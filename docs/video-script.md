@@ -16,12 +16,12 @@
 Read out loud **only the quoted lines** (`>`). Never read the bracketed tags — they tell you *when* to pause, *what* to click, and *how* to sound:
 
 - **`[HOW: ...]`** — Vocal energy and pace for the next block (e.g., *warm & storytelling*, *slow down*, *matter-of-fact*, *candid*).
-- **`[pause — 1s]` / `[pause — 2s]`** — Actually stop talking and breathe. Pauses make you sound calm and senior — and let the viewer read what just appeared on screen.
+- **`[pause — 1s]` / `[pause — 2s]`** — Stop talking and breathe. Pauses make you sound calm and senior — and give the viewer a second to see what just appeared on screen.
 - **`[ACTION: ...]`** — Click, type, drag, or switch tabs at that exact moment.
 - **Bold words** — Light vocal stress / punch word.
 - `—` — Quick half-beat conversational breath.
 
-> **Voice tip before hitting Record:** Talk like you're walking a sharp colleague through your screen on Zoom — not reading an essay. Breathe at every `[pause]`, and never rush past terminal output.
+> **Voice tip before hitting Record:** Talk like you're walking a sharp colleague through your screen over Zoom — not reading an essay. Every quoted line is written to be read straight out loud as-is.
 
 ---
 
@@ -91,12 +91,12 @@ uv run python -m careledger.runner.worker
 **SAY:**
 > Hi, I'm Viplav — and this is **CareLedger**. `[pause — 1s]`
 >
-> A few months ago, my mom — she's 55, we live in South Delhi — started getting heavy breathing just climbing the stairs at home. We took her to a doctor, and after checking her chest, his very first question was: `[short pause]` *"Do you have her last few blood reports? I want to see her haemoglobin and thyroid trend over the past year."* `[pause — 1s]`
+> A few months ago, my mom — she's 55, we live in South Delhi — started getting heavy breathing just climbing the stairs at home. We took her to a doctor, and after checking her chest, his very first question was, `[short pause]` *"Do you have her last few blood reports? I want to see her haemoglobin and thyroid trend over the past year."* `[pause — 1s]`
 >
-> She'd done those tests — a home-collection CBC, a thyroid panel near Saket, an older printout in a plastic folder we left at home. I sat in that clinic scrolling through months of WhatsApp forwards and blurry photos, unsure which report was March and which was October. The doctor couldn't trust a single trend — so he just re-ordered everything. `[pause — 1.5s]`
+> She'd done those tests — a home-collection CBC, a thyroid panel near Saket, and an older printout in a plastic folder we left at home. I sat in that clinic scrolling through months of WhatsApp forwards and blurry photos, unsure which report was March and which was October. The doctor couldn't trust a single trend — so he just re-ordered everything. `[pause — 1.5s]`
 >
 > `[HOW: Calm, grounded — land the last word cleanly.]`  
-> That's CareLedger: the reports exist, they're just scattered — and when it counts, nobody can **trust** the history. `[pause — 1.5s]`
+> That's the problem behind CareLedger. The reports exist, they're just scattered — and when it counts, nobody can **trust** the history. `[pause — 1.5s]`
 
 ---
 
@@ -106,14 +106,14 @@ uv run python -m careledger.runner.worker
 **[HOW: Clear, deliberate — show privacy is enforced in code, not promises.]**
 
 **SAY:**
-> One deliberate rule up front: I am **not** uploading my mom's real reports here. `[pause — 1s]`
+> One deliberate rule up front — I am **not** uploading my mom's real reports here. `[pause — 1s]`
 >
-> This build uses a free-tier vision model whose provider may read what we send. So a **source guard** enforces privacy at intake. Watch what happens if I drop in an unapproved photo.
+> This build uses a free-tier vision model whose provider may read what we send. So a **source guard** enforces privacy right at intake. Watch what happens if I drop in an unapproved photo.
 >
 > `[ACTION: Drag var/unapproved_photo.png into the Inbox dropzone. Pause 1.5s as the red refusal banner and "Not accepted" pill appear.]`
 >
 > `[HOW: Point cursor at the red banner.]`  
-> Refused at the door. `[short pause]` Only signed synthetic reports, privacy-checked EkaCare dataset images, or the ten committed demo files matched by SHA-256 bytes get through. Everything else is blocked — we keep only its fingerprint and refusal reason. `[pause — 1.5s]`
+> Refused right at the door. `[short pause]` Only signed synthetic reports, privacy-checked EkaCare dataset images, or the ten committed demo files matched by exact SHA-256 bytes get through. Everything else is blocked — we keep only its fingerprint and why it was refused. `[pause — 1.5s]`
 
 ---
 
@@ -126,14 +126,14 @@ uv run python -m careledger.runner.worker
 > Why isn't this just a weekend LLM wrapper? Five things break naive extraction on Indian lab reports. `[pause — 1s]`
 >
 > `[ACTION: Sweep cursor across the three reports.]`  
-> First, chaotic formats — digital PDFs, tilted WhatsApp snaps, two reports in one PDF, or one report split across two photos. `[short pause]`  
-> Second, messy naming — *Haemoglobin*, *Hb*, *HGB*, sometimes printed twice in different units or next to older cumulative columns. `[short pause]`  
-> Third, families re-forward the same report in different files, while labs send **amended** reports changing one number. `[short pause]`  
-> Fourth, both parents get tested the same day at the same lab — mixing them up is a silent clinical error. `[short pause]`  
+> First, the formats are chaotic — clean digital PDFs, crooked WhatsApp snaps, two reports stuck in one PDF, or one report split across two photos. `[short pause]`  
+> Second, test names are all over the place — *Haemoglobin*, *Hb*, *HGB* — sometimes printed twice in different units, or right next to older columns. `[short pause]`  
+> Third, families re-forward the same report in different files, while labs send **amended** reports where just one number changed. `[short pause]`  
+> Fourth, both parents often get tested the same day at the same lab — mixing them up is a silent clinical error. `[short pause]`  
 > And fifth, vision models drift across rows and pull the neighbour's number. `[pause — 1s]`
 >
 > `[HOW: Slow down slightly.]`  
-> Existing apps like Eka Care, ABHA apps, and lab portals either lock you into one chain or run black-box extraction with zero row-level proof. In medical history, a confident **silent error** is worse than nothing. `[pause — 2s]`
+> Existing apps like Eka Care, ABHA apps, and lab portals either lock you into one chain or run black-box extraction with zero row-level proof. And in medical history, a confident **silent error** is worse than nothing. `[pause — 2s]`
 
 ---
 
@@ -145,13 +145,13 @@ uv run python -m careledger.runner.worker
 **[HOW: Slow down and speak clearly on the core promise.]**
 
 **SAY:**
-> Everything here defends **one** core promise: `[pause — 1s]`
+> Everything in CareLedger defends **one** core promise. `[pause — 1s]`
 >
 > `[HOW: Slow, deliberate, clear.]`  
-> **"Every value in the doctor brief traces back to a highlighted spot on the original report, and a caregiver's verification."** `[pause — 1.5s]`
+> **"Every value in the doctor brief traces back to a highlighted spot on the original report, and to a caregiver's verification."** `[pause — 1.5s]`
 >
 > `[HOW: Crisp, matter-of-fact.]`  
-> The stack is FastAPI, PostgreSQL 16, a React TypeScript UI with OpenAPI-generated types pinned by a contract test, a content-addressed file store, a hash-chained audit log, and Docker Compose running Postgres, migrations, API, and worker. `[pause — 1s]`
+> The stack is FastAPI, PostgreSQL 16, and a React TypeScript UI whose API types are generated from OpenAPI and pinned by a contract test. Behind that sit a content-addressed file store, a hash-chained audit log, and Docker Compose running Postgres, migrations, the API, and the worker. `[pause — 1s]`
 
 ---
 
@@ -161,17 +161,17 @@ uv run python -m careledger.runner.worker
 **[HOW: Steady, clear — pause briefly after each step so it's easy to follow.]**
 
 **SAY:**
-> Tracing left to right: `[short pause]` documents enter via web upload or a signed WhatsApp webhook. Once the **source guard** approves a file, intake stores it by SHA-256 hash, takes a Postgres advisory lock against simultaneous duplicates, mints a 32-byte **document key**, and enqueues step one. `[pause — 1s]`
+> Let's trace it left to right. `[short pause]` Documents enter through web upload or a signed WhatsApp webhook. Once the **source guard** approves a file, intake stores it by SHA-256 hash, takes a Postgres advisory lock against simultaneous duplicates, mints a 32-byte **document key**, and queues step one. `[pause — 1s]`
 >
-> A hand-built Postgres queue runs four idempotent steps using `SKIP LOCKED`, fenced lease tokens, heartbeats, and `run_after` quota waits: `[short pause]`
+> A hand-built Postgres queue runs four idempotent steps with `SKIP LOCKED`, fenced lease tokens, heartbeats, and delayed retries for quota waits. `[short pause]`
 >
 > `[ACTION: Hover over steps 1 → 4 on the diagram.]`  
-> One, `pages` renders each page to PNG and hashes its pixels.  
-> Two, `words` reads the PDF text layer on digital PDFs, or RapidOCR on photos and scans.  
-> Three, `extract` calls `gemini-3.5-flash-lite` to cite **exact OCR word IDs**, checks same-row geometry with leave-one-out tilt slopes, allows at most **one** bounded re-ask on failed rows, and on digital PDFs runs a **pixel read** OCR pass under each value.  
-> Four, `route` splits multi-report PDFs, resolves patients, links resents and amendments, and runs **14 deterministic gates**. `[pause — 1s]`
+> Step one, **pages**, renders each page to PNG and hashes its pixels.  
+> Step two, **words**, reads the PDF text layer, or runs RapidOCR on photos and scans.  
+> Step three, **extract**, calls Gemini 3.5 Flash-Lite to cite **exact OCR word IDs**, checks same-row geometry with leave-one-out tilt slopes, allows at most **one** bounded re-ask on failed rows, and on digital PDFs runs an independent **pixel read** under each value.  
+> Step four, **route**, splits multi-report PDFs, resolves the patient, links resents and amendments, and evaluates **14 deterministic gates**. `[pause — 1s]`
 >
-> Every state change appends to a trigger-protected, hash-chained **audit log** storing only HMAC fingerprints under the document key — never plaintext values — and syncs `audit_anchor` after every API or worker commit. `[pause — 1.5s]`
+> Every state change appends to a trigger-protected, hash-chained **audit log** storing only HMAC fingerprints — never plaintext values — and syncs an external audit anchor file after every commit. `[pause — 1.5s]`
 
 ---
 
@@ -181,7 +181,7 @@ uv run python -m careledger.runner.worker
 **[HOW: Energetic, practical — narrate live as things happen.]**
 
 **SAY:**
-> Let's watch **one value** run end to end. I'll send `demo/files/photo.png` — tilted three degrees and slightly blurred like a phone snap — through the WhatsApp simulator as Mum.
+> Let's watch **one value** run end to end. I'll send this test photo — tilted three degrees and slightly blurred like a phone snap — through our WhatsApp simulator as Mum.
 >
 > `[ACTION: Run in Terminal:]`
 > ```powershell
@@ -191,19 +191,19 @@ uv run python -m careledger.runner.worker
 > ```
 > `[pause — 2s while webhook returns 200 and CareLedger prints the reply line.]`
 >
-> The webhook verifies Meta's `X-Hub-Signature-256` over the raw body, enforces a 1-megabyte cap, drops unknown numbers keeping only a hash, and deduplicates by message ID. `[short pause]` There's CareLedger's reply.
+> The webhook verifies Meta's SHA-256 signature over the raw body, enforces a 1-megabyte cap, drops unknown numbers keeping only a hash, and deduplicates by message ID. `[short pause]` And there's CareLedger's reply.
 >
 > `[ACTION: Switch to Browser Tab 1 — Inbox. Point to the new top row.]`  
-> In **Inbox**, right at the top: **WhatsApp · Mum**, green **Ready to review** pill. Let's open **Review**.
+> Back in **Inbox**, right at the top, it arrived from **WhatsApp, Mum**, with a green **Ready to review** badge. Let's open **Review**.
 >
 > `[ACTION: Click "Review extracted values →". Pause 1.5s so the viewer takes in the split view.]`
 >
 > `[HOW: Slow down — point left to the crop, then right to the card.]`  
-> Left side: the original tilted photo with the exact row highlighted in teal. Right side: the extracted value card — WCAG AA contrast, 44-pixel targets, built for quick keyboard checks. Notice the reason box: photos **never** auto-check — a person always looks. `[pause — 1s]`
+> On the left is the original tilted photo with the row highlighted in teal. On the right is the value card — high contrast, 44-pixel targets, full keyboard controls. `[short pause]` And notice the reason box — photos **never** auto-check, so a person always looks. `[pause — 1s]`
 >
-> Review also carries four safety guards. `[short pause]` You can fly through with keyboard shortcuts — `Enter` verifies, `E` edits, `R` rejects, `S` skips — backed by a **300-millisecond settle guard** so you can't accidentally double-tap through two values. `[short pause]` Optimistic `version` locking returns `409` if two family members collide. Any value with **no highlighted spot** simply cannot be verified. And if a report's collection date is missing or ungrounded, Review asks for it once per report — that's decision 077. `[pause — 1s]`
+> Review enforces four safety guards. `[short pause]` Keyboard shortcuts — `Enter` verifies, `E` edits, `R` rejects, `S` skips — carry a **300-millisecond settle guard** against rapid-tapping. Optimistic version locking returns a `409` on collisions. Values with **no highlighted spot** can't be verified at all. And if a report's date is missing or ungrounded, Review prompts once per report — decision 77. `[pause — 1s]`
 >
-> Matches the page — I'll hit `Enter`.
+> Everything matches the page — I'll hit `Enter`.
 >
 > `[ACTION: Press Enter. Pause 1s as the green "Verified" toast appears.]`
 >
@@ -212,7 +212,7 @@ uv run python -m careledger.runner.worker
 > `[ACTION: Click "Sushila Devi" → "Doctor brief →". Pause 1.5s.]`
 >
 > `[HOW: Calm, confident — point to the green banner, red flag pills, and amber links.]`  
-> Clean, printable handover of **verified values only** — never auto-checked, never undated, never unhighlighted. Each row cites the report, page, and caregiver, flags abnormal results, and shows an amber link whenever newer auto-checked values still await a person. `[pause — 1.5s]`
+> This is a clean, printable handover of **verified values only** — never auto-checked, never undated, never unhighlighted. Each row cites the report, page, and caregiver, flags abnormal results, and shows an amber link whenever newer auto-checked values still await a person. `[pause — 1.5s]`
 
 ---
 
@@ -222,20 +222,20 @@ uv run python -m careledger.runner.worker
 **[HOW: Clear, steady — explain how trust is earned and revoked.]**
 
 **SAY:**
-> So where does automation actually save time? `[short pause]` **Bounded agency**: the model proposes with at most **one** re-ask; deterministic code decides trustworthiness; a human decides truth. `[pause — 1s]`
+> So where does automation actually save time? `[short pause]` Through **bounded agency**. The model proposes values, with at most **one** re-ask. Deterministic code decides what's trustworthy. And a human decides clinical truth. `[pause — 1s]`
 >
 > `[ACTION: Point to the legend pill (teal dot vs hollow amber dot), then hover over a shaded amber row from basic_4.]`  
-> On clean digital PDFs, CareLedger fingerprints each lab's layout. Once a caregiver verifies **three clean reports** — five-plus values, zero corrections, zero rejected real rows — that layout earns trust. On report four, normal values passing **all 14 gates** appear on the Timeline as **auto-checked** — these hollow amber dots and shaded rows — clearly labelled, and still excluded from the Doctor brief. `[pause — 1s]`
+> On clean digital PDFs, CareLedger fingerprints each lab's layout. Once a caregiver verifies **three clean reports** — five or more values, zero corrections, zero rejected real rows — that layout earns trust. On report four, normal values passing **all 14 gates** appear on the Timeline as **auto-checked** — these hollow amber dots and shaded rows — clearly labelled, and still kept out of the Doctor brief. `[pause — 1s]`
 >
 > `[ACTION: Switch to Browser Tab 4 — basic_4's Trace page (/documents/<basic_4_id>/trace). Scroll to the 14-gate matrix.]`  
-> Here in **Trace**, you can audit every attempt, model call, and all 14 gates — green passes across the five auto-checked rows, and `abnormal` on the three flagged ones. `[short pause]` Three gates carry the heaviest load:
-> - **`table_read_agrees`** — an independent geometric table parser with zero LLM calls must match test, number, unit, range, and flag.
-> - **`pixels_agree`** — OCR directly over rendered pixels under each value catches even a corrupted PDF text layer.
-> - **`dates_valid`** — the collection date must be plausible and grounded to printed words. `[pause — 1s]`
+> Here in **Trace**, you can inspect every attempt, model call, and all 14 gates — green passes on the five auto-checked rows, and `abnormal` on the three flagged ones. `[short pause]` Three gates carry the heaviest load.
+> - First, **table read agrees** — an independent geometric table parser with zero LLM calls must match test, number, unit, range, and flag.
+> - Second, **pixels agree** — OCR over the rendered pixels under each value catches even a corrupted PDF text layer.
+> - And third, **dates valid** — the collection date must be plausible and grounded to printed words. `[pause — 1s]`
 >
-> Abnormal values, photos, qualitative results, low-confidence OCR, and reopened or regrouped values always stop for a person — with a sticky `regrouped` flag surviving repeated re-routes. One correction or unique-row rejection immediately revokes trust and sends open auto-checked values back to review. `[pause — 1s]`
+> Abnormal values, photos, qualitative results, low-confidence OCR, and regrouped values always stop for a person — with a sticky regrouped flag surviving re-routes. One correction or unique-row rejection immediately revokes trust and returns open auto-checked values to review. `[pause — 1s]`
 >
-> Finally, `group` splits multi-report PDFs by header, auto-assigns a patient **only** on an exact unique match in the patient field — never referring doctors — and asks *"Same report?"* side by side for split files. `[pause — 2s]`
+> Finally, grouping splits multi-report PDFs by header, auto-assigns a patient **only** on an exact unique match in the patient field — never a referring doctor — and asks *"Same report?"* side by side for split files. `[pause — 2s]`
 
 ---
 
@@ -251,15 +251,15 @@ uv run python -m careledger.runner.worker
 >
 > **First**, I picked Gemini 3.5 Flash-Lite by measuring it. I ran 24 pages across five free vision models — Flash-Lite, Gemma 4 31B, two NVIDIA NIM models, OpenRouter Gemma, and Mistral. `[short pause]` Only Flash-Lite finished — 95% F1, zero silent errors, 4.9 seconds a call — while the rest hit 503s, safety-screening outages, rate limits, or refused keys. I'd switch the day a reliable zero-retention model beats it on accuracy, silent errors, and uptime. `[pause — 1s]`
 >
-> **Second**, citing OCR word IDs instead of LLM boxes, and RapidOCR over PaddleOCR. Vision-LLM boxes drift, whereas word IDs make provenance exact; and RapidOCR ran 8 to 24 seconds on CPU versus PaddleOCR's 6 to 11 minutes. I'd only drop word IDs if a model matched OCR's word-level accuracy natively. `[pause — 1s]`
+> **Second**, I make the model cite OCR word IDs instead of drawing boxes, and I chose RapidOCR over PaddleOCR. Vision-LLM boxes drift, whereas word IDs make provenance exact; and RapidOCR ran 8 to 24 seconds on CPU versus PaddleOCR's 6 to 11 minutes. I'd only drop word IDs if a model matched OCR's word-level accuracy natively. `[pause — 1s]`
 >
-> **Third**, three orthogonal reads — the model, a geometric table parser, and pixel OCR — instead of two LLMs. Two LLMs make the same mistakes and burn double quota; these fail independently. The trade-off is that unseen layouts auto-check **zero percent**, trading extra clicks for safety. `[pause — 1s]`
+> **Third**, I run three orthogonal reads — the model, a geometric table parser, and pixel OCR — instead of two LLMs. Two LLMs make the same mistakes and burn double quota; these fail independently. The trade-off is that unseen layouts auto-check **zero percent**, trading extra clicks for safety. `[pause — 1s]`
 >
-> **Fourth**, a ~200-line Postgres job runner with `SKIP LOCKED` and fenced leases instead of DBOS or Temporal — zero lock-in, easy to debug. I'd only move to Temporal for multi-service or week-long workflows. `[pause — 1s]`
+> **Fourth**, I wrote a roughly 200-line Postgres job runner with `SKIP LOCKED` and fenced leases instead of pulling in DBOS or Temporal — zero lock-in and easy to debug. I'd only move to Temporal for multi-service or week-long workflows. `[pause — 1s]`
 >
-> **Fifth**, photos never auto-check and the Doctor brief stays human-only. That's more clicks on phone snaps for zero silent photo errors — I wouldn't relax it without large real Indian photo benchmarks proving near-zero error. `[pause — 1s]`
+> **Fifth**, I keep photos out of auto-check and keep the Doctor brief strictly human-only. That means more clicks on phone snaps for zero silent photo errors — and I wouldn't relax it without large real Indian photo benchmarks proving near-zero error. `[pause — 1s]`
 >
-> **And sixth**, per-document HMAC crypto-erasure with the Source Guard. Erasing a document destroys its key and updates trust without breaking the audit chain. Before real family data in production, we'd still need a zero-retention contract, consent, KMS encryption at rest, and remote audit anchoring. `[pause — 1.5s]`
+> **And sixth**, I paired per-document HMAC crypto-erasure with the Source Guard. Erasing a document destroys its key and updates trust without breaking the audit chain. Before taking real family data in production, we'd still need a zero-retention contract, consent, KMS encryption at rest, and remote audit anchoring. `[pause — 1.5s]`
 
 ---
 
@@ -273,10 +273,10 @@ uv run python -m careledger.runner.worker
 >
 > On **silent errors** — wrong auto-checked values — across **24 known-layout synthetic reports**, **39%** of values, 111 values on 18 reports, auto-checked with **zero** silent errors. Even so, the 95% upper bound is still **up to 17% of reports**, stated plainly. Across **12 new layouts** and **31 real EkaCare images**, **zero percent** auto-checked safely. `[pause — 1s]`
 >
-> On the model read alone, F1 was **100%** known, **86%** new, and **93%** on real images — 90% precision, 97% recall, with extras mostly real S.I. or older cumulative rows rejected in review. `[short pause]` Two uncached runs over 10 pages changed **zero of 115 values**. Grouping handled **25 of 25** edge cases and **40 of 40** header patients with zero mix-ups, and fault injection caught **20 of 20** planted faults on a trusted layout. `[pause — 1s]`
+> On the model read alone, F1 was **100%** on known layouts, **86%** on new layouts, and **93%** on real images — 90% precision and 97% recall, with extras mostly real S.I. or older cumulative rows rejected in review. `[short pause]` Two uncached runs over 10 pages changed **zero of 115 values**. Grouping handled **25 of 25** edge cases and **40 of 40** header patients with zero mix-ups, and fault injection caught **20 of 20** planted faults on a trusted layout. `[pause — 1s]`
 >
 > `[ACTION: Switch to AI_USAGE.md.]`  
-> Quickly on my AI workflow — full write-up, instruction files, skills, and session exports are all in the repo. I separated spec, TDD, and fresh-context independent reviews, used workflow and UI skills including `ui-ux-pro-max`, pulled live docs via Context7 MCP, and locked every convention into CI — vocabulary and CSS guards, OpenAPI-to-TypeScript contract checks, 54 Vitest tests, and Playwright browser tests. `[pause — 2s]`
+> One quick note on how I used AI — the full write-up, instruction files, skills, and session exports are all here in the repo. I separated spec, TDD, and fresh-context independent reviews, used workflow and UI skills including UI/UX Pro Max, pulled live docs through Context7 MCP, and locked every convention into CI — vocabulary and CSS guards, OpenAPI-to-TypeScript contract checks, 54 Vitest tests, and Playwright browser tests. `[pause — 2s]`
 
 ---
 
@@ -290,7 +290,7 @@ uv run python -m careledger.runner.worker
 **SAY:**
 > Now let's break it on purpose — three live failure demos on the real pipeline and database. `[short pause]`
 >
-> First, `demo misaligned`.
+> First, let's simulate a misaligned row.
 >
 > `[ACTION: Run in Terminal:]`
 > ```powershell
@@ -298,9 +298,9 @@ uv run python -m careledger.runner.worker
 > ```
 > `[pause — 2s until output appears. Point to "not_same_row" and "re-ask".]`
 >
-> The model pulled row two's number for row one's test. Row-geometry grounding catches `not_same_row`, runs **one** bounded re-ask, and holds the value in review with its crop. `[pause — 1s]`
+> Here, the model pulled row two's number for row one's test. Row-geometry grounding catches that it's **not on the same row**, runs **one** bounded re-ask, and holds the value in review with its crop. `[pause — 1s]`
 >
-> Second, `demo resent`.
+> Second, let's test a resent report.
 >
 > `[ACTION: Run in Terminal:]`
 > ```powershell
@@ -308,9 +308,9 @@ uv run python -m careledger.runner.worker
 > ```
 > `[pause — 2s until output appears. Point to "already_shown".]`
 >
-> Same report, different file and layout — bypassing file hashes. Exact lab, date, patient, and `(test, value)` matching links it as a **resent report** so nobody reviews it twice. Change one number and it becomes an **amendment** flagging *"changed from X"*; when unsure, it asks *"Same report?"*. `[pause — 1s]`
+> The exact same report arrives in a different file and layout, so simple file hashing misses it. Matching on the exact lab, date, patient, and set of test values links it as a **resent report** so nobody reviews it twice. Change even one number and it becomes an **amendment** flagging *"changed from X"* — and whenever it's unsure, it asks *"Same report?"*. `[pause — 1s]`
 >
-> Third, `demo kill-worker`.
+> Third, let's kill a worker mid-job.
 >
 > `[ACTION: Run in Terminal:]`
 > ```powershell
@@ -318,7 +318,7 @@ uv run python -m careledger.runner.worker
 > ```
 > `[pause — 3s until killed PID, attempt 2, and "rejected (fenced)" print. Point to those lines.]`
 >
-> A real worker claims `words` on a 5-second lease and gets killed mid-step. After the lease expires, worker two finishes attempt 2. When the dead worker's old token tries to commit, Postgres rejects it — **fenced out** against zombie overwrites. And for free-tier 429s, `demo quota` reschedules via `run_after` without burning an attempt. `[pause — 1.5s]`
+> A real worker claims the words step on a 5-second lease and gets killed mid-flight. After the lease expires, worker two finishes attempt two. When the dead worker's stale token tries to commit, Postgres rejects it — **fenced out** against zombie overwrites. And for free-tier 429 rate limits, our quota demo reschedules the job with a delay without burning an attempt. `[pause — 1.5s]`
 
 ---
 
@@ -328,11 +328,11 @@ uv run python -m careledger.runner.worker
 **[HOW: Direct, honest, unhurried — strong confident close.]**
 
 **SAY:**
-> Two things to be straight about before I wrap up: what broke during development, and what's still limited. `[pause — 1s]`
+> Two things to be straight about before I wrap up — what broke during development, and what's still limited. `[pause — 1s]`
 >
-> Reviews, evals, and fresh-clone checks caught real bugs I missed. `[short pause]` A self-grading eval, and an 8-hour timeout hang. A fault harness that revoked trust on fault one and only tested **1 of 20** — fixing that exposed four text-layer escapes and directly led to building `pixels_agree`. `[short pause]` A two-column header matching a referring doctor. Forty-three undated values on real images, now fixed in decision 077. Sticky re-route and worker-anchor gaps — and a mixed-model `demo/pack.jsonl` bug caught on a fresh Docker clone. `[short pause]` Every single one is fixed with regression tests. `[pause — 1.5s]`
+> Reviews, evals, and fresh-clone checks caught real bugs I missed — a self-grading eval, an 8-hour timeout hang, a fault harness that only tested **1 of 20** and led directly to adding the pixel-read gate, a two-column header matching a referring doctor, 43 undated values fixed in decision 77, sticky re-route and worker-anchor gaps, and a mixed-model demo-pack bug caught on a fresh Docker clone. `[short pause]` Every single one is fixed with regression tests. `[pause — 1.5s]`
 >
-> And the honest limits that remain. `[short pause]` Synthetic PDFs are cleaner than messy real ones, and our 31 EkaCare images use blind AI-made labels. The simulated caregiver never errs. WhatsApp media and replies are simulated locally, and the audit anchor sits on the same disk. `[short pause]` Real family data stays blocked until zero-retention contracts, consent, and encryption at rest are in place. `[pause — 1.5s]`
+> And the honest limits that remain — synthetic PDFs are cleaner than real ones, our 31 EkaCare images use blind AI-made labels, the simulated caregiver never errs, WhatsApp media and replies are simulated locally, and the audit anchor sits on the same disk. `[short pause]` Real family data stays blocked until zero-retention contracts, consent, and encryption at rest exist. `[pause — 1.5s]`
 >
 > `[HOW: Warm, grounded close.]`  
-> Everything is up on GitHub — both Docker Compose in demo mode and `demo load` work on a fresh clone with zero API keys. The build was AI-assisted and AI-reviewed, and every trade-off and every line is mine to defend. `[short pause]` Thanks for watching.
+> Everything is on GitHub — both Docker Compose in demo mode and our local demo loader work on a fresh clone with zero API keys. The build was AI-assisted and AI-reviewed, and every trade-off and every line is mine to defend. `[short pause]` Thanks for watching.
