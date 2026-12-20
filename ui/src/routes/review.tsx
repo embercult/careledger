@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
+import { CheckCircleIcon } from "../icons";
 import { type Change, type RejectReason, ValuePanel } from "../review/ValuePanel";
 import { PageCrop } from "../review/PageCrop";
 import { GroupingPanel } from "../review/GroupingPanel";
@@ -114,11 +115,13 @@ export function ReviewPage() {
     return (
       <section>
         {banner}
-        <h1>Nothing to review</h1>
-        <p className="muted">Every extracted value has been checked. See the timelines:</p>
-        <ul>{(patients.data ?? []).map((p) => (
-          <li key={p.id}><Link to="/patients/$patientId/timeline" params={{ patientId: String(p.id) }}>{p.display_name}</Link></li>
-        ))}</ul>
+        <div className="empty-card">
+          <h1><CheckCircleIcon />Nothing to review</h1>
+          <p className="muted">Every extracted value has been checked. See the timelines:</p>
+          <ul className="patient-links">{(patients.data ?? []).map((p) => (
+            <li key={p.id}><Link to="/patients/$patientId/timeline" params={{ patientId: String(p.id) }}>{p.display_name}</Link></li>
+          ))}</ul>
+        </div>
       </section>
     );
   }

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api } from "../api/client";
+import { ShieldCheckIcon } from "../icons";
 
 export function LoginPage() {
   const { next } = useSearch({ from: "/login" });
@@ -29,13 +30,14 @@ export function LoginPage() {
 
   return (
     <main className="login">
+      <div className="login-brand"><ShieldCheckIcon /></div>
       <h1>CareLedger</h1>
       <p className="muted">Your parents' lab reports, checked against the original page.</p>
       <form onSubmit={submit}>
         <label>Name<input name="name" autoComplete="username" required autoFocus /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" disabled={busy}>Log in</button>
+        <button className="primary" type="submit" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
       </form>
     </main>
   );

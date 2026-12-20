@@ -20,3 +20,7 @@ These skill bundles were active during the Claude Code Desktop build session (`5
 
 ## 3. `claude-api` Skill
 - Invoked once during initial model/vision pipeline research (before locking in Gemini free tier for runtime execution per decision 005).
+
+## 4. `ui-ux-pro-max` Design Intelligence Skill
+- Saved under [`.claude/skills/ui-ux-pro-max/SKILL.md`](skills/ui-ux-pro-max/SKILL.md).
+- Applied during final frontend polish to audit and refine CareLedger's React + CSS UI against its 10-category priority checklist: WCAG AA contrast (`≥ 4.5:1`), `:focus-visible` keyboard focus rings, `44×44px` minimum interactive targets, `prefers-reduced-motion` support, semantic clinical design tokens, crisp inline SVG iconography (`aria-hidden="true"`), responsive overflow-safe data tables, and accessible chart/status hierarchy.

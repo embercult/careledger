@@ -115,6 +115,7 @@ def test_review_flow(server, db, tmp_path):
 
         page.get_by_role("link", name="Sushila Devi").first.click()
         expect(page.get_by_role("heading", name="Sushila Devi — timeline")).to_be_visible()
+        expect(page.locator(".lab-test").first).to_be_visible()
         page.screenshot(path=str(shots / "timeline.png"), full_page=True)
         page.get_by_role("link", name="Doctor brief →").click()
         expect(page.get_by_text("Only values checked by a family member")).to_be_visible()

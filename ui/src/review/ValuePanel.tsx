@@ -84,11 +84,11 @@ export function ValuePanel({ reportValue, busy, onVerify, onReject, onSkip }: Pr
 
   return (
     <section className="value-panel" aria-label="Extracted value">
-      <p className="muted">Page {reportValue.page_no}</p>
+      <p className="eyebrow">Page {reportValue.page_no}</p>
       <h2>{label}</h2>
-      <p className="value"><span>{reportValue.value_raw}</span> <span className="unit">{unit}</span>
+      <p className="value"><span className="value-num">{reportValue.value_raw}</span> <span className="unit">{unit}</span>
         {reportValue.flag_raw && <span className="flag"> {reportValue.flag_raw}</span>}</p>
-      {reportValue.range_raw && <p className="muted">Printed range: {reportValue.range_raw}</p>}
+      {reportValue.range_raw && <p className="range-line">Printed range: {reportValue.range_raw}</p>}
 
       {grounded.result === "fail" && (
         <div className="badge warn">
