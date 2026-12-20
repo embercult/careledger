@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/embercult/careledger/actions/workflows/ci.yml/badge.svg)](https://github.com/embercult/careledger/actions/workflows/ci.yml)
 
+**Walkthrough video:** https://youtu.be/Tke4om8Jcl8
+
 A trustworthy record of a family's scattered lab reports. A model reads each report, code checks every value
 against the page, and a caregiver confirms it. **Every value shown to a doctor traces back to a highlighted spot
 on the original report and to a caregiver's verification.**

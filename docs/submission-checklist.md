@@ -16,7 +16,7 @@
 
 ## Final Steps (Owner)
 - [x] `main` pushed to https://github.com/embercult/careledger, CI green, and `README.md` renders cleanly on GitHub.
-- [ ] Video recorded (12–15 minutes: Problem Framing 2–3m, System Design 5–6m, Tradeoffs 3–4m, Failure Modes 2m).
-- [ ] Video uploaded (unlisted is fine) and its link added to `README.md`.
+- [x] Video recorded (12–15 minutes: Problem Framing 2–3m, System Design 5–6m, Tradeoffs 3–4m, Failure Modes 2m).
+- [x] Video uploaded (unlisted is fine) and its link added to `README.md` (https://youtu.be/Tke4om8Jcl8).
 - [ ] Email sent to the hiring address from the challenge page: repo URL, video link, and two lines on the problem.
 - [ ] Expect next: code review (about 5 business days), a 20-minute discussion, a culture screen.
