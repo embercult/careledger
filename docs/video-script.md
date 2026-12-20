@@ -241,42 +241,42 @@ uv run python -m careledger.runner.worker
 
 ## Part 3 — Tradeoffs (3–4 min | 8:20 – 11:50)
 
-### 8:20 – 10:35 | Six Key Decisions, Alternatives & Reversal Triggers
+### 8:20 – 10:35 | Six Key Decisions, Alternatives & What Would Change My Mind
 
-**[ACTION: Switch to Browser Tab 5 — `docs/decisions/README.md`, scrolling lightly as you cover the six choices.]**  
-**[HOW: Thoughtful, pragmatic — sound like an engineer who measured alternatives, not someone defending ego.]**
+**[ACTION: Switch to Browser Tab 5 — `docs/decisions/README.md`, scrolling slowly as you talk through the six decisions.]**  
+**[HOW: Thoughtful, pragmatic, conversational — like explaining engineering judgment to a peer, never rushing.]**
 
 **SAY:**
-> Every major call lives append-only in our 78-entry decision log, with alternatives and what would change my mind. Six define the build. `[pause — 1s]`
+> Every major architecture choice sits append-only in this 78-entry decision log, with alternatives and what would make me change course. Six really shaped the build. `[pause — 1s]`
 >
-> **One — `gemini-3.5-flash-lite` by measurement (039, 076).** I added an OpenAI-compatible client and ran 24 pages across five free vision models — Flash-Lite, Gemma 4 31B, two NVIDIA NIM models, OpenRouter Gemma, and Mistral. Only Flash-Lite completed: 95% F1, zero silent errors, 4.9 seconds a call. The others hit 503s, safety-screening outages, rate limits, or refused keys. *Change my mind:* a reliable zero-retention model beating Flash-Lite on F1, silent errors, and uptime. `[pause — 1s]`
+> **First**, I picked Gemini 3.5 Flash-Lite by measuring it. I ran 24 pages across five free vision models — Flash-Lite, Gemma 4 31B, two NVIDIA NIM models, OpenRouter Gemma, and Mistral. `[short pause]` Only Flash-Lite finished — 95% F1, zero silent errors, 4.9 seconds a call — while the rest hit 503s, safety-screening outages, rate limits, or refused keys. I'd switch the day a reliable zero-retention model beats it on accuracy, silent errors, and uptime. `[pause — 1s]`
 >
-> **Two — OCR word IDs over LLM boxes, and RapidOCR over PaddleOCR (004, 036).** Vision-LLM boxes drift; word IDs make provenance exact. And RapidOCR ran 8 to 24 seconds on CPU versus PaddleOCR's 6 to 11 minutes. *Change my mind:* an LLM matching OCR's word-level accuracy. `[pause — 1s]`
+> **Second**, citing OCR word IDs instead of LLM boxes, and RapidOCR over PaddleOCR. Vision-LLM boxes drift, whereas word IDs make provenance exact; and RapidOCR ran 8 to 24 seconds on CPU versus PaddleOCR's 6 to 11 minutes. I'd only drop word IDs if a model matched OCR's word-level accuracy natively. `[pause — 1s]`
 >
-> **Three — three orthogonal reads: Model, Table, and Pixel (007, 073).** Two LLMs fail together and burn double quota; geometric parsing and pixel OCR fail independently. Trade-off: unseen layouts auto-check **0%**, trading clicks for safety. `[pause — 1s]`
+> **Third**, three orthogonal reads — the model, a geometric table parser, and pixel OCR — instead of two LLMs. Two LLMs make the same mistakes and burn double quota; these fail independently. The trade-off is that unseen layouts auto-check **zero percent**, trading extra clicks for safety. `[pause — 1s]`
 >
-> **Four — hand-built Postgres runner over DBOS or Temporal (015).** About 200 lines of `SKIP LOCKED` and fenced leases, zero lock-in. *Change my mind:* multi-service or week-long workflows. `[pause — 1s]`
+> **Fourth**, a ~200-line Postgres job runner with `SKIP LOCKED` and fenced leases instead of DBOS or Temporal — zero lock-in, easy to debug. I'd only move to Temporal for multi-service or week-long workflows. `[pause — 1s]`
 >
-> **Five — photos never auto-check and human-only Doctor brief (010, 017).** Higher photo review effort for zero silent photo errors. *Change my mind:* large real Indian photo benchmarks proving near-zero error. `[pause — 1s]`
+> **Fifth**, photos never auto-check and the Doctor brief stays human-only. That's more clicks on phone snaps for zero silent photo errors — I wouldn't relax it without large real Indian photo benchmarks proving near-zero error. `[pause — 1s]`
 >
-> **Six — per-document HMAC crypto-erasure and Source Guard (025, 026).** Erasing a document destroys its key and updates layout trust without breaking the audit chain. *Before production with real family data:* zero-retention contract, consent, KMS encryption at rest, and remote audit anchoring. `[pause — 1.5s]`
+> **And sixth**, per-document HMAC crypto-erasure with the Source Guard. Erasing a document destroys its key and updates trust without breaking the audit chain. Before real family data in production, we'd still need a zero-retention contract, consent, KMS encryption at rest, and remote audit anchoring. `[pause — 1.5s]`
 
 ---
 
 ### 10:35 – 11:50 | Evaluation Numbers & AI-Assisted Workflow
 
-**[ACTION: Flip to `eval/RESULTS.md`, then briefly show `AI_USAGE.md`.]**  
-**[HOW: Crisp, candid — highlight the confidence bound as a sign of rigor.]**
+**[ACTION: Flip to `eval/RESULTS.md` (point lightly to the table), then scroll to `AI_USAGE.md`.]**  
+**[HOW: Direct, grounded — comfortable stating limits right beside strong numbers.]**
 
 **SAY:**
-> Here are the measured numbers on live `gemini-3.5-flash-lite` — and what they don't prove. `[pause — 0.5s]`
+> Here are the measured numbers on live Gemini 3.5 Flash-Lite — and what they **don't** prove yet. `[pause — 0.5s]`
 >
-> On **silent errors** — wrong auto-checked values: across **24 known-layout synthetic reports**, **39%** of values — 111 values on 18 reports — auto-checked with **zero** silent errors, though the 95% upper bound is still **up to 17% of reports**, stated plainly. On **12 new-layout reports** and **31 real EkaCare images**, **0%** auto-checked safely. `[pause — 1s]`
+> On **silent errors** — wrong auto-checked values — across **24 known-layout synthetic reports**, **39%** of values, 111 values on 18 reports, auto-checked with **zero** silent errors. Even so, the 95% upper bound is still **up to 17% of reports**, stated plainly. Across **12 new layouts** and **31 real EkaCare images**, **zero percent** auto-checked safely. `[pause — 1s]`
 >
-> Model read alone: F1 **100%** known, **86%** new, **93%** real images — 90% precision, 97% recall, with extras mostly real S.I. or cumulative rows rejected in review. Uncached variance across 10 pages was **0 of 115 values**. Grouping handled **25 of 25** edge cases and **40 of 40** header patients with zero errors. Fault injection on a trusted layout: **20 planted, 20 caught, 0 escaped**. `[pause — 1s]`
+> On the model read alone, F1 was **100%** known, **86%** new, and **93%** on real images — 90% precision, 97% recall, with extras mostly real S.I. or older cumulative rows rejected in review. `[short pause]` Two uncached runs over 10 pages changed **zero of 115 values**. Grouping handled **25 of 25** edge cases and **40 of 40** header patients with zero mix-ups, and fault injection caught **20 of 20** planted faults on a trusted layout. `[pause — 1s]`
 >
-> `[ACTION: Show AI_USAGE.md.]`  
-> Briefly on my AI workflow — all documented in `AI_USAGE.md`, `AGENTS.md`, `.claude/`, `.agents/`, and `docs/ai-sessions/`. I used adversarial multi-agent separation — spec, TDD, fresh-context reviewers — reusable skills (`superpowers`, `mattpocock-skills`, and `ui-ux-pro-max` in `.claude/skills/`), Context7 MCP for live docs, and hard CI guardrails: `test_vocabulary.py` pins our 69-term glossary and CSS classes, `test_openapi_contract.py` pins API types, and 54 Vitest plus Playwright E2E tests back every UI change. `[pause — 2s]`
+> `[ACTION: Switch to AI_USAGE.md.]`  
+> Quickly on my AI workflow — full write-up, instruction files, skills, and session exports are all in the repo. I separated spec, TDD, and fresh-context independent reviews, used workflow and UI skills including `ui-ux-pro-max`, pulled live docs via Context7 MCP, and locked every convention into CI — vocabulary and CSS guards, OpenAPI-to-TypeScript contract checks, 54 Vitest tests, and Playwright browser tests. `[pause — 2s]`
 
 ---
 
@@ -335,4 +335,4 @@ uv run python -m careledger.runner.worker
 > And the honest limits that remain. `[short pause]` Synthetic PDFs are cleaner than messy real ones, and our 31 EkaCare images use blind AI-made labels. The simulated caregiver never errs. WhatsApp media and replies are simulated locally, and the audit anchor sits on the same disk. `[short pause]` Real family data stays blocked until zero-retention contracts, consent, and encryption at rest are in place. `[pause — 1.5s]`
 >
 > `[HOW: Warm, grounded close.]`  
-> Everything is on GitHub — `docker compose up --build` (`CARELEDGER_DEMO=1`) and `demo load` both work on a fresh clone with zero API keys. The build was AI-assisted and AI-reviewed; every trade-off and every line is mine to defend. `[short pause]` Thanks for watching.
+> Everything is up on GitHub — both Docker Compose in demo mode and `demo load` work on a fresh clone with zero API keys. The build was AI-assisted and AI-reviewed, and every trade-off and every line is mine to defend. `[short pause]` Thanks for watching.
