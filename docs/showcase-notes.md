@@ -15,8 +15,8 @@ Working notes for the README and the 5–10 minute video. Update as the build go
 4. Competitor scan: Eka Care (closest), DRiefcase, Kept, MedNode, ABHA PHR apps, lab apps. Gap = trustworthy, verified, auditable record for a caregiver.
 5. Tech research: OCR vs vision-LLM grounding, LOINC licensing, dedupe, eval methods, WhatsApp Cloud API, orchestration options, DPDP Act, free AI tiers.
 
-## Video plan (current — design rev 8; the timed script is docs/video-script.md)
-- **0:00 Hook:** *[your real moment]*. Then, within 30 s: "I'm not using my parents' reports here — the only AI I use is a free tier whose provider may read what I send. The system enforces that." (governance as a choice, not an excuse)
+## Video outline (current — design rev 8)
+- **0:00 Hook:** Lived South Delhi clinic moment (heavy breathing, old CBC/thyroid records scattered across WhatsApp & home folder). Then, within 30 s: "I'm not using my parents' reports here — the only AI I use is a free tier whose provider may read what I send. The system enforces that." (governance as a choice, not an excuse)
 - **Why it's hard:** many sources and formats; one test, five names; units differ; same report arrives twice or as two photos; two parents with similar names.
 - **Core promise:** "Every value in the doctor brief traces back to a highlighted spot on the original report and a caregiver's verification."
 - **Follow one value** from a WhatsApp photo -> review with crop -> approve -> doctor brief. Then a text-PDF value auto-checked, with every gate shown passing.
@@ -87,12 +87,12 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [x] **Demo for the video:** `devseed --grouping-demo` produces a resent report (not shown twice, with an Inbox note), an amended one ("changed from X in the report of …") and a report in two files ("Same report?" with both pages, Y/N, Enter does nothing).
 - [x] **Self-awareness gold, again:** the independent review found "Patient Name: Anita Rao · Ref. By: Dr. Ramesh Kumar" would have put the report under Ramesh Kumar, and two parents' same-day reports with unread names could hide each other's values. Fixed with a test each; decisions 063/065 carry "amended after review" notes.
 - [x] **Found by the eval tooling:** a run that hit the daily quota overwrote RESULTS.md with empty tables. Incomplete runs now go to RESULTS.partial.md.
-- [ ] Rerun slices A–C on step 5 code after the quota resets.
+- [x] Rerun slices A–C on step 5+ code after the quota reset (completed 2026-12-19; published in `eval/RESULTS.md` and `eval/MODELS.md`).
 
 ### Captured in step 6
 - [x] **Failure demos as one-liners** (`python -m careledger.demo …`): a real worker process killed mid-step and resumed after its lease (the killed worker's token is then rejected); a quota wait that spends no attempt; a misread caught by grounding; a resent report not shown twice. Each prints a short, true story with a trace link.
 - [x] **Demo mode:** Gemini's real answers replayed from a pack keyed by page content, so the video does not depend on the free tier being up. A miss never falls back to a live call.
-- [ ] Record the pack (`python -m careledger.demo record`) after the quota resets.
+- [x] Record the pack (`python -m careledger.demo record`) — single-model `gemini-3.5-flash-lite` pack verified on fresh-clone Docker Compose & `demo load` (decision 078).
 - [x] Docker: run on 2026-12-18. A synthetic report went through all four steps in the containers to values in the review queue. The first run found a missing runtime dependency, which is now pinned by a test.
 
 ### Captured in step 7
@@ -101,7 +101,6 @@ A second review challenged every decision (stack, libraries, data model, eval, l
 - [ ] Live Meta (Graph API media and replies, a tunnel): stretch goal, not built. Say so.
 
 ## Open items
-- Your personal story for the opening (the moment it hurt).
 - ~~Accept the EkaCare dataset click-through on Hugging Face~~ — done.
 - ~~Confirm the free-tier limits in AI Studio~~ — done 2026-12-19: 3.8 Flash 5 RPM / 20 RPD, Flash-Lite 15 RPM / 500 RPD, both 250k TPM, as the quota table assumed.
 

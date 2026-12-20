@@ -11,6 +11,12 @@ Design, decisions and reviews are in [`docs/`](docs/): start with the
 [design](docs/specs/2026-12-17-careledger-design.md) and the [decision log](docs/decisions/README.md).
 AI tools, configs, workflow and session exports are documented in [`AI_USAGE.md`](AI_USAGE.md).
 
+## Quick Tour (2 Minutes)
+
+- **Run with zero API keys:** `docker compose up --build` (with `CARELEDGER_DEMO=1`) or `python -m careledger.demo load` replays Gemini's recorded answers from `demo/pack.jsonl` into the live UI and passes `python -m careledger.audit verify`.
+- **Inspect safety & trade-offs:** [`eval/RESULTS.md`](eval/RESULTS.md) (3 live slices + 20/20 planted faults caught), [`eval/MODELS.md`](eval/MODELS.md) (5-model bake-off), and [`docs/decisions/README.md`](docs/decisions/README.md) (78 append-only decisions with alternatives & reversal triggers).
+- **Inspect AI-assisted engineering:** [`AI_USAGE.md`](AI_USAGE.md) (6-deliverable index, context-engineering patterns, 8 real AI defects caught and fixed), [`.claude/`](.claude/), [`.agents/`](.agents/), [`docs/ai-sessions/`](docs/ai-sessions/README.md), and 133+ un-squashed commits on `main`.
+
 ## Architecture
 
 ```mermaid
@@ -95,9 +101,13 @@ uv run python -m careledger.devseed --grouping-demo  # a resent report, an amend
 For UI development, run `npm run dev` in `ui/` (Vite proxies `/api` to the API on :8000). After changing the API:
 `uv run python -m careledger.api.openapi_export` then `npm run gen:api` (a test fails if you forget).
 
-| Review | Doctor brief |
+| Inbox (Source Guard at Intake) | Keyboard-First Review (Highlighted Crop) |
 |---|---|
-| ![Review screen](docs/img/review.png) | ![Doctor brief](docs/img/brief.png) |
+| ![Inbox screen](docs/img/inbox.png) | ![Review screen](docs/img/review.png) |
+
+| Per-Patient Timeline | Printable Doctor Brief (Verified Only) |
+|---|---|
+| ![Timeline screen](docs/img/timeline.png) | ![Doctor brief](docs/img/brief.png) |
 
 ## Results
 

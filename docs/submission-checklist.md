@@ -15,8 +15,8 @@
 - [x] Real, un-squashed commit history preserved on `main`, with AI `Co-Authored-By:` trailers on new commits.
 
 ## Final Steps (Owner)
-- [ ] `main` pushed to https://github.com/embercult/careledger, CI green, and `README.md` renders cleanly on GitHub.
-- [ ] Video recorded (12–15 minutes: Problem Framing 2–3m, System Design 5–6m, Tradeoffs 3–4m, Failure Modes 2m), following `docs/video-script.md`.
+- [x] `main` pushed to https://github.com/embercult/careledger, CI green, and `README.md` renders cleanly on GitHub.
+- [ ] Video recorded (12–15 minutes: Problem Framing 2–3m, System Design 5–6m, Tradeoffs 3–4m, Failure Modes 2m).
 - [ ] Video uploaded (unlisted is fine) and its link added to `README.md`.
 - [ ] Email sent to the hiring address from the challenge page: repo URL, video link, and two lines on the problem.
 - [ ] Expect next: code review (about 5 business days), a 20-minute discussion, a culture screen.

@@ -106,3 +106,25 @@ Should I fix the safety and correctness findings now, before the 08:10 runs, or 
    - Root cause: `RecordingClient` filtered `self.recorded` in memory when resuming `.recording`, but appended new `gemini-3.5-flash-lite` rows onto 8 stale `gemini-3.8-flash` rows before atomic replace.
    - Fix: made `RecordingClient.__init__` strip stale model/schema entries from `.recording`, cleaned `demo/pack.jsonl` to the 12 clean `gemini-3.5-flash-lite` (`model_read/2`) rows, and added `test_committed_demo_pack_has_one_model_and_schema` + `test_record_drops_stale_rows_from_another_model`.
    - Re-ran fresh-clone check: Docker Compose replayed `basic_1.pdf` and `photo.png` with zero API key (`chain ok=True rows=44 anchor_ok=True`), and native `python -m careledger.demo load` loaded all 10 demo files (`chain ok=True rows=218 anchor_ok=True`).
+
+
+---
+
+## Part C — Clinical UI/UX Polish & Visual QA (`ui-ux-pro-max` + Context7 + Playwright, 2026-12-20)
+
+### Pre-Edit Test & Invariant Audit (Preventing Regressions Before Writing Code)
+Before editing any React component or stylesheet, every frontend test (`ui/src/**/*.test.tsx`), Playwright E2E test (`tests/e2e/test_review_flow.py`), and `tests/test_vocabulary.py` was inspected first. That pre-audit prevented four subtle regressions:
+- `PageCrop.test.tsx` queries `container.querySelector("svg")!` — decorative SVG icons must never be placed inside `PageCrop`.
+- `timeline.test.tsx` queries `document.querySelector(".lab-test svg")!` — decorative SVG icons must never be placed inside `.lab-test` cards ahead of Recharts' `<LineChart>`.
+- `brief.test.tsx` asserts exact `cell[0].textContent` (`["HbA1c", "Urea"]`) and `trace.test.tsx` asserts exact `"fail"` cell text — visual status styling had to use CSS tints/borders rather than injecting extra text nodes.
+- `tests/test_vocabulary.py::test_every_class_the_ui_uses_is_styled` fails CI if any `className="..."` literal in `.tsx` lacks a matching `.classname` rule in `.css`.
+
+### Context7 Lookups & Visual Verification Catches (`6b73d13`)
+- Queried `context7` MCP for **Recharts v3** (`LineChart` `Tooltip` `contentStyle`/`labelStyle` and `activeDot` props) and **React 19** accessible `<label>`/`<input>` patterns.
+- Applied WCAG AA clinical teal/slate design tokens (`#0f6b6e` primary, 6.18:1 contrast on white), `:focus-visible` rings, `44px` minimum interactive targets, `prefers-reduced-motion`, decorative `aria-hidden="true"` inline SVGs (`ui/src/icons.tsx`), and overflow-safe responsive tables across all routes.
+- **First-pass verification:** 54/54 Vitest tests, `tsc --noEmit`, `vite build`, `tests/test_vocabulary.py`, and 3/3 Playwright E2E flows passed immediately.
+- **Visual QA catch:** Regenerating and reading the actual Playwright screenshots (`docs/img/*.png`) exposed three visual defects that unit and E2E assertions missed:
+  1. `docs/img/timeline.png` captured `"Loading..."` before the timeline fetch resolved → added `expect(page.locator(".lab-test").first).to_be_visible()` in `tests/e2e/test_review_flow.py`.
+  2. The native browser `Choose File` button inside Inbox's dropzone rendered unstyled → added `.drop input[type="file"]::file-selector-button` matching the clinical design system.
+  3. 10-character ISO dates wrapped across two lines inside Timeline cards → added `white-space: nowrap` to date and value cells in `timeline.css`.
+- Re-verified locally (54 Vitest, 8 vocabulary/OpenAPI/Playwright tests) and confirmed green GitHub Actions CI run `50631185013`.
